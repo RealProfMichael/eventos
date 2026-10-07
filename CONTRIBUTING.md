@@ -1,64 +1,46 @@
-# Jak spolupracujeme
+# 🤝 Jak spolupracujeme na kódování
 
-Cíl: 6 lidí v jednom repu, každý si bere úkoly podle chuti, nikdo na nikoho nečeká.
+Tento návod je extrémně stručný. Držte se ho, a práce ve 6 lidech půjde hladce.
 
-## 1. Vezmi si úkol
+## 1. Jak si vzít úkol
+1. Jděte na **GitHub** do záložky **Projects** (náš board).
+2. Najděte si úkol ve sloupci **Ready** (začněte s těmi, co mají štítek `phase:1`).
+3. Klikněte na úkol a přiřaďte se k němu (**Assignees** -> vaše jméno). Tím dáváte ostatním vědět: *"Tohle dělám já, nesahejte mi na to."*
+4. Přesuňte úkol do **In Progress**.
 
-1. Otevři **GitHub Projects board** → sloupec **Ready**.
-2. Vyber Issue `[WP-xxx]` – přednostně z aktuální fáze (label `phase:N`). Podívej se na „Závisí na“ – většinou jde začít i tak (mocky, seed data).
-3. **Přiřaď se** (Assignees) a přesuň kartu do **In progress**. Jeden člověk = max. 2 rozpracované úkoly.
-4. V kódu najdi `TODO(WP-xxx)` – tam začni.
-
-## 2. Větev a commity
+## 2. Jak programovat (Git workflow)
+Nikdy neprogramujte přímo do hlavní větve `main`. Každý úkol má svou vlastní větev.
 
 ```bash
-git switch main && git pull
-git switch -c feat/WP-B-13-reservations     # feat/ fix/ docs/ chore/ + ID + krátký popis
+# 1. Ujistěte se, že máte nejnovější verzi kódu
+git switch main
+git pull
+
+# 2. Vytvořte si vlastní větev pro daný úkol
+# (použijte číslo vašeho WP, např. WP-BE-01)
+git switch -c feat/WP-BE-01-katalog
 ```
 
-Commity podle [Conventional Commits](https://www.conventionalcommits.org/):
+Nyní můžete kódovat. Jakmile máte hotovo:
 
+```bash
+# 3. Zkontrolujte, že váš kód nemá chyby (nepovinné ale silně doporučené)
+pnpm typecheck
+
+# 4. Uložte změny (commit) a pošlete je na GitHub
+git add .
+git commit -m "feat(katalog): pridan backend pro seznam mistnosti"
+git push -u origin feat/WP-BE-01-katalog
 ```
-feat(reservations): kontrola konfliktů při vytvoření
-fix(web): oprava filtru kapacity
-docs(use-cases): UC5 změna rezervace
-```
 
-Větev drž krátkou (ideálně 1–3 dny). Velký úkol (`size:L`) rozděl na víc PR.
+## 3. Schválení (Pull Request)
+1. Jděte na GitHub a uvidíte zelené tlačítko **"Compare & pull request"**. Klikněte na něj.
+2. Do popisu napište `Closes #123` (kde 123 je číslo vašeho Issue). Tím se úkol po schválení sám zavře.
+3. Požádejte někoho z týmu, ať vám kód zkontroluje (Code Review).
+4. Jakmile to kolega schválí, klikněte na **Squash and merge**. 
+5. Váš kód je nyní v hlavní aplikaci! 🎉
 
-## 3. Pull request
-
-- PR do `main`, vyplň šablonu, napiš `Closes #<číslo issue>`.
-- **1 schválení + zelené CI** (lint, format, typecheck, test, build) → **Squash and merge**.
-- Review do 24 h – patron oblasti (viz README → Tým) nebo kdokoli volný.
-- Před PR: `git fetch && git rebase origin/main`, pak `pnpm lint && pnpm typecheck && pnpm test`.
-
-## 4. Pravidla, která zabrání konfliktům
-
-| Oblast | Pravidlo |
-|---|---|
-| **Kontrakty** (`packages/shared`) | Změna API = nejdřív schéma v `shared`, pak implementace. Neměň cizí schéma bez domluvy v PR/chatu. |
-| **Databáze** (`apps/api/prisma/schema.prisma`) | Změny v malém samostatném PR. Migrace: `pnpm db:migrate --name popis`. Při konfliktu migrací po rebase smaž svou migraci a vygeneruj ji znovu. |
-| **Backend moduly** | Pracuj ve své složce `src/modules/<modul>`. Jiný modul volej jen přes jeho exportovanou service. Vedlejší efekty (notifikace, audit) emituj jako `DomainEvents` – nevolej je napřímo. |
-| **Frontend** | Pracuj ve své složce `src/features/<feature>`. Společné komponenty do `src/components/ui`. Routy jen přidávej do `router.tsx` a `navigation.ts`. |
-| **MCP** | Každá oblast nástrojů = vlastní soubor v `apps/mcp/src/tools`. Nástroje volají jen REST API, nikdy DB. |
-| **Chybějící backend** | FE: přidej mock do `apps/web/src/mocks/handlers.ts` a jeď. |
-| **Tajné klíče** | Nikdy do gitu. Jen `.env` (je v `.gitignore`); nové proměnné přidej do `.env.example`. |
-
-## 5. Definition of Done
-
-- [ ] Funguje lokálně
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` prochází
-- [ ] Kontrakt v `shared` odpovídá implementaci
-- [ ] Nový endpoint je ve Swaggeru, nová stránka v navigaci
-- [ ] Odstraněny `TODO(WP-xxx)` a placeholdery daného balíčku
-- [ ] Issue přesunuto do **Done** (automaticky po merge s `Closes #`)
-
-## 6. Používání AI při vývoji
-
-AI asistenty používat můžete a máte. Doporučení: dej AI kontext – odkaz na Issue, `docs/ROADMAP.md`, referenční modul (`apps/api/src/modules/catalog`, `apps/web/src/features/catalog/RoomsPage.tsx`, `apps/mcp/src/tools/catalog.ts`) a příslušná schémata ze `packages/shared`. Vygenerovaný kód si přečti a otestuj dřív, než ho pošleš do PR.
-
-## 7. Komunikace
-
-- Denně krátký async update v týmovém chatu: *co jsem udělal / co dělám / co mě blokuje*.
-- Blokuje tě něco? Napiš hned, neztrácej den. Rozhodnutí o architektuře zapiš jako ADR do `docs/adr`.
+## 💡 3 Zlatá pravidla, abychom si nerozbili kód
+1. **Ptejte se na data:** Než napíšete Frontend nebo Backend pro nějakou novou věc (např. Event), domluvte se společně, jak budou ta data vypadat. Zapište je do `packages/shared`. Pak může dělat backendista API a frontendista obrazovku *současně* a nebudou na sebe čekat.
+2. **Nesahejte si do zelí:** Moduly na backendu (`apps/api/src/modules/`) a obrazovky na frontendu (`apps/web/src/features/`) jsou izolované složky. Každý pracujte ve své.
+3. **Migrace databáze:** Pokud upravíte `schema.prisma` (přidáte sloupec), musíte vytvořit migraci `pnpm db:migrate --name popis_upravy`. Nikdy neměňte schéma bez vygenerování migrace.

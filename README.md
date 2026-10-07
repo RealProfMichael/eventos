@@ -1,91 +1,82 @@
-# EventOS
+# 🚀 EventOS
 
-**Chytrý univerzitní systém pro plánování a operativní správu akcí na UHK.**
-Projekt předmětu *Moderní informační systémy* (MOIS, 2026/27).
+**Chytrý univerzitní systém pro plánování a operativní správu akcí, napojený na reálná data UHK.**
 
-Uživatel chce uspořádat akci pro 50 lidí – EventOS najde vhodnou volnou místnost (reálná data budov, místností a rozvrhů z **UHK STAG API**), zkontroluje konflikty, rezervuje ji, umožní přihlašování účastníků a při změně (výpadek místnosti, posun času) najde alternativu. Všechno jde udělat ručně v UI, nebo přes **AI asistenta**, který aplikaci ovládá přes náš vlastní **MCP server**.
-
-| | |
-|---|---|
-| Frontend | React 19 + Vite + TypeScript, Tailwind, TanStack Query (SPA) |
-| Backend | NestJS (modulární monolit) + Prisma + PostgreSQL |
-| AI | Vlastní MCP server (`apps/mcp`) + AI chat (Vercel AI SDK, Gemini) |
-| Integrace | UHK STAG REST API (`stagws.uhk.cz`) |
-| Infra | pnpm monorepo, Turborepo, Docker Compose, GitHub Actions |
-
-📋 **Plán, architektura a všechny pracovní balíčky: [docs/ROADMAP.md](docs/ROADMAP.md)**
-🤝 **Jak spolupracujeme (git workflow): [CONTRIBUTING.md](CONTRIBUTING.md)**
+Tento repozitář obsahuje kompletní kód (monorepo). Vše, co potřebujete pro vývoj, je zde.
 
 ---
 
-## Rychlý start
+## 🏗️ Jak to funguje (Základní kámen)
 
-**Potřebuješ:** [Node.js 24 LTS](https://nodejs.org), [pnpm 10](https://pnpm.io/installation) (`npm i -g pnpm`), [Docker Desktop](https://www.docker.com/products/docker-desktop/), Git.
+Projekt používá moderní architekturu rozdělenou do 3 hlavních částí, které spolu mluví přes "sdílená pravidla":
+
+1. **`apps/web` (Frontend):** Uživatelské rozhraní v Reactu (Vite, Tailwind). Tady se kliká.
+2. **`apps/api` (Backend):** Server v NestJS napojený na databázi Prisma (PostgreSQL). Zde je veškerá logika a data.
+3. **`apps/mcp` (AI Asistent):** Speciální server, který umožňuje umělé inteligenci (např. v chatu) sahat do našeho systému, vyhledávat místnosti a navrhovat alternativy.
+4. **`packages/shared` (Společná řeč):** Zde jsou definovány typy dat (Zod schémata). Pokud Backend posílá "Místnost", tady je napsáno, jak má vypadat. Zabráníme tím chybám, kdy si Fronten a Backend nerozumí.
+
+---
+
+## 🏃‍♂️ Jak to spustit lokálně
+
+### 1. Stažení a instalace
+Potřebujete: Node.js (v24 LTS) a pnpm (`npm install -g pnpm`).
 
 ```bash
-git clone <url-repa> eventos && cd eventos
+git clone <url-tohoto-repa>
+cd eventos
 pnpm install
-
-# konfigurace (jednou)
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env.local
-
-pnpm db:up        # Postgres + Mailpit + Adminer v Dockeru
-pnpm db:migrate   # vytvoří tabulky
-pnpm db:seed      # demo uživatelé + reálné místnosti UHK ze STAG fixtures
-pnpm dev          # spustí web, api i mcp (watch)
 ```
 
-> **Windows:** pokud PowerShell hlásí *„running scripts is disabled“*, spusť jednou
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Místo `cp` použij `copy`.
+### 2. Dvě možnosti spuštění
 
-| Co | URL |
-|---|---|
-| Web aplikace | http://localhost:5173 |
-| API | http://localhost:3000/api |
-| Swagger (dokumentace API) | http://localhost:3000/api/docs |
-| Mailpit (fiktivní e-maily) | http://localhost:8025 |
-| Adminer (DB, server `postgres`, user/heslo `eventos`) | http://localhost:8080 |
+Máme 2 způsoby, jak projekt spustit. Vyberte si ten, který vám teď vyhovuje:
 
-### Demo účty (heslo `eventos123`)
-
-| E-mail | Role |
-|---|---|
-| `admin@eventos.local` | Administrátor |
-| `spravce@eventos.local` | Správce prostor |
-| `organizator@eventos.local` | Organizátor |
-| `student@eventos.local`, `student2@eventos.local` | Člen / student |
-
-### Užitečné příkazy
-
+**A) Chci jen dělat Frontend (Bez Dockeru a Databáze)**
+Nemusíte řešit databázi! Frontend umí jet na falešných datech (MSW mocky).
 ```bash
-pnpm lint / pnpm typecheck / pnpm test / pnpm build
-pnpm db:reset          # smaže DB, znovu migruje a seeduje
-pnpm db:studio         # Prisma Studio – prohlížení dat
-pnpm mcp:inspect       # MCP Inspector – vyzkoušení nástrojů AI (API musí běžet)
-pnpm issues:dry-run    # náhled GitHub Issues ze scripts/work-packages.json
+# Zkopírujte env soubor a zapněte mocky:
+cp apps/web/.env.example apps/web/.env.local
+# (ve Windows použijte copy místo cp)
+# Otevřete apps/web/.env.local a nastavte: VITE_USE_MOCKS=true
+
+pnpm dev
 ```
 
-Frontend bez backendu: v `apps/web/.env.local` nastav `VITE_USE_MOCKS=true` (mocky v `apps/web/src/mocks`).
+**B) Chci dělat na celém systému (Frontend + Backend + Databáze)**
+Potřebujete běžící Docker Desktop.
+```bash
+# 1. Nastartuje databázi (PostgreSQL) na pozadí
+pnpm db:up
+
+# 2. Vytvoří tabulky a naplní je ukázkovými daty z UHK STAG
+pnpm db:migrate
+pnpm db:seed
+
+# 3. Spustí celý projekt (Web, API, MCP)
+pnpm dev
+```
+
+### 3. Kde to běží?
+* Web (UI): `http://localhost:5173`
+* API: `http://localhost:3000/api`
+* Databáze (prohlížeč): `http://localhost:8080` (jméno i heslo: `eventos`)
+
+*(Demo účty pro přihlášení: `admin@eventos.local`, heslo: `eventos123`)*
 
 ---
 
-## Struktura
+## 🗺️ Plány a vývoj (Kam směřujeme)
 
-```
-apps/
-  api/     NestJS – src/modules/<modul> (auth, catalog, stag-sync, availability, events,
-           reservations, registrations, notifications, audit, ai), prisma/ (schéma, seed)
-  web/     React SPA – src/features/<feature> (jedna složka = jedna oblast UI)
-  mcp/     Vlastní MCP server – src/tools/<oblast>.ts
-packages/
-  shared/  Zod schémata + typy = kontrakt mezi web, api a mcp
-fixtures/stag/   Uložené reálné odpovědi STAG API (vývoj a testy offline)
-docs/            Funkční a technický design, ROADMAP
-scripts/         Pracovní balíčky + generátor GitHub Issues
-```
+Práce je rozdělena do fází, abychom se vzájemně neblokovali.
+**👉 Kompletní plán vývoje a fází najdete v: [docs/ROADMAP.md](./docs/ROADMAP.md)**
 
-V kódu jsou připravené zástupné části označené `TODO(WP-XXX)` – ID odpovídá pracovnímu balíčku v [ROADMAP](docs/ROADMAP.md) a GitHub Issue.
+## 🤝 Jak se zapojit (Pro tým)
+
+<<<<<<< HEAD
 
 
+=======
+Než začnete psát kód, přečtěte si prosím pravidla spolupráce. Je to nutné, abychom zamezili konfliktům na gitu.
+**👉 Krátký návod jak spolupracovat: [CONTRIBUTING.md](./CONTRIBUTING.md)**
 
