@@ -32,7 +32,8 @@ export class EventosApiClient {
 
   private async ensureToken(): Promise<string> {
     if (this.token) return this.token;
-    if (!this.opts.email || !this.opts.password) throw new Error('Chybí EVENTOS_TOKEN nebo EVENTOS_EMAIL/PASSWORD');
+    if (!this.opts.email || !this.opts.password)
+      throw new Error('Chybí EVENTOS_TOKEN nebo EVENTOS_EMAIL/PASSWORD');
     const res = await fetch(`${this.opts.baseUrl}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -44,7 +45,12 @@ export class EventosApiClient {
     return this.token;
   }
 
-  async request<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    query?: Record<string, unknown>,
+  ): Promise<T> {
     const token = await this.ensureToken();
     const url = new URL(`${this.opts.baseUrl}${path}`);
     for (const [k, v] of Object.entries(query ?? {})) {
@@ -55,13 +61,16 @@ export class EventosApiClient {
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
-        // Audit pozná, že akci provedla AI (WP-B-24)
-        'X-Actor-Type': 'AI',
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: unknown;
+    try {
+      data = text ? JSON.parse(text) : undefined;
+    } catch {
+      throw new Error(`API ${method} ${path} vrátilo neplatný JSON (${res.status})`);
+    }
     if (!res.ok) {
       const message = (data as { message?: string } | undefined)?.message ?? res.statusText;
       throw new Error(`API ${method} ${path} → ${res.status}: ${message}`);

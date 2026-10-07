@@ -21,7 +21,11 @@ describe('freeGaps', () => {
     expect(freeGaps(iv('13:00', '16:00'), [])).toEqual([iv('13:00', '16:00')]);
   });
   it('odečte obsazené bloky a sloučí překryvy', () => {
-    const gaps = freeGaps(iv('08:00', '18:00'), [iv('09:00', '10:30'), iv('10:00', '11:00'), iv('14:00', '15:00')]);
+    const gaps = freeGaps(iv('08:00', '18:00'), [
+      iv('09:00', '10:30'),
+      iv('10:00', '11:00'),
+      iv('14:00', '15:00'),
+    ]);
     expect(gaps).toEqual([iv('08:00', '09:00'), iv('11:00', '14:00'), iv('15:00', '18:00')]);
   });
   it('vyfiltruje příliš krátké mezery', () => {

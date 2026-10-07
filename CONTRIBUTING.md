@@ -1,46 +1,36 @@
-# 🤝 Jak spolupracujeme na kódování
+# Jak spolupracujeme
 
-Tento návod je extrémně stručný. Držte se ho, a práce ve 6 lidech půjde hladce.
+Každý z šesti členů si může vzít libovolný balíček. Patron oblasti pomáhá s návrhem a review, nemusí sám implementovat celý frontend nebo backend. Společný cíl je malý, průběžně funkční systém.
 
-## 1. Jak si vzít úkol
-1. Jděte na **GitHub** do záložky **Projects** (náš board).
-2. Najděte si úkol ve sloupci **Ready** (začněte s těmi, co mají štítek `phase:1`).
-3. Klikněte na úkol a přiřaďte se k němu (**Assignees** -> vaše jméno). Tím dáváte ostatním vědět: *"Tohle dělám já, nesahejte mi na to."*
-4. Přesuňte úkol do **In Progress**.
+## Jeden postup pro každý úkol
 
-## 2. Jak programovat (Git workflow)
-Nikdy neprogramujte přímo do hlavní větve `main`. Každý úkol má svou vlastní větev.
+1. Vyber otevřené [Issue](https://github.com/RealProfMichael/eventos/issues) bez řešitele. Přiřaď se a napiš první ověřitelný výsledek. Závislosti v [backlogu](docs/BACKLOG.md) určují podmínky dokončení; UI může začít proti mockům.
+2. Aktualizuj `master` a vytvoř větev `feat/wp-b-10-search` nebo `fix/wp-fe-02-login`. Přímé push do `master` tým nepoužívá.
+3. Implementuj jeden krok v souborech balíčku. Frontend přidá vlastní mock soubor; backend oddělí controller od service; MCP přidá samostatný tool soubor. `catalog` je příklad funkčního backend modulu.
+4. Spusť `pnpm check` a příslušné integrační testy. Ověř i chybový scénář nebo zákaz cizího přístupu. Pro jednoduchý textový či vizuální detail nepřidávej test kopírující implementaci.
+5. Pošli malé PR do `master`: co funguje, jak ověřit, známá omezení, `Closes #číslo` až při dokončení celého balíčku. Na mezikrok použij `Refs #číslo`.
+6. Kolega zkontroluje PR a zelené CI. Autor zapracuje připomínky; vedoucí/pověřený člen provede squash merge. Samotný autor si vlastní PR neschvaluje. Po merge smaž pracovní větev.
 
-```bash
-# 1. Ujistěte se, že máte nejnovější verzi kódu
-git switch main
-git pull
+Při prvním PR přidej vlastní soubor `docs/team/<github-login>.md` podle [šablony](docs/team/PROFILE-TEMPLATE.md). Identitu a patrony doplníme podle skutečných členů, nevymýšlíme účty.
 
-# 2. Vytvořte si vlastní větev pro daný úkol
-# (použijte číslo vašeho WP, např. WP-BE-01)
-git switch -c feat/WP-BE-01-katalog
-```
+## Jak omezit čekání a konflikty
 
-Nyní můžete kódovat. Jakmile máte hotovo:
+Sdílený kontrakt je v `packages/shared/src/contracts.ts` a připojených Zod schématech. Nejprve sjednej request/response a pošli malý integrační PR. Potom frontend, backend a MCP mohou pokračovat nezávisle. Mock musí odpovídat smlouvě, jinak odložený problém objevíme až při propojení.
 
-```bash
-# 3. Zkontrolujte, že váš kód nemá chyby (nepovinné ale silně doporučené)
-pnpm typecheck
+Úpravy `contracts.ts`, `schema.prisma`, routeru, registrace modulů/tools a konfigurace předem oznam v Issue. Jednu migraci vytváří jeden člověk; ostatní použijí `db:deploy` po aktualizaci větve. Needituj už použitou migraci. Závislé balíčky se přijímají až po propojení se skutečným API.
 
-# 4. Uložte změny (commit) a pošlete je na GitHub
-git add .
-git commit -m "feat(katalog): pridan backend pro seznam mistnosti"
-git push -u origin feat/WP-BE-01-katalog
-```
+Práce se stejným `reservations.service.ts` se rozdělí na helpery (`reservation-conflicts.ts`, `reservation-decisions.ts`, `room-blocks.service.ts`) a krátké integrační PR. Nest module skládá závislosti, neobsahuje business logiku. Nezaváděj druhou implementaci kontroly konfliktů pro AI.
 
-## 3. Schválení (Pull Request)
-1. Jděte na GitHub a uvidíte zelené tlačítko **"Compare & pull request"**. Klikněte na něj.
-2. Do popisu napište `Closes #123` (kde 123 je číslo vašeho Issue). Tím se úkol po schválení sám zavře.
-3. Požádejte někoho z týmu, ať vám kód zkontroluje (Code Review).
-4. Jakmile to kolega schválí, klikněte na **Squash and merge**. 
-5. Váš kód je nyní v hlavní aplikaci! 🎉
+## Kdy je balíček hotový
 
-## 💡 3 Zlatá pravidla, abychom si nerozbili kód
-1. **Ptejte se na data:** Než napíšete Frontend nebo Backend pro nějakou novou věc (např. Event), domluvte se společně, jak budou ta data vypadat. Zapište je do `packages/shared`. Pak může dělat backendista API a frontendista obrazovku *současně* a nebudou na sebe čekat.
-2. **Nesahejte si do zelí:** Moduly na backendu (`apps/api/src/modules/`) a obrazovky na frontendu (`apps/web/src/features/`) jsou izolované složky. Každý pracujte ve své.
-3. **Migrace databáze:** Pokud upravíte `schema.prisma` (přidáte sloupec), musíte vytvořit migraci `pnpm db:migrate --name popis_upravy`. Nikdy neměňte schéma bez vygenerování migrace.
+- Je splněný jeho konkrétní výsledek v backlogu a funguje ve skutečném systému; samotný mock nestačí.
+- UI řeší načítání, prázdný výsledek, chybu a nedostatečné oprávnění.
+- Kontrakt, Swagger, mock a klient souhlasí; přímý REST i AI mají stejná pravidla.
+- Relevantní ověření zahrnuje hraniční případ; CI je zelené.
+- Dokumentace a demo odpovídají chování, PR má review.
+
+## GitHub a plán
+
+Repo i výchozí větev už existují: `RealProfMichael/eventos`, `master`. Issues mají stabilní prefix `WP-…`. Jediný zdroj zadání je `scripts/work-packages.json`; po úpravě spusť `pnpm plan:generate`. `pnpm plan:check` hlídá cykly, termíny, odkazy a známá TODO. `pnpm issues:dry-run -- --sync` ukáže změny; `pnpm issues:sync` aktualizuje automatickou část Issues a zachová ručně přidané poznámky i řešitele.
+
+Projects board je volitelný pohled, nikoli další zdroj zadání. Používej Issue assignee a PR odkazy. Na současném tarifu soukromého repa je kontrola merge ruční: pravidla výše jsou týmová dohoda. Změna tarifu nebo viditelnosti není podmínkou rozběhnutí týmu.

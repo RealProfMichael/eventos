@@ -9,12 +9,12 @@
   },
   "scripts": {
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-    "start": "node dist/server.js",
-    "start:stdio": "node dist/server.js",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "start:stdio": "node --env-file-if-exists=.env dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests",
-    "inspect": "pnpm dlx @modelcontextprotocol/inspector tsx src/server.ts"
+    "test": "vitest run",
+    "inspect": "pnpm dlx @modelcontextprotocol/inspector node --env-file-if-exists=.env dist/server.js"
   },
   "dependencies": {
     "@eventos/shared": "workspace:*",

@@ -22,7 +22,7 @@ import { UsersModule } from './modules/users/users.module';
 /**
  * Kořenový modul – jen skládá moduly dohromady.
  * Každý business modul žije v src/modules/<nazev> a ostatní moduly používají jen jeho exportované služby.
- * Vedlejší efekty (notifikace, audit) jdou přes EventEmitter (DomainEvents z @eventos/shared).
+ * Notifikace reagují po commitu na DomainEvents. Audit se zapisuje v transakci s hlavní změnou.
  */
 @Module({
   imports: [

@@ -4,7 +4,11 @@
   "description": "EventOS – chytrý univerzitní systém pro plánování a správu akcí (UHK, MOIS)",
   "packageManager": "pnpm@10.34.6",
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "node scripts/preflight.mjs mock && turbo run dev --filter=@eventos/web...",
+    "dev:full": "node scripts/preflight.mjs full && turbo run dev --filter=@eventos/api... --filter=@eventos/web...",
+    "setup:mock": "node scripts/setup.mjs mock",
+    "setup:full": "node scripts/setup.mjs full",
+    "check": "pnpm plan:check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "build": "turbo run build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -15,10 +19,17 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @eventos/api db:migrate",
+    "db:deploy": "pnpm --filter @eventos/api db:deploy",
+    "db:generate": "pnpm --filter @eventos/api db:generate",
     "db:seed": "pnpm --filter @eventos/api db:seed",
     "db:reset": "pnpm --filter @eventos/api db:reset",
     "db:studio": "pnpm --filter @eventos/api db:studio",
     "mcp:inspect": "pnpm --filter @eventos/mcp inspect",
+    "mcp:stdio": "pnpm --filter @eventos/mcp start:stdio",
+    "test:integration": "pnpm --filter @eventos/api test:integration",
+    "plan:check": "node scripts/project-plan.mjs --check",
+    "plan:generate": "node scripts/project-plan.mjs --write",
+    "issues:sync": "node scripts/create-github-issues.mjs --sync",
     "issues:dry-run": "node scripts/create-github-issues.mjs --dry-run",
     "issues:create": "node scripts/create-github-issues.mjs"
   },
@@ -34,6 +45,6 @@
     "typescript-eslint": "^8.24.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24 <25"
   }
 }

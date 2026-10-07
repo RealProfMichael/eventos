@@ -1,6 +1,6 @@
 // EventOS – datový model v1
 // Enumy MUSÍ odpovídat packages/shared/src/enums.ts.
-// Změny schématu dělej v malém samostatném PR: `pnpm db:migrate --name <popis>`.
+// Existující migrace: pnpm db:deploy. Nová změna: pnpm db:migrate --name <popis>.
 
 generator client {
   provider = "prisma-client-js"
@@ -81,6 +81,7 @@ model User {
   notifications         Notification[]
   auditLogs             AuditLog[]
   roomBlocks            RoomBlock[]
+  aiActions             AiAction[]
 }
 
 // ---------------------------------------------------------------------------
@@ -103,7 +104,7 @@ model Room {
   id               String     @id @default(cuid())
   buildingId       String
   code             String // STAG cisloMistnosti, např. "J8"
-  stagId           String?    @unique // STAG identifikatorMistnost
+  stagId           String? // STAG identifikatorMistnost nemusí být jedinečný ani v jedné budově
   type             String // Učebna, Laboratoř, ...
   capacity         Int
   floor            String?
@@ -114,6 +115,10 @@ model Room {
   isActive         Boolean    @default(true)
   source           DataSource @default(STAG)
   lastSyncedAt     DateTime?
+  scheduleSyncedAt DateTime?
+  scheduleCoveredFrom DateTime?
+  scheduleCoveredTo DateTime?
+  scheduleSource String? // LIVE nebo FIXTURE; chybějící pokrytí není volno
 
   building     Building             @relation(fields: [buildingId], references: [id])
   slots        ScheduleSlot[]
@@ -125,10 +130,13 @@ model Room {
   @@index([capacity])
 }
 
-/// Jedna rozvrhová akce ze STAG (roakIdno) – opakující se pravidlo.
+/// Zdrojová položka STAG. R používá roakIdno; J/Z/G používají referencedIdno + konkrétní datum.
 model ScheduleSlot {
   id          String     @id @default(cuid())
-  stagId      Int        @unique // roakIdno
+  sourceKey   String     @unique // kind:externalId:building:room:date/time
+  stagId      Int? // roakIdno je u rezervací, zkoušek a blokací null
+  referencedId Int?
+  sourceKind String // druhAkce R/J/Z/G
   roomId      String
   title       String
   subjectCode String?
@@ -140,8 +148,9 @@ model ScheduleSlot {
   parity      WeekParity @default(EVERY)
   dateFrom    DateTime
   dateTo      DateTime
-  semester    String
+  semester    String?
   year        String
+  raw         Json // uchování pravidla a podklad pro diagnostiku synchronizace
   syncedAt    DateTime   @default(now())
 
   room        Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
@@ -160,6 +169,7 @@ model ScheduleOccurrence {
   room Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([roomId, startsAt, endsAt])
+  @@unique([slotId, startsAt])
 }
 
 /// Ruční blokace místnosti (porucha, údržba) – nastavuje správce prostor.
@@ -282,4 +292,20 @@ model SyncRun {
   finishedAt DateTime?
   stats      Json?
   error      String?
+}
+
+/// Persistovaný návrh AI; vlastník, expirace a stav se ověřují znovu při potvrzení.
+model AiAction {
+  id        String   @id @default(cuid())
+  userId    String
+  status    String   @default("PROPOSED")
+  operation Json
+  result    Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
 }

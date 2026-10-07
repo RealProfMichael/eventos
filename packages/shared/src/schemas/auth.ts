@@ -14,6 +14,7 @@ export const UserSchema = z.object({
   role: z.enum(Roles),
 });
 export type User = z.infer<typeof UserSchema>;
+export const UpdateUserRoleSchema = z.object({ role: z.enum(Roles) });
 
 export const LoginResponseSchema = z.object({
   accessToken: z.string(),
@@ -22,4 +23,3 @@ export const LoginResponseSchema = z.object({
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
 // TODO(WP-B-01): RegisterRequestSchema, ChangePasswordSchema
-// TODO(WP-B-25): UpdateUserRoleSchema

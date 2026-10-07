@@ -17,22 +17,22 @@ EventOS je chytrý systém pro plánování a operativní správu akcí:
 
 ## Cílové skupiny a persony
 
-<!-- TODO(WP-D-01): rozepsat persony (jméno, cíle, frustrace, jak jim EventOS pomůže) -->
+Olga vede studentský workshop. Chce zvolit vhodnou místnost bez procházení desítek rozvrhů a rychle vyřešit změnu. Stanislav odpovídá za provoz prostor; potřebuje frontu rozhodnutí a přehled zasažených akcí při poruše. Standa hledá akce, potřebuje vědět, zda má potvrzené místo nebo čeká. Adéla spravuje přístupy a kontroluje spolehlivost synchronizace.
 
-| Persona | Role v systému | Hlavní potřeba |
-|---|---|---|
-| Organizátorka (vyučující, spolek) | ORGANIZER | rychle najít a zarezervovat místnost, spravovat účastníky |
-| Správce prostor | SPACE_MANAGER | mít přehled, schvalovat velké sály, řešit výpadky |
-| Student | MEMBER | najít zajímavé akce a přihlásit se |
-| Administrátor | ADMIN | uživatelé, role, synchronizace STAG |
+| Persona                           | Role v systému | Hlavní potřeba                                            |
+| --------------------------------- | -------------- | --------------------------------------------------------- |
+| Organizátorka (vyučující, spolek) | ORGANIZER      | rychle najít a zarezervovat místnost, spravovat účastníky |
+| Správce prostor                   | SPACE_MANAGER  | mít přehled, schvalovat velké sály, řešit výpadky         |
+| Student                           | MEMBER         | najít zajímavé akce a přihlásit se                        |
+| Administrátor                     | ADMIN          | uživatelé, role, synchronizace STAG                       |
 
 ## Přínosy
 
-<!-- TODO(WP-D-01): kvantifikovat (čas na naplánování akce, počet konfliktů, ...) -->
+Navržené cíle, dosud neměřené: naplánovat jednoduchou akci do tří minut, při souběžném pokusu nikdy nepřidělit stejný prostor dvakrát a při výpadku nabídnout ověřenou alternativu se srozumitelným důvodem. Testující kolega změří ruční a AI cestu nad stejným zadáním; rozdíl a případné selhání se uvede v prezentaci. Počty modelů nebo nástrojů nejsou důkaz přínosu.
 
 ## Big Picture
 
-<!-- TODO(WP-D-02): kontextový diagram a hlavní toky -->
+Tok dat má dvě oddělené části: STAG je zdroj univerzitních prostor a výuky; EventOS ukládá vlastní akce a přihlášky. AI používá naše nástroje a stejná oprávnění, nepřepisuje univerzitní rozvrh.
 
 ```mermaid
 flowchart LR
@@ -43,3 +43,5 @@ flowchart LR
     E <-->|MCP nástroje| AI[AI asistent / LLM]
     E -->|notifikace| MAIL[E-mail]
 ```
+
+WP-D-01/D-02 doplní ověření problému s konkrétním uživatelem, měření a prezentovatelný diagram podle výsledku konzultace. Tento popis je výchozí návrh, nikoli doložený uživatelský výzkum.

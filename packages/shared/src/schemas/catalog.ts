@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DataSources } from '../enums';
-import { isoDateTime } from './common';
+import { isoDateTime, validQueryRange } from './common';
 
 export const BuildingSchema = z.object({
   id: z.string(),
@@ -50,8 +50,25 @@ export const OccupancyItemSchema = z.object({
 });
 export type OccupancyItem = z.infer<typeof OccupancyItemSchema>;
 
-export const OccupancyQuerySchema = z.object({
-  from: isoDateTime,
-  to: isoDateTime,
-});
+export const OccupancyQuerySchema = z
+  .object({
+    from: isoDateTime,
+    to: isoDateTime,
+  })
+  .refine(validQueryRange, { message: 'Začátek musí být před koncem', path: ['to'] });
 export type OccupancyQuery = z.infer<typeof OccupancyQuerySchema>;
+
+/** Empty occupancy is only meaningful when the requested period has been imported. */
+export const ScheduleCoverageSchema = z.object({
+  verified: z.boolean(),
+  coveredFrom: isoDateTime.nullable(),
+  coveredTo: isoDateTime.nullable(),
+  syncedAt: isoDateTime.nullable(),
+  source: z.enum(['LIVE', 'FIXTURE']).nullable(),
+});
+export type ScheduleCoverage = z.infer<typeof ScheduleCoverageSchema>;
+export const OccupancyResponseSchema = z.object({
+  items: z.array(OccupancyItemSchema),
+  coverage: ScheduleCoverageSchema,
+});
+export type OccupancyResponse = z.infer<typeof OccupancyResponseSchema>;

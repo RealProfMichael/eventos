@@ -17,9 +17,10 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="flex items-center gap-2 px-5 py-5 text-lg font-semibold">
-          <CalendarCheck2 className="h-6 w-6 text-brand-600" /> EventOS
+      <aside className="flex w-16 shrink-0 flex-col border-r border-slate-200 bg-white md:w-64">
+        <div className="flex items-center justify-center gap-2 px-2 py-5 text-lg font-semibold md:justify-start md:px-5">
+          <CalendarCheck2 className="h-6 w-6 text-brand-600" />{' '}
+          <span className="hidden md:inline">EventOS</span>
         </div>
         <nav className="flex-1 space-y-1 px-3">
           {navItems
@@ -28,6 +29,8 @@ export function AppLayout() {
               <NavLink
                 key={to}
                 to={to}
+                aria-label={label}
+                title={label}
                 end={to === '/'}
                 className={({ isActive }) =>
                   cn(
@@ -36,20 +39,20 @@ export function AppLayout() {
                   )
                 }
               >
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className="h-4 w-4 shrink-0" /> <span className="hidden md:inline">{label}</span>
               </NavLink>
             ))}
         </nav>
-        <div className="border-t border-slate-200 p-4 text-sm">
-          <div className="font-medium">{user.name}</div>
-          <div className="text-slate-500">{RoleLabels[user.role]}</div>
-          <Button variant="ghost" size="sm" className="mt-2 -ml-3" onClick={logout}>
-            <LogOut className="h-4 w-4" /> Odhlásit
+        <div className="border-t border-slate-200 p-2 text-sm md:p-4">
+          <div className="hidden font-medium md:block">{user.name}</div>
+          <div className="hidden text-slate-500 md:block">{RoleLabels[user.role]}</div>
+          <Button variant="ghost" size="sm" className="mt-2 md:-ml-3" onClick={logout} aria-label="Odhlásit">
+            <LogOut className="h-4 w-4" /> <span className="hidden md:inline">Odhlásit</span>
           </Button>
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-8">
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
         <Outlet />
       </main>
 

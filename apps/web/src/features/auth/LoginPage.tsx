@@ -61,7 +61,13 @@ export function LoginPage() {
           <p className="mb-2 text-xs text-slate-500">Demo účty (heslo eventos123):</p>
           <div className="flex flex-wrap gap-2">
             {demoAccounts.map((a) => (
-              <Button key={a.email} variant="outline" size="sm" type="button" onClick={() => setEmail(a.email)}>
+              <Button
+                key={a.email}
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => setEmail(a.email)}
+              >
                 {a.label}
               </Button>
             ))}

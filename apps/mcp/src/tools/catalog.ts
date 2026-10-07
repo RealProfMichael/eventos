@@ -1,5 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { Room } from '@eventos/shared';
+import {
+  BuildingSchema,
+  RoomSchema,
+  RoomQuerySchema,
+  OccupancyQuerySchema,
+  OccupancyResponseSchema,
+} from '@eventos/shared';
 import { z } from 'zod';
 import type { EventosApiClient } from '../api-client.js';
 import { jsonResult } from './util.js';
@@ -7,7 +13,7 @@ import { jsonResult } from './util.js';
 /**
  * Katalogové nástroje.
  * `search_rooms` je HOTOVÝ ukázkový nástroj – vzor pro všechny další.
- * TODO(WP-A-10): list_buildings, get_room_detail, get_room_schedule
+ * Čtecí katalog je funkční základ. Vyhledávání dostupnosti dokončuje WP-A-10.
  */
 export function registerCatalogTools(server: McpServer, api: EventosApiClient) {
   server.registerTool(
@@ -17,15 +23,10 @@ export function registerCatalogTools(server: McpServer, api: EventosApiClient) {
       description:
         'Vyhledá místnosti na UHK podle minimální kapacity, budovy, typu nebo vybavení. ' +
         'NEkontroluje obsazenost – pro volné místnosti v čase použij find_available_rooms.',
-      inputSchema: {
-        minCapacity: z.number().int().min(1).optional().describe('Minimální počet míst'),
-        buildingCode: z.string().optional().describe('Kód budovy, např. "J" nebo "A"'),
-        feature: z.string().optional().describe('Požadované vybavení, např. "PC" nebo "projektor"'),
-        q: z.string().optional().describe('Fulltext v kódu nebo poznámce místnosti'),
-      },
+      inputSchema: RoomQuerySchema.shape,
     },
     async (args) => {
-      const rooms = await api.get<Room[]>('/rooms', args);
+      const rooms = z.array(RoomSchema).parse(await api.get('/rooms', args));
       return jsonResult({
         count: rooms.length,
         rooms: rooms.slice(0, 30).map((r) => ({
@@ -39,5 +40,38 @@ export function registerCatalogTools(server: McpServer, api: EventosApiClient) {
         })),
       });
     },
+  );
+  server.registerTool(
+    'list_buildings',
+    { title: 'Budovy', description: 'Katalog univerzitních budov.', inputSchema: {} },
+    async () => jsonResult(z.array(BuildingSchema).parse(await api.get('/buildings'))),
+  );
+  server.registerTool(
+    'get_room_detail',
+    {
+      title: 'Detail místnosti',
+      description: 'Kapacita a vybavení místnosti; nepotvrzuje dostupnost.',
+      inputSchema: { roomId: z.string().min(1) },
+    },
+    async ({ roomId }) => jsonResult(RoomSchema.parse(await api.get(`/rooms/${encodeURIComponent(roomId)}`))),
+  );
+  server.registerTool(
+    'get_room_schedule',
+    {
+      title: 'Obsazenost místnosti',
+      description:
+        'Rozvrh, místní rezervace a výpadky. coverage.verified=false znamená, že volno nelze potvrdit.',
+      inputSchema: {
+        roomId: z.string().min(1),
+        from: z.string().datetime({ offset: true }),
+        to: z.string().datetime({ offset: true }),
+      },
+    },
+    async ({ roomId, ...query }) =>
+      jsonResult(
+        OccupancyResponseSchema.parse(
+          await api.get(`/rooms/${encodeURIComponent(roomId)}/occupancy`, OccupancyQuerySchema.parse(query)),
+        ),
+      ),
   );
 }

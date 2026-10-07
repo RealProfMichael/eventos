@@ -1,0 +1,50 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { LoginResponseSchema, OccupancyResponseSchema, RoomSchema } from '@eventos/shared';
+import { handlers } from './handlers';
+
+const server = setupServer(...handlers);
+const base = 'http://localhost:5173/api';
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
+describe('mock API contracts', () => {
+  it.each([
+    ['admin', 'ADMIN'],
+    ['spravce', 'SPACE_MANAGER'],
+    ['organizator', 'ORGANIZER'],
+    ['student', 'MEMBER'],
+  ])('returns the selected %s role', async (email, role) => {
+    const response = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `${email}@eventos.local`, password: 'eventos123' }),
+    });
+    expect(LoginResponseSchema.parse(await response.json()).user.role).toBe(role);
+  });
+  it('filters catalogue consistently with the backend', async () => {
+    const response = await fetch(`${base}/rooms?buildingCode=A&minCapacity=50`, {
+      headers: { Authorization: 'Bearer mock.organizer' },
+    });
+    const result = RoomSchema.array().parse(await response.json());
+    expect(result).toHaveLength(1);
+    expect(result[0].buildingCode).toBe('A');
+  });
+  it('does not advertise missing occupancy as verified availability', async () => {
+    const response = await fetch(
+      `${base}/rooms/r1/occupancy?from=2026-10-14T13:00:00Z&to=2026-10-14T16:00:00Z`,
+      { headers: { Authorization: 'Bearer mock.organizer' } },
+    );
+    expect(OccupancyResponseSchema.parse(await response.json()).coverage.verified).toBe(false);
+  });
+  it('rejects invalid credentials', async () => {
+    const response = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@eventos.local', password: 'wrong' }),
+    });
+    expect(response.status).toBe(401);
+  });
+  it('returns an explicit missing-feature response instead of silently using a backend', async () => {
+    expect((await fetch(`${base}/events`)).status).toBe(501);
+  });
+});
