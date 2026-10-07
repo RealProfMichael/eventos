@@ -23,5 +23,7 @@ export class ZodValidationPipe<T extends ZodTypeAny> implements PipeTransform<un
 
 /** Placeholder pro endpointy, které ještě čekají na implementaci daného pracovního balíčku. */
 export function notImplemented(workPackage: string): never {
-  throw new NotImplementedException(`Zatím neimplementováno – viz pracovní balíček ${workPackage} v docs/ROADMAP.md`);
+  throw new NotImplementedException(
+    `Zatím neimplementováno – viz pracovní balíček ${workPackage} v docs/ROADMAP.md`,
+  );
 }

@@ -10,7 +10,10 @@ export function DashboardPage() {
   const { user } = useAuth();
   return (
     <div>
-      <PageHeader title={`Ahoj, ${user?.name.split(' ')[0]} 👋`} description={`Přihlášen jako ${RoleLabels[user!.role]}.`} />
+      <PageHeader
+        title={`Ahoj, ${user?.name.split(' ')[0]} 👋`}
+        description={`Přihlášen jako ${RoleLabels[user!.role]}.`}
+      />
       <div className="grid gap-4 md:grid-cols-3">
         {['Moje nadcházející akce', 'Moje rezervace', 'Moje přihlášky'].map((title) => (
           <Card key={title}>

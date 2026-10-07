@@ -35,8 +35,14 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : undefined;
+  let data;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    throw new ApiError(res.status, 'Server nevrátil očekávanou odpověď. Zkontrolujte běh API.');
+  }
   if (!res.ok) {
+    if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('eventos:unauthorized'));
     throw new ApiError(res.status, data?.message ?? res.statusText, data?.details);
   }
   return data as T;

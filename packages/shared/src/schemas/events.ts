@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { EventStatuses, EventVisibilities, ReservationStatuses, RegistrationStatuses } from '../enums';
-import { isoDateTime } from './common';
+import {
+  isoDateTime,
+  queryBoolean,
+  TimeRangeSchema,
+  validTimeRange,
+  validQueryRange,
+  PaginationQuerySchema,
+} from './common';
 
 // ---------- Events ----------
 export const EventSchema = z.object({
@@ -28,8 +35,29 @@ export const CreateEventSchema = z.object({
 });
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
 
-export const UpdateEventSchema = CreateEventSchema.partial();
+export const UpdateEventSchema = CreateEventSchema.partial().refine((r) => Object.keys(r).length > 0, {
+  message: 'Změna nesmí být prázdná',
+});
 export type UpdateEvent = z.infer<typeof UpdateEventSchema>;
+export const EventQuerySchema = PaginationQuerySchema.extend({
+  status: z.enum(EventStatuses).optional(),
+  mine: queryBoolean.optional(),
+  q: z.string().optional(),
+});
+export const ReservationQuerySchema = z.object({
+  status: z.enum(ReservationStatuses).optional(),
+  mine: queryBoolean.optional(),
+  eventId: z.string().optional(),
+});
+export const RoomBlockSchema = z.object({
+  id: z.string(),
+  roomId: z.string(),
+  startsAt: isoDateTime,
+  endsAt: isoDateTime,
+  reason: z.string(),
+  createdById: z.string(),
+  createdAt: isoDateTime,
+});
 
 // ---------- Reservations ----------
 export const ReservationSchema = z.object({
@@ -46,31 +74,49 @@ export const ReservationSchema = z.object({
 });
 export type Reservation = z.infer<typeof ReservationSchema>;
 
-export const CreateReservationSchema = z.object({
-  eventId: z.string(),
-  roomId: z.string(),
-  startsAt: isoDateTime,
-  endsAt: isoDateTime,
-  note: z.string().max(1000).optional(),
-});
+export const CreateReservationSchema = z
+  .object({
+    eventId: z.string(),
+    roomId: z.string(),
+    startsAt: isoDateTime,
+    endsAt: isoDateTime,
+    note: z.string().max(1000).optional(),
+  })
+  .refine(validTimeRange, { message: 'Začátek musí být před koncem', path: ['endsAt'] });
 export type CreateReservation = z.infer<typeof CreateReservationSchema>;
 
-export const ChangeReservationSchema = z.object({
-  roomId: z.string().optional(),
-  startsAt: isoDateTime.optional(),
-  endsAt: isoDateTime.optional(),
-  note: z.string().max(1000).optional(),
-});
+export const ChangeReservationSchema = z
+  .object({
+    roomId: z.string().optional(),
+    startsAt: isoDateTime.optional(),
+    endsAt: isoDateTime.optional(),
+    note: z.string().max(1000).optional(),
+  })
+  .refine((r) => Object.keys(r).length > 0, { message: 'Změna nesmí být prázdná' })
+  .refine((r) => !r.startsAt || !r.endsAt || validTimeRange({ startsAt: r.startsAt, endsAt: r.endsAt }), {
+    message: 'Začátek musí být před koncem',
+    path: ['endsAt'],
+  });
 export type ChangeReservation = z.infer<typeof ChangeReservationSchema>;
+
+/** Validate the merged interval, including when PATCH contains only one boundary. */
+export function validateReservationChange(
+  current: { startsAt: string; endsAt: string },
+  change: ChangeReservation,
+) {
+  return TimeRangeSchema.parse({ ...current, ...change });
+}
 
 export const DecideReservationSchema = z.object({ reason: z.string().max(1000).optional() });
 
-export const CreateRoomBlockSchema = z.object({
-  roomId: z.string(),
-  startsAt: isoDateTime,
-  endsAt: isoDateTime,
-  reason: z.string().min(3).max(500),
-});
+export const CreateRoomBlockSchema = z
+  .object({
+    roomId: z.string(),
+    startsAt: isoDateTime,
+    endsAt: isoDateTime,
+    reason: z.string().min(3).max(500),
+  })
+  .refine(validTimeRange, { message: 'Začátek musí být před koncem', path: ['endsAt'] });
 export type CreateRoomBlock = z.infer<typeof CreateRoomBlockSchema>;
 
 // ---------- Registrations ----------
@@ -84,13 +130,15 @@ export const RegistrationSchema = z.object({
 export type Registration = z.infer<typeof RegistrationSchema>;
 
 // ---------- Calendar ----------
-export const CalendarQuerySchema = z.object({
-  from: isoDateTime,
-  to: isoDateTime,
-  buildingId: z.string().optional(),
-  roomId: z.string().optional(),
-  mine: z.coerce.boolean().optional(),
-});
+export const CalendarQuerySchema = z
+  .object({
+    from: isoDateTime,
+    to: isoDateTime,
+    buildingId: z.string().optional(),
+    roomId: z.string().optional(),
+    mine: queryBoolean.optional(),
+  })
+  .refine(validQueryRange, { message: 'Začátek musí být před koncem', path: ['to'] });
 export type CalendarQuery = z.infer<typeof CalendarQuerySchema>;
 
 export const CalendarItemSchema = z.object({

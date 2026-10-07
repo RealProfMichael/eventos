@@ -1,28 +1,34 @@
-# 05 – Infrastruktura (Technický design)
+# 05 – Infrastruktura a ověření
 
-> Pracovní balíček: **WP-D-06** (a **WP-O-01** pro produkční build).
+Vývojový postup je v [README](../../README.md). Node 24 a pnpm 10.34.6 jsou společné pro Windows i CI. Docker Compose obsahuje PostgreSQL 17, Mailpit a Adminer, všechny hostitelské porty pouze na localhostu. API a web běží lokálně, produkční Docker balíček O-01 zůstává plánovaný.
 
-## Vývojové prostředí
+## Konfigurace
 
-| Služba | Jak běží | Port |
-|---|---|---|
-| PostgreSQL 17 | Docker (`docker-compose.yml`) | 5432 |
-| Mailpit (fiktivní e-maily) | Docker | 1025 SMTP, 8025 UI |
-| Adminer | Docker | 8080 |
-| API (NestJS) | `pnpm dev` | 3000 |
-| Web (Vite) | `pnpm dev` | 5173 (proxy `/api` → 3000) |
-| MCP server | stdio (`pnpm mcp:inspect`), později HTTP | 3001 |
+`setup:mock` nastaví web `.env.local` na mock. `setup:full` nastaví skutečné API a vytvoří chybějící API/MCP `.env`. Vlastní soubory se neposílají do GitHubu. `.env.example` dokumentuje proměnné; dev JWT secret a hesla jsou jen lokální demo. Pro reálné nasazení vytvoř vlastní secret, role a hesla, omez přístupy, připrav TLS a zálohy.
 
-## CI
+Web používá port 5173, API 3000, DB 5432. Pokud DB port už někdo používá, změň lokální compose port a příslušný `DATABASE_URL`. Nepřipojuj projekt k neznámé databázi. `docker compose down` zastaví služby a zachová volume; `down -v` a `db:reset` mažou data a nejsou běžný onboarding.
 
-GitHub Actions (`.github/workflows/ci.yml`): install → lint → format check → typecheck → test → build na každý PR a push do `main`.
+Nový kolega aplikuje uložené migrace přes `db:deploy`. `db:migrate` je vývojová tvorba nové migrace. Seed se může opakovat bez duplikace katalogu, rozvrhů či demo akce, ale upravuje demo účty/katalog; nepoužívej ho v produkci ani současně s běžícím plánováním.
 
-## Prezentace / produkce
+## Integrační testy
 
-<!-- TODO(WP-O-01): Dockerfile pro api, web (nginx), mcp; compose profil `full`; volitelně nasazení -->
+Testy používají výhradně oddělenou DB, jejíž jméno končí `_test`. Nastav `TEST_DATABASE_URL`; script ignoruje běžnou dev `DATABASE_URL` pro výběr cíle. Testovací DB musí být PostgreSQL 17 s právem použít `btree_gist`. Ve Windows například:
 
-## Bezpečnost
+```powershell
+docker run --name eventos-integration -e POSTGRES_USER=eventos -e POSTGRES_PASSWORD=eventos -e POSTGRES_DB=eventos_test -p 127.0.0.1:55432:5432 -d postgres:17-alpine
+$env:TEST_DATABASE_URL = 'postgresql://eventos:eventos@localhost:55432/eventos_test?schema=public'
+pnpm build
+pnpm test:integration
+docker stop eventos-integration
+docker rm eventos-integration
+```
 
-- JWT (HS256), hesla bcrypt, role kontrolované globálním guardem.
-- AI/MCP nemá vlastní práva – volá API s tokenem přihlášeného uživatele, zápisy potvrzuje uživatel.
-- Tajné klíče jen v `.env` (mimo git).
+Počkej na připravenost DB. Jméno kontejneru musí být volné; nepřepisuj již existující kontejner. API test poslouchá na volném lokálním portu, aplikuje migrace, seeduje dvakrát a ověří stabilní počty dat. Testovací entity uklízí; neprovádí reset jiné DB.
+
+Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zákazy role a okamžitou změnu oprávnění po změně role v DB, OpenAPI smlouvy a závod dvou rezervací. Plánované služby očekávají 501; test je neprohlašuje za hotové. Rozšíření jádra přidá případy Q-01/Q-02/Q-03.
+
+## CI a provoz
+
+GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
+
+Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.

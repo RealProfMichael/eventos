@@ -7,7 +7,11 @@ export function CalendarPage() {
       useCase="UC3"
       workPackages={['WP-FE-12', 'WP-B-15']}
       description="Měsíční a týdenní přehled akcí a obsazenosti."
-      todo={['Přidat FullCalendar (@fullcalendar/react)', 'GET /api/calendar?from&to', 'Filtry: budova, místnost, jen moje']}
+      todo={[
+        'Přidat FullCalendar (@fullcalendar/react)',
+        'GET /api/calendar?from&to',
+        'Filtry: budova, místnost, jen moje',
+      ]}
     />
   );
 }

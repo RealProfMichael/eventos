@@ -8,7 +8,10 @@ import { Button } from '@/components/ui/button';
  */
 export function AiChatPanel({ onClose }: { onClose: () => void }) {
   return (
-    <aside className="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white">
+    <aside
+      aria-label="AI asistent"
+      className="fixed inset-y-0 right-0 z-20 flex w-full max-w-96 flex-col border-l border-slate-200 bg-white shadow-lg xl:static xl:shrink-0 xl:shadow-none"
+    >
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2 font-medium">
           <Bot className="h-5 w-5 text-brand-600" /> AI asistent

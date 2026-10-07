@@ -1,10 +1,4 @@
-# Patroni oblastí – automaticky přidáni jako revieweři PR.
-# Po vytvoření repa nahraď @ZMENIT GitHub jmény členů týmu a odkomentuj.
-#
-# /docs/                          @ZMENIT-team-leader
-# /.github/  /docker-compose.yml  @ZMENIT-konfiguracni-manazer
-# /apps/api/src/modules/stag-sync/ /apps/api/src/modules/availability/  @ZMENIT
-# /apps/api/src/modules/events/ /apps/api/src/modules/reservations/     @ZMENIT
-# /apps/web/                      @ZMENIT-fe
-# /apps/mcp/ /apps/api/src/modules/ai/  @ZMENIT-ai
-# /packages/shared/  /apps/api/prisma/  @ZMENIT-team-leader @ZMENIT-konfiguracni-manazer
+# Do potvrzení ostatních GitHub účtů je koordinátor jediný ověřený reviewer.
+# CODEOWNERS nepředstavuje vynucené review; u soukromého repa na dostupném tarifu
+# dodržujeme ruční pravidlo jednoho review od kolegy a zeleného CI.
+* @RealProfMichael

@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 /**
  * UC11 – Katalog budov a místností.
  * REFERENČNÍ STRÁNKA: ukazuje vzor useQuery + api klient + typy ze @eventos/shared.
- * TODO(WP-FE-03): lepší filtry (typ, vybavení), stránkování, prázdné stavy, karta budovy s mapou
+ * TODO(WP-FE-03): lepší filtry (typ, vybavení), prázdné stavy, karta budovy; stránkování až po dohodě kontraktu
  */
 export function RoomsPage() {
   const [buildingCode, setBuildingCode] = useState('');
@@ -23,12 +23,22 @@ export function RoomsPage() {
 
   return (
     <div>
-      <PageHeader title="Budovy a místnosti" description="Data synchronizovaná z UHK STAG." />
+      <PageHeader
+        title="Budovy a místnosti"
+        description={
+          import.meta.env.VITE_USE_MOCKS === 'true'
+            ? 'Ukázkový katalog. Dostupnost místností není ověřená.'
+            : 'Katalog UHK STAG. Aktuální dostupnost ověřujte podle pokrytí rozvrhu.'
+        }
+      />
 
       <Card className="mb-6 grid gap-4 sm:grid-cols-3">
         <div>
-          <label className="mb-1 block text-sm font-medium">Budova</label>
+          <label htmlFor="room-building" className="mb-1 block text-sm font-medium">
+            Budova
+          </label>
           <select
+            id="room-building"
             className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
             value={buildingCode}
             onChange={(e) => setBuildingCode(e.target.value)}
@@ -42,12 +52,27 @@ export function RoomsPage() {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Min. kapacita</label>
-          <Input type="number" min={1} value={minCapacity} onChange={(e) => setMinCapacity(e.target.value)} />
+          <label htmlFor="room-capacity" className="mb-1 block text-sm font-medium">
+            Min. kapacita
+          </label>
+          <Input
+            id="room-capacity"
+            type="number"
+            min={1}
+            value={minCapacity}
+            onChange={(e) => setMinCapacity(e.target.value)}
+          />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Hledat</label>
-          <Input placeholder="např. J8 nebo počítačová" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label htmlFor="room-search" className="mb-1 block text-sm font-medium">
+            Hledat
+          </label>
+          <Input
+            id="room-search"
+            placeholder="např. J8 nebo počítačová"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
       </Card>
 
@@ -55,7 +80,7 @@ export function RoomsPage() {
       {rooms.error && <p className="text-red-600">Chyba: {(rooms.error as Error).message}</p>}
 
       {rooms.data && (
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-500">
               <tr>
@@ -87,7 +112,9 @@ export function RoomsPage() {
               ))}
             </tbody>
           </table>
-          <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">Celkem {rooms.data.length}</p>
+          <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+            Celkem {rooms.data.length}
+          </p>
         </Card>
       )}
     </div>

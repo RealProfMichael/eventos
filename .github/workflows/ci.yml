@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 concurrency:
@@ -12,6 +12,24 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eventos
+          POSTGRES_PASSWORD: eventos
+          POSTGRES_DB: eventos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eventos -d eventos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://eventos:eventos@localhost:5432/eventos_test?schema=public
+      TEST_DATABASE_URL: postgresql://eventos:eventos@localhost:5432/eventos_test?schema=public
     steps:
       - uses: actions/checkout@v4
 
@@ -25,17 +43,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
+      - name: Plan, lint, formatting, types, tests and build
+        run: pnpm check
 
-      - name: Format check
-        run: pnpm format:check
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Test
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      - name: Fresh migrations, repeated seed, real API and concurrency
+        run: pnpm test:integration

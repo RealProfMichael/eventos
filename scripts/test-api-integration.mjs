@@ -1,0 +1,317 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const apiDir = resolve(root, 'apps/api');
+const requireApi = createRequire(resolve(apiDir, 'package.json'));
+const testUrl = process.env.TEST_DATABASE_URL;
+assert(testUrl, 'Nastav TEST_DATABASE_URL na oddělenou PostgreSQL databázi končící _test.');
+const parsed = new URL(testUrl);
+assert(
+  ['postgres:', 'postgresql:'].includes(parsed.protocol) && /^\/[^/]+_test$/.test(parsed.pathname),
+  'Integrační test smí použít pouze PostgreSQL DB s názvem končícím _test.',
+);
+const env = {
+  ...process.env,
+  DATABASE_URL: testUrl,
+  JWT_SECRET: 'integration-only-secret',
+  JWT_EXPIRES_IN: '1h',
+};
+const cli = requireApi.resolve('prisma/build/index.js');
+execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
+const { PrismaClient } = requireApi('@prisma/client');
+const prisma = new PrismaClient({ datasourceUrl: testUrl });
+const count = async () =>
+  Promise.all([
+    prisma.room.count(),
+    prisma.scheduleSlot.count(),
+    prisma.scheduleOccurrence.count(),
+    prisma.event.count(),
+    prisma.reservation.count(),
+    prisma.registration.count(),
+    prisma.auditLog.count(),
+  ]);
+function seed() {
+  execFileSync(process.execPath, [requireApi.resolve('tsx/cli'), 'prisma/seed.ts'], {
+    cwd: apiDir,
+    env,
+    stdio: 'inherit',
+  });
+}
+seed();
+const first = await count();
+seed();
+assert.deepEqual(await count(), first, 'Opakovaný seed musí zachovat počty dat.');
+assert.equal(first[0], 315);
+assert.equal(first[1], 382);
+assert(first[2] > 382);
+const port = await new Promise((done, reject) => {
+  const server = createServer();
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', () => {
+    const port = server.address().port;
+    server.close(() => done(port));
+  });
+});
+const child = spawn(process.execPath, ['dist/main.js'], {
+  cwd: apiDir,
+  env: { ...env, PORT: String(port) },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let output = '';
+for (const stream of [child.stdout, child.stderr])
+  stream.on('data', (chunk) => {
+    output = (output + chunk.toString()).slice(-4000);
+  });
+const base = `http://127.0.0.1:${port}/api`;
+let organizer;
+let originalRole;
+let eventId;
+let roomId;
+let mcp;
+const request = async (path, { token, body, ...options } = {}) => {
+  const response = await fetch(base + path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, data: await response.json() };
+};
+try {
+  const deadline = Date.now() + 30_000;
+  while (true) {
+    try {
+      const res = await fetch(base + '/health');
+      if (res.ok) break;
+    } catch {
+      /* process may still be starting */
+    }
+    assert(child.exitCode === null, `API skončilo při startu: ${output}`);
+    assert(Date.now() < deadline, `API se nespustilo: ${output}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const shared = requireApi('@eventos/shared');
+  const login = await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'organizator@eventos.local', password: 'eventos123' },
+  });
+  assert.equal(login.status, 201);
+  shared.LoginResponseSchema.parse(login.data);
+  const token = login.data.accessToken;
+  assert.equal((await request('/rooms')).status, 401);
+  assert.equal(
+    (
+      await request('/auth/login', {
+        method: 'POST',
+        body: { email: 'organizator@eventos.local', password: 'wrong' },
+      })
+    ).status,
+    401,
+  );
+  const rooms = await request('/rooms?buildingCode=J&minCapacity=100', { token });
+  assert.equal(rooms.status, 200);
+  assert(rooms.data.length);
+  assert(rooms.data.every((r) => r.capacity >= 100 && r.buildingCode === 'J'));
+  rooms.data.forEach((r) => shared.RoomSchema.parse(r));
+  const j1 = rooms.data.find((r) => r.code === 'J1');
+  assert(j1);
+  const interval = '?from=2026-11-18T00%3A00%3A00Z&to=2026-11-19T00%3A00%3A00Z';
+  const occupancy = await request(`/rooms/${j1.id}/occupancy${interval}`, { token });
+  shared.OccupancyResponseSchema.parse(occupancy.data);
+  assert(occupancy.data.coverage.verified);
+  assert.equal(occupancy.data.coverage.source, 'FIXTURE');
+  assert(occupancy.data.items.some((i) => i.kind === 'SCHEDULE'));
+  assert(occupancy.data.items.some((i) => i.kind === 'RESERVATION'));
+  const unknown = await prisma.room.findFirstOrThrow({ where: { scheduleCoveredFrom: null } });
+  assert.equal(
+    (await request(`/rooms/${unknown.id}/occupancy${interval}`, { token })).data.coverage.verified,
+    false,
+  );
+  assert.equal(
+    (await request(`/rooms/${j1.id}/occupancy?from=2026-11-19T00:00:00Z&to=2026-11-18T00:00:00Z`, { token }))
+      .status,
+    400,
+  );
+  assert.equal((await request('/events', { token })).status, 501);
+  assert.equal((await request('/users', { token })).status, 403);
+  organizer = await prisma.user.findUniqueOrThrow({ where: { email: 'organizator@eventos.local' } });
+  originalRole = organizer.role;
+  await prisma.user.update({ where: { id: organizer.id }, data: { role: 'MEMBER' } });
+  assert.equal(
+    (
+      await request('/events', {
+        method: 'POST',
+        token,
+        body: { title: 'Forbidden event', expectedAttendees: 10 },
+      })
+    ).status,
+    403,
+    'Starý token nesmí zachovat odebranou roli.',
+  );
+  await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  const swagger = await request('/docs-json');
+  assert.equal(swagger.status, 200);
+  for (const contract of shared.ApiContracts) {
+    const operation = swagger.data.paths['/api' + contract.path]?.[contract.method];
+    assert(operation, `OpenAPI: ${contract.method} ${contract.path}`);
+    if (contract.request)
+      assert(
+        operation.requestBody?.content['application/json'].schema.properties,
+        'Chybí schéma request body.',
+      );
+  }
+  const suffix = randomUUID();
+  const building = await prisma.building.findFirstOrThrow();
+  const room = await prisma.room.create({
+    data: {
+      buildingId: building.id,
+      code: `test-${suffix}`,
+      capacity: 10,
+      type: 'Integration',
+      source: 'LOCAL',
+    },
+  });
+  roomId = room.id;
+  const event = await prisma.event.create({
+    data: { title: `Integration ${suffix}`, expectedAttendees: 10, organizerId: organizer.id },
+  });
+  eventId = event.id;
+  const data = {
+    roomId,
+    eventId,
+    startsAt: new Date('2026-12-01T10:00:00Z'),
+    endsAt: new Date('2026-12-01T11:00:00Z'),
+    status: 'CONFIRMED',
+    requestedById: organizer.id,
+  };
+  const race = await Promise.allSettled([
+    prisma.reservation.create({ data }),
+    prisma.reservation.create({ data }),
+  ]);
+  assert.equal(
+    race.filter((r) => r.status === 'fulfilled').length,
+    1,
+    'Dvě souběžné kolidující rezervace smějí uspět právě jednou.',
+  );
+  await prisma.reservation.create({
+    data: { ...data, startsAt: data.endsAt, endsAt: new Date('2026-12-01T12:00:00Z') },
+  });
+  await assert.rejects(() =>
+    prisma.reservation.create({
+      data: { ...data, startsAt: data.endsAt, endsAt: data.startsAt, status: 'CANCELLED' },
+    }),
+  );
+  await prisma.reservation.create({ data: { ...data, status: 'CANCELLED' } });
+  const privateOccupancy = await request(
+    `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`,
+    { token },
+  );
+  assert(
+    privateOccupancy.data.items.every((item) => item.title === 'Rezervováno'),
+    'Obsazenost nesmí prozradit obsah cizího draftu.',
+  );
+  await prisma.room.update({
+    where: { id: roomId },
+    data: {
+      scheduleSource: 'LIVE',
+      scheduleSyncedAt: new Date(),
+      scheduleCoveredFrom: new Date('2026-12-01T00:00:00Z'),
+      scheduleCoveredTo: new Date('2026-12-02T00:00:00Z'),
+    },
+  });
+  const dayPath = `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`;
+  assert.equal((await request(dayPath, { token })).data.coverage.verified, true);
+  await prisma.room.update({
+    where: { id: roomId },
+    data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+  });
+  assert.equal(
+    (await request(dayPath, { token })).data.coverage.verified,
+    false,
+    'Starý LIVE rozvrh nesmí potvrzovat dostupnost.',
+  );
+  await prisma.roomBlock.create({
+    data: {
+      roomId,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+      reason: 'Integration block',
+      createdById: organizer.id,
+    },
+  });
+  assert((await request(dayPath, { token })).data.items.some((item) => item.kind === 'BLOCK'));
+  const { withResourceLocks } = requireApi('./dist/common/prisma/resource-locks.js');
+  const lockedData = {
+    ...data,
+    startsAt: new Date('2026-12-01T13:00:00Z'),
+    endsAt: new Date('2026-12-01T14:00:00Z'),
+  };
+  const reserve = () =>
+    withResourceLocks(prisma, [`room:${roomId}`, `event:${eventId}`, `room:${roomId}`], async (tx) => {
+      const occupied = await tx.reservation.count({
+        where: {
+          roomId,
+          startsAt: { lt: lockedData.endsAt },
+          endsAt: { gt: lockedData.startsAt },
+          status: { in: ['PENDING', 'CONFIRMED'] },
+        },
+      });
+      if (occupied) return 'OCCUPIED';
+      await tx.reservation.create({ data: lockedData });
+      return 'CREATED';
+    });
+  assert.deepEqual(
+    (await Promise.all([reserve(), reserve()])).sort(),
+    ['CREATED', 'OCCUPIED'],
+    'Společný transakční zámek musí serializovat kontrolu a zápis.',
+  );
+  const requireMcp = createRequire(resolve(root, 'apps/mcp/package.json'));
+  const { Client } = await import(
+    pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/index.js')).href
+  );
+  const { StdioClientTransport } = await import(
+    pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/stdio.js')).href
+  );
+  mcp = new Client({ name: 'integration', version: '1.0.0' });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [resolve(root, 'apps/mcp/dist/server.js')],
+    env: { ...env, EVENTOS_API_URL: base, EVENTOS_TOKEN: token },
+    stderr: 'pipe',
+  });
+  await mcp.connect(transport);
+  const tools = await mcp.listTools();
+  assert.equal(tools.tools.length, 4);
+  const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
+  assert(!buildings.isError);
+  const schedule = await mcp.callTool({
+    name: 'get_room_schedule',
+    arguments: { roomId: j1.id, from: '2026-11-18T00:00:00Z', to: '2026-11-19T00:00:00Z' },
+  });
+  assert(!schedule.isError);
+  const result = JSON.parse(schedule.content[0].text);
+  assert(result.coverage.verified);
+  console.log(
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
+  );
+} finally {
+  if (mcp) await mcp.close();
+  child.kill();
+  await new Promise((done) => {
+    if (child.exitCode !== null) done();
+    else {
+      child.once('exit', done);
+      setTimeout(done, 2000).unref();
+    }
+  });
+  if (organizer && originalRole)
+    await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  if (eventId) await prisma.event.delete({ where: { id: eventId } });
+  if (roomId) await prisma.room.delete({ where: { id: roomId } });
+  await prisma.$disconnect();
+}

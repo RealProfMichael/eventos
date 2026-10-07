@@ -4,16 +4,23 @@ import { z } from 'zod';
 export const isoDateTime = z.string().datetime({ offset: true });
 
 /** Časový interval – základní stavební kámen dostupnosti a konfliktů. */
-export const TimeRangeSchema = z
-  .object({
-    startsAt: isoDateTime,
-    endsAt: isoDateTime,
-  })
-  .refine((r) => new Date(r.startsAt) < new Date(r.endsAt), {
-    message: 'Začátek musí být před koncem',
-    path: ['endsAt'],
-  });
+export const TimeRangeFields = { startsAt: isoDateTime, endsAt: isoDateTime };
+export const validTimeRange = (r: { startsAt: string; endsAt: string }) =>
+  Date.parse(r.startsAt) < Date.parse(r.endsAt);
+export const TimeRangeSchema = z.object(TimeRangeFields).refine(validTimeRange, {
+  message: 'Začátek musí být před koncem',
+  path: ['endsAt'],
+});
 export type TimeRange = z.infer<typeof TimeRangeSchema>;
+
+/** Query strings arrive as strings; Boolean('false') is true and must not be used. */
+export const queryBoolean = z.preprocess((value) => {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}, z.boolean());
+
+export const validQueryRange = (r: { from: string; to: string }) => Date.parse(r.from) < Date.parse(r.to);
 
 export const IdParamSchema = z.object({ id: z.string().min(1) });
 

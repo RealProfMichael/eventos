@@ -1,82 +1,95 @@
-# 🚀 EventOS
+# EventOS
 
-**Chytrý univerzitní systém pro plánování a operativní správu akcí, napojený na reálná data UHK.**
+Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-Tento repozitář obsahuje kompletní kód (monorepo). Vše, co potřebujete pro vývoj, je zde.
+**Toto je připravený vývojový základ, nikoli dokončený informační systém.** Hotové jsou přihlášení, katalog a jeho filtry, API obsazenosti, databázové migrace, fixture import rozvrhů, sdílené kontrakty, základ SPA, čtyři čtecí MCP nástroje a kontrolní testy. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku; obrazovky zobrazují rozpracovanou funkci. Živá synchronizace STAG, vlastní plánování akcí a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
 
----
+## Začni tady
 
-## 🏗️ Jak to funguje (Základní kámen)
+1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
+2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
+3. Vyber [pracovní balíček](docs/BACKLOG.md) a jeho [GitHub Issue](https://github.com/RealProfMichael/eventos/issues).
+4. Pro backend nebo propojení funkcí rozběhni plný režim. Frontend začni proti smluvenému mocku.
 
-Projekt používá moderní architekturu rozdělenou do 3 hlavních částí, které spolu mluví přes "sdílená pravidla":
+## Mock režim: první spuštění
 
-1. **`apps/web` (Frontend):** Uživatelské rozhraní v Reactu (Vite, Tailwind). Tady se kliká.
-2. **`apps/api` (Backend):** Server v NestJS napojený na databázi Prisma (PostgreSQL). Zde je veškerá logika a data.
-3. **`apps/mcp` (AI Asistent):** Speciální server, který umožňuje umělé inteligenci (např. v chatu) sahat do našeho systému, vyhledávat místnosti a navrhovat alternativy.
-4. **`packages/shared` (Společná řeč):** Zde jsou definovány typy dat (Zod schémata). Pokud Backend posílá "Místnost", tady je napsáno, jak má vypadat. Zabráníme tím chybám, kdy si Fronten a Backend nerozumí.
+Potřebuješ Git, **Node.js 24** a **pnpm 10.34.6**. Verzi pnpm určuje `packageManager`, verzi Node `.node-version`/`.nvmrc`.
 
----
-
-## 🏃‍♂️ Jak to spustit lokálně
-
-### 1. Stažení a instalace
-Potřebujete: Node.js (v24 LTS) a pnpm (`npm install -g pnpm`).
-
-```bash
-git clone <url-tohoto-repa>
+```powershell
+git clone https://github.com/RealProfMichael/eventos.git
 cd eventos
-pnpm install
-```
-
-### 2. Dvě možnosti spuštění
-
-Máme 2 způsoby, jak projekt spustit. Vyberte si ten, který vám teď vyhovuje:
-
-**A) Chci jen dělat Frontend (Bez Dockeru a Databáze)**
-Nemusíte řešit databázi! Frontend umí jet na falešných datech (MSW mocky).
-```bash
-# Zkopírujte env soubor a zapněte mocky:
-cp apps/web/.env.example apps/web/.env.local
-# (ve Windows použijte copy místo cp)
-# Otevřete apps/web/.env.local a nastavte: VITE_USE_MOCKS=true
-
+pnpm install --frozen-lockfile
+pnpm setup:mock
 pnpm dev
 ```
 
-**B) Chci dělat na celém systému (Frontend + Backend + Databáze)**
-Potřebujete běžící Docker Desktop.
-```bash
-# 1. Nastartuje databázi (PostgreSQL) na pozadí
+Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné pro mock a lokální databázi:
+
+| E-mail                    | Role            | Heslo      |
+| ------------------------- | --------------- | ---------- |
+| admin@eventos.local       | administrátor   | eventos123 |
+| spravce@eventos.local     | správce prostor | eventos123 |
+| organizator@eventos.local | organizátor     | eventos123 |
+| student@eventos.local     | člen            | eventos123 |
+
+Mock obsahuje menší katalog, čtyři role a výslovně neověřený rozvrh. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem.
+
+## Plný lokální režim: skutečné API a databáze
+
+Navíc potřebuješ běžící Docker Desktop. Používají se porty 5432, 1025, 8025 a 8080; případné kolize vyřeš podle [infrastruktury](docs/05-infrastructure/README.md).
+
+```powershell
+pnpm setup:full
 pnpm db:up
-
-# 2. Vytvoří tabulky a naplní je ukázkovými daty z UHK STAG
-pnpm db:migrate
+pnpm db:deploy
 pnpm db:seed
-
-# 3. Spustí celý projekt (Web, API, MCP)
-pnpm dev
+pnpm dev:full
 ```
 
-### 3. Kde to běží?
-* Web (UI): `http://localhost:5173`
-* API: `http://localhost:3000/api`
-* Databáze (prohlížeč): `http://localhost:8080` (jméno i heslo: `eventos`)
+`setup:full` vytvoří chybějící `.env` z příkladů a přepne web na `VITE_USE_MOCKS=false`. Existující API/MCP konfiguraci nepřepíše. `db:deploy` aplikuje uložené migrace; `db:migrate` je až pro autora nové změny modelu. Seed je lokální demo nástroj, spouštěj ho před prací, nikoli během provozu aplikace. Nepoužívej `db:reset` na databázi s vlastními daty.
 
-*(Demo účty pro přihlášení: `admin@eventos.local`, heslo: `eventos123`)*
+| Služba                    | Adresa                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| Web                       | http://localhost:5173                                                        |
+| API                       | http://localhost:3000/api                                                    |
+| Swagger a OpenAPI         | http://localhost:3000/api/docs · http://localhost:3000/api/docs-json         |
+| Mailpit (lokální e-maily) | http://localhost:8025                                                        |
+| Adminer                   | http://localhost:8080 (server `postgres`, databáze/uživatel/heslo `eventos`) |
 
----
+Seed načte 315 místností a rozvrhy **osmi** místností z uložených dat. Ověřené demo období je `2026-09-01T00:00:00Z` až `2027-02-01T00:00:00Z`; ostatní místnosti mají neověřené pokrytí. Zdroj `FIXTURE` musí být přiznaný v UI i při prezentaci. Vlastní rezervace EventOS se nezapisují do STAG a nepředstavují oficiální rezervaci univerzity.
 
-## 🗺️ Plány a vývoj (Kam směřujeme)
+MCP spouštěj v samostatném terminálu, po sestavení:
 
-Práce je rozdělena do fází, abychom se vzájemně neblokovali.
-**👉 Kompletní plán vývoje a fází najdete v: [docs/ROADMAP.md](./docs/ROADMAP.md)**
+```powershell
+pnpm build
+pnpm mcp:stdio
+```
 
-## 🤝 Jak se zapojit (Pro tým)
+Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. MCP HTTP transport a agent mají vlastní balíčky A-22/A-11; `--http` zatím jasně oznámí chybějící implementaci a skončí s chybovým kódem. Viz [architektura a MCP](docs/ARCHITECTURE.md).
 
-<<<<<<< HEAD
+## Kontrola před PR
 
+```powershell
+pnpm check
+```
 
-=======
-Než začnete psát kód, přečtěte si prosím pravidla spolupráce. Je to nutné, abychom zamezili konfliktům na gitu.
-**👉 Krátký návod jak spolupracovat: [CONTRIBUTING.md](./CONTRIBUTING.md)**
+Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech čtyř balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
 
+## Mapa repozitáře
+
+| Místo                        | Účel                                                      |
+| ---------------------------- | --------------------------------------------------------- |
+| `apps/web/src/features/`     | jednotlivé obrazovky SPA                                  |
+| `apps/web/src/mocks/`        | samostatný frontend bez backendu                          |
+| `apps/api/src/modules/`      | controller → service, modulární backend                   |
+| `apps/api/src/common/`       | přihlášení, politiky, transakční zámky, chyby             |
+| `apps/api/prisma/`           | model, verzované migrace a demo seed                      |
+| `apps/mcp/src/tools/`        | nástroje nad REST API, bez přímého přístupu do DB         |
+| `packages/shared/src/`       | Zod kontrakty, typy, časové funkce, doménové události     |
+| `scripts/work-packages.json` | jediný zdroj pracovních balíčků                           |
+| `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
+| `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
+
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+
+Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.

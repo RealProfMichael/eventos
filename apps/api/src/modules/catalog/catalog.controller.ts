@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { OccupancyQuerySchema, RoomQuerySchema, type OccupancyQuery, type RoomQuery } from '@eventos/shared';
-import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import { ZodValidationPipe } from '../../common/zod';
 import { CatalogService } from './catalog.service';
 
 @ApiTags('catalog')
@@ -26,7 +26,10 @@ export class CatalogController {
   }
 
   @Get('rooms/:id/occupancy')
-  getOccupancy(@Param('id') _id: string, @Query(new ZodValidationPipe(OccupancyQuerySchema)) _q: OccupancyQuery) {
-    return notImplemented('WP-B-04');
+  getOccupancy(
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(OccupancyQuerySchema)) query: OccupancyQuery,
+  ) {
+    return this.catalog.getOccupancy(id, query);
   }
 }

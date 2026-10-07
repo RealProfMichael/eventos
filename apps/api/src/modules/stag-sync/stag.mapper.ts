@@ -25,7 +25,9 @@ export interface StagRoomInfo {
 
 /** Položka z /rozvrhy/getRozvrhByMistnost (jen pole, která používáme). */
 export interface StagScheduleAction {
-  roakIdno: number;
+  roakIdno: number | null;
+  referencedIdno: number | null;
+  druhAkce: string;
   nazev: string;
   predmet: string | null;
   katedra: string | null;
@@ -39,7 +41,7 @@ export interface StagScheduleAction {
   datumOd: { value: string } | null; // "21.9.2026"
   datumDo: { value: string } | null;
   datum: { value: string } | null; // jednorázová akce
-  semestr: string;
+  semestr: string | null;
   rok: string;
   vsichniUciteleJmenaTituly: string | null;
   nekonaSe: unknown;
@@ -92,7 +94,13 @@ export function parseStagDate(value: string | null | undefined): Date | null {
   if (!value) return null;
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(value.trim());
   if (!m) return null;
-  return new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
+  const year = Number(m[3]);
+  const month = Number(m[2]) - 1;
+  const day = Number(m[1]);
+  const date = new Date(Date.UTC(year, month, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day
+    ? date
+    : null;
 }
 
 const DAY_MAP: Record<string, number> = { Po: 1, Út: 2, St: 3, Čt: 4, Pá: 5, So: 6, Ne: 7 };

@@ -3,13 +3,14 @@
  * (fixtures/stag), ukázková akce s rezervací a přihláškou.
  *
  * Spuštění: `pnpm db:seed` (nebo `pnpm db:reset` = smaže DB, migruje a seeduje).
- * Rozvrhy (ScheduleSlot/Occurrence) seed zatím NEplní – to dodá WP-I-03 ze stejných fixtures.
+ * Rozvrhy osmi místností jsou importovány z fixtures. Ostatní místnosti zůstávají neověřené.
  */
 import { PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { mapStagRoom, type StagRoomInfo } from '../src/modules/stag-sync/stag.mapper';
+import { importScheduleFixtures } from '../src/modules/stag-sync/stag.fixtures';
 
 const prisma = new PrismaClient();
 const FIXTURES = join(__dirname, '../../../fixtures/stag');
@@ -79,12 +80,16 @@ async function seedDemoEvent() {
   const existing = await prisma.event.findFirst({ where: { title: 'Hackathon FIM 2026' } });
   if (existing) return;
 
-  const startsAt = new Date('2026-11-18T12:00:00.000Z'); // 13:00 Praha
-  const endsAt = new Date('2026-11-18T16:00:00.000Z');
+  const startsAt = new Date('2026-11-18T17:00:00.000Z'); // 18:00 Praha, po výuce
+  const endsAt = new Date('2026-11-18T20:00:00.000Z');
+  const conflicts = await prisma.scheduleOccurrence.count({
+    where: { roomId: room.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
+  });
+  if (conflicts) throw new Error('Demo akce koliduje s fixture rozvrhem');
   const event = await prisma.event.create({
     data: {
       title: 'Hackathon FIM 2026',
-      description: 'Celodenní programovací soutěž pro studenty FIM.',
+      description: 'Večerní programovací soutěž pro studenty FIM.',
       organizerId: organizer.id,
       status: 'PUBLISHED',
       expectedAttendees: 80,
@@ -112,6 +117,7 @@ async function seedDemoEvent() {
 async function main() {
   await seedUsers();
   await seedCatalog();
+  console.log(`✔ rozvrhové výskyty: ${await importScheduleFixtures(prisma, join(FIXTURES, 'schedules'))}`);
   await seedDemoEvent();
 }
 

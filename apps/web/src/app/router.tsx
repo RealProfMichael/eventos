@@ -13,10 +13,11 @@ import { EventsPage } from '@/features/events/EventsPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { SearchPage } from '@/features/search/SearchPage';
 import { AppLayout } from './AppLayout';
+import { RequireRole } from './RequireRole';
 
 /**
  * Všechny routy aplikace. Každá stránka žije ve své feature složce (src/features/<feature>).
- * Mapování na use casy: viz docs/ROADMAP.md kap. 4.
+ * Mapování na use casy: viz docs/02-use-cases/README.md.
  */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -25,17 +26,61 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'search', element: <SearchPage /> },
+      {
+        path: 'search',
+        element: (
+          <RequireRole roles={['ORGANIZER', 'SPACE_MANAGER']}>
+            <SearchPage />
+          </RequireRole>
+        ),
+      },
       { path: 'events', element: <EventsPage /> },
-      { path: 'events/new', element: <CreateEventPage /> },
+      {
+        path: 'events/new',
+        element: (
+          <RequireRole roles={['ORGANIZER', 'SPACE_MANAGER']}>
+            <CreateEventPage />
+          </RequireRole>
+        ),
+      },
       { path: 'events/:id', element: <EventDetailPage /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'rooms', element: <RoomsPage /> },
       { path: 'rooms/:id', element: <RoomDetailPage /> },
-      { path: 'approvals', element: <ApprovalsPage /> },
+      {
+        path: 'approvals',
+        element: (
+          <RequireRole roles={['SPACE_MANAGER']}>
+            <ApprovalsPage />
+          </RequireRole>
+        ),
+      },
       { path: 'notifications', element: <NotificationsPage /> },
-      { path: 'audit', element: <AuditPage /> },
-      { path: 'admin', element: <AdminPage /> },
+      {
+        path: 'audit',
+        element: (
+          <RequireRole roles={['ORGANIZER', 'SPACE_MANAGER']}>
+            <AuditPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'admin',
+        element: (
+          <RequireRole roles={['ADMIN']}>
+            <AdminPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: '*',
+        element: (
+          <div>
+            <h1 className="text-2xl font-semibold">Stránka neexistuje</h1>
+            <p className="mt-2">Použijte navigaci vlevo.</p>
+          </div>
+        ),
+      },
     ],
   },
 ]);

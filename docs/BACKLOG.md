@@ -1,0 +1,1089 @@
+# Pracovní balíčky
+
+<!-- GENERATED: scripts/work-packages.json; pnpm plan:generate -->
+
+Jeden balíček je cíl, nikoli povinně jeden velký PR. Rozdělte jej na malé ověřitelné kroky. Soubory v rozsahu jsou místa práce, ne výhradní vlastnictví. `depends` a integrační závislosti musí být hotové při přijetí balíčku; frontend může začít proti sdílenému kontraktu a vlastnímu MSW souboru.
+
+## WP-F0-13
+
+**Zpřístupnit existující repo týmu a zavést PR workflow** · ops · S · planned
+
+Fáze 0, uzávěrka 2026-10-11.
+
+Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.
+
+**Rozsah:** `.github/`, `scripts/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-F0-14
+
+**Každý člen: rozběhnout projekt lokálně a poslat první PR** · ops · S · planned
+
+Fáze 0, uzávěrka 2026-10-11.
+
+Každý: Node 24, pnpm 10.34.6, clone skutečného repa, pnpm install --frozen-lockfile, pnpm setup:mock, pnpm dev. První malý PR přidá vlastní soubor docs/team/<github-login>.md. Backend vývojář navíc projde plný režim v README. Neměnit všichni současně jednu tabulku.
+
+**Rozsah:** `.github/`, `scripts/`.
+
+**Dokončit po:** [WP-F0-13](BACKLOG.md#wp-f0-13).
+
+**Přijetí:**
+
+- Každý: Node 24, pnpm 10.34.6, clone skutečného repa, pnpm install --frozen-lockfile, pnpm setup:mock, pnpm dev. První malý PR přidá vlastní soubor docs/team/<github-login>.md. Backend vývojář navíc projde plný režim v README. Neměnit všichni současně jednu tabulku.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-01
+
+**Business popis problému, cílové skupiny, persony** · doc · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+docs/01-business – jaký problém řešíme, pro koho, persony (organizátor, správce, student), přínosy.
+
+**Rozsah:** `docs/01-business`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- docs/01-business – jaký problém řešíme, pro koho, persony (organizátor, správce, student), přínosy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-02
+
+**Big Picture modulu** · doc · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Kontextový diagram, hlavní toky (STAG → EventOS → uživatelé, AI).
+
+**Rozsah:** `docs/01-business`.
+
+**Dokončit po:** [WP-D-01](BACKLOG.md#wp-d-01).
+
+**Přijetí:**
+
+- Kontextový diagram, hlavní toky (STAG → EventOS → uživatelé, AI).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-03
+
+**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.
+
+**Rozsah:** `docs/02-use-cases`.
+
+**Dokončit po:** [WP-D-01](BACKLOG.md#wp-d-01).
+
+**Přijetí:**
+
+- docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-04
+
+**Popis architektury (C4) a ADR** · doc · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.
+
+**Rozsah:** `docs/03-architecture`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-05
+
+**Datový model (ERD + popis entit)** · doc · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.
+
+**Rozsah:** `docs/04-data-model`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-06
+
+**Návrh infrastruktury** · doc · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
+
+**Rozsah:** `docs/05-infrastructure`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-I-01
+
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.
+
+**Rozsah:** `apps/api/src/modules/stag-sync/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-I-02
+
+**Import budov a místností ze STAG** · int · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.
+
+**Rozsah:** `apps/api/src/modules/stag-sync/`.
+
+**Dokončit po:** [WP-I-01](BACKLOG.md#wp-i-01).
+
+**Přijetí:**
+
+- Živý upsert je opakovatelný, nezakládá falešnou nezávislou dostupnost aliasů a nemaže lokální rezervace.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-I-03
+
+**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+
+**Rozsah:** `apps/api/src/modules/stag-sync/`.
+
+**Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02).
+
+**Přijetí:**
+
+- Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-I-04
+
+**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.
+
+**Rozsah:** `apps/api/src/modules/stag-sync/`.
+
+**Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03).
+
+**Přijetí:**
+
+- @Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-01
+
+**Auth rozšíření: registrace, změna hesla** · be · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+POST /auth/register (role MEMBER), změna hesla, validace přes shared schémata.
+
+**Rozsah:** `apps/api/src/modules/auth/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- POST /auth/register (role MEMBER), změna hesla, validace přes shared schémata.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-02
+
+**RBAC politiky (vlastník vs. správce vs. admin)** · be · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Helper/policy služba: organizátor smí měnit jen své akce, správce schvaluje, admin vše. Testy.
+
+**Rozsah:** `apps/api/src/common/auth/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Helper/policy služba: organizátor smí měnit jen své akce, správce schvaluje, admin vše. Testy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-03
+
+**Katalog API – rozšíření filtrů a detailu** · be · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.
+
+**Rozsah:** `apps/api/src/modules/catalog/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-04
+
+**Obsazenost místnosti v čase** · be · M · done
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Hotové API {items, coverage}: rozvrh STAG, PENDING/CONFIRMED rezervace a blokace v konzistentním snapshotu. Testováno prázdné/neověřené pokrytí, zestárnutí LIVE, soukromé názvy draftů a validace intervalů. Živá synchronizace zůstává I-03; UI timeline FE-04.
+
+**Rozsah:** `apps/api/src/modules/catalog/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Skutečné API agreguje všechny tři zdroje, neoznačí neověřené nebo staré pokrytí jako volno a neprozradí cizí soukromé akce.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-01
+
+**Design systém a layout** · fe · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+shadcn/ui komponenty (dialog, select, tabs, toast, dropdown), barvy, typografie, loading/empty/error stavy, responzivní layout, zvoneček v hlavičce.
+
+**Rozsah:** `apps/web/src/components/ui`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- shadcn/ui komponenty (dialog, select, tabs, toast, dropdown), barvy, typografie, loading/empty/error stavy, responzivní layout, zvoneček v hlavičce.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-02
+
+**Login, odhlášení, chráněné routy, menu podle role** · fe · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Přihlášení, role v menu/routách, 403/404, odhlášení při 401 a vyčištění cache již fungují. Doplnit návrat na původně požadovanou stránku po přihlášení, srozumitelnou expiraci a obnovení aktuální role za běhu. Ověřit plný backend scénář všech rolí.
+
+**Rozsah:** `apps/web/src/app`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Přímá URL i navigace respektují roli; po přepnutí uživatele neuniknou jeho předchozí data, návrat a expirace jsou srozumitelné.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-03
+
+**Katalog budov a místností (UC11)** · fe · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Rozšířit RoomsPage: filtry typ/vybavení, karty budov, prázdné stavy, případně mapa (GPS ze STAG).
+
+**Rozsah:** `apps/web/src/features/catalog/RoomsPage.tsx`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+
+**Přijetí:**
+
+- Rozšířit RoomsPage: filtry typ/vybavení, karty budov, prázdné stavy, případně mapa (GPS ze STAG).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-04
+
+**Detail místnosti s týdenním rozvrhem (UC11)** · fe · M · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.
+
+**Rozsah:** `apps/web/src/features/catalog/RoomDetailPage.tsx`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01), [WP-B-04](BACKLOG.md#wp-b-04).
+
+**Pro připojení ke skutečnému API:** [WP-B-04](BACKLOG.md#wp-b-04).
+
+**Přijetí:**
+
+- RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-01
+
+**Výběr LLM provideru a PoC** · ai · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Gemini je kandidát, nikoli zaručený bezplatný závazek. PoC jednoho čtecího nástroje a vyměnitelný adapter. Klíč pouze v backend .env; zaznamenat rozhodnutí do ADR.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Gemini je kandidát, nikoli zaručený bezplatný závazek. PoC jednoho čtecího nástroje a vyměnitelný adapter. Klíč pouze v backend .env; zaznamenat rozhodnutí do ADR.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-10
+
+**Availability engine – vyhledání volných místností** · be · L · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.
+
+**Rozsah:** `apps/api/src/modules/availability/`.
+
+**Dokončit po:** [WP-B-04](BACKLOG.md#wp-b-04).
+
+**Přijetí:**
+
+- POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-11
+
+**Kontrola konfliktů se srozumitelnými důvody** · be · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.
+
+**Rozsah:** `apps/api/src/modules/availability/`.
+
+**Dokončit po:** [WP-B-04](BACKLOG.md#wp-b-04).
+
+**Přijetí:**
+
+- Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-12
+
+**Akce (events) – CRUD a stavy** · be · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+
+**Rozsah:** `apps/api/src/modules/events/`.
+
+**Dokončit po:** [WP-B-02](BACKLOG.md#wp-b-02).
+
+**Přijetí:**
+
+- Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-13
+
+**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.
+
+**Rozsah:** `apps/api/src/modules/reservations/`.
+
+**Dokončit po:** [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12).
+
+**Přijetí:**
+
+- Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-14
+
+**Přihlášky na akce (kapacita, čekací listina)** · be · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.
+
+**Rozsah:** `apps/api/src/modules/registrations/`.
+
+**Dokončit po:** [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-15
+
+**Kalendářový feed** · be · S · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+GET /calendar?from&to&buildingId&roomId&mine → CalendarItem[].
+
+**Rozsah:** `apps/api/src/modules/events/`.
+
+**Dokončit po:** [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- GET /calendar?from&to&buildingId&roomId&mine → CalendarItem[].
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-10
+
+**Vyhledávání volných místností (UC1)** · fe · L · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.
+
+**Rozsah:** `apps/web/src/features/search`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+
+**Pro připojení ke skutečnému API:** [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11).
+
+**Přijetí:**
+
+- Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-11
+
+**Průvodce vytvořením akce a rezervace (UC2)** · fe · L · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+4 kroky: detaily → čas → místnost → souhrn s kontrolou konfliktů. React Hook Form + Zod schémata ze shared.
+
+**Rozsah:** `apps/web/src/features/events/CreateEventPage.tsx`.
+
+**Dokončit po:** [WP-FE-10](BACKLOG.md#wp-fe-10).
+
+**Pro připojení ke skutečnému API:** [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- 4 kroky: detaily → čas → místnost → souhrn s kontrolou konfliktů. React Hook Form + Zod schémata ze shared.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-12
+
+**Kalendář (UC3)** · fe · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+FullCalendar měsíc/týden, filtry budova/místnost/moje, klik → detail akce.
+
+**Rozsah:** `apps/web/src/features/calendar`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+
+**Pro připojení ke skutečnému API:** [WP-B-15](BACKLOG.md#wp-b-15).
+
+**Přijetí:**
+
+- FullCalendar měsíc/týden, filtry budova/místnost/moje, klik → detail akce.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-13
+
+**Seznam a detail akce + přihlášení (UC4)** · fe · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.
+
+**Rozsah:** `apps/web/src/features/events`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+
+**Pro připojení ke skutečnému API:** [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-14](BACKLOG.md#wp-b-14).
+
+**Přijetí:**
+
+- EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-14
+
+**Dashboard „Moje“** · fe · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené notifikace.
+
+**Rozsah:** `apps/web/src/features/dashboard`.
+
+**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+
+**Pro připojení ke skutečnému API:** [WP-B-12](BACKLOG.md#wp-b-12).
+
+**Přijetí:**
+
+- Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené notifikace.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-10
+
+**MCP čtecí nástroje** · ai · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit find_available_rooms, check_conflicts, list_events, get_event, list_my_reservations. Schémata a výstupy ze shared, token a oprávnění uživatele, chyby API srozumitelně. get_history bude A-23 po implementaci auditu.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-B-10](BACKLOG.md#wp-b-10).
+
+**Přijetí:**
+
+- MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit find_available_rooms, check_conflicts, list_events, get_event, list_my_reservations. Schémata a výstupy ze shared, token a oprávnění uživatele, chyby API srozumitelně. get_history bude A-23 po implementaci auditu.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-11
+
+**Backend AI modul – agent + MCP klient + streaming** · ai · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE dle AiStreamEventSchema. Každý požadavek vlastní klient/token, timeout a limit tool kroků. Read-only dotaz umí pracovat s coverage a vysvětlit skutečná data. Zápisy pouze přes návrhy AiAction.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-A-01](BACKLOG.md#wp-a-01), [WP-A-10](BACKLOG.md#wp-a-10), [WP-A-22](BACKLOG.md#wp-a-22).
+
+**Přijetí:**
+
+- Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE dle AiStreamEventSchema. Každý požadavek vlastní klient/token, timeout a limit tool kroků. Read-only dotaz umí pracovat s coverage a vysvětlit skutečná data. Zápisy pouze přes návrhy AiAction.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-12
+
+**Chat panel na FE (UC7)** · ai · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).
+
+**Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-A-11](BACKLOG.md#wp-a-11).
+
+**Přijetí:**
+
+- AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-13
+
+**Systémový prompt a práce s časem** · ai · S · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Čeština, dnešní datum a týden v promptu, převod „ve středu 13–16“ na ISO interval, pravidla (zápis jen s potvrzením). Sada testovacích dotazů.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-A-11](BACKLOG.md#wp-a-11).
+
+**Přijetí:**
+
+- Čeština, dnešní datum a týden v promptu, převod „ve středu 13–16“ na ISO interval, pravidla (zápis jen s potvrzením). Sada testovacích dotazů.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-20
+
+**Schvalovací workflow rezervací (UC6)** · be · S · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.
+
+**Rozsah:** `apps/api/src/modules/reservations/`.
+
+**Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-21
+
+**Změna rezervace + alternativy (UC5)** · be · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+PATCH /reservations/:id s kontrolou konfliktů; GET /reservations/:id/alternatives (jiná místnost ve stejný čas / stejná místnost jindy). Emit reservation.changed.
+
+**Rozsah:** `apps/api/src/modules/reservations/`.
+
+**Dokončit po:** [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- PATCH /reservations/:id s kontrolou konfliktů; GET /reservations/:id/alternatives (jiná místnost ve stejný čas / stejná místnost jindy). Emit reservation.changed.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-22
+
+**Blokace místností (výpadek) a zasažené rezervace** · be · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+CRUD /room-blocks, nalezení kolidujících rezervací, emit room.blocked s jejich seznamem (→ notifikace s alternativami).
+
+**Rozsah:** `apps/api/src/modules/reservations/`.
+
+**Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13).
+
+**Přijetí:**
+
+- CRUD /room-blocks, nalezení kolidujících rezervací, emit room.blocked s jejich seznamem (→ notifikace s alternativami).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-23
+
+**Notifikace – in-app + e-mail do Mailpitu** · be · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+In-app Notification, read/read-all, explicitní /events/:id/notify a e-mail do Mailpitu. Typované události až po commitu. Při selhání SMTP zachovat uloženou notifikaci a umožnit opakování. Zprávy bez duplicit; přístup jen ke svým. Nikdy nevracet úspěch, pokud uložení zprávy selhalo.
+
+**Rozsah:** `apps/api/src/modules/notifications/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- In-app Notification, read/read-all, explicitní /events/:id/notify a e-mail do Mailpitu. Typované události až po commitu. Při selhání SMTP zachovat uloženou notifikaci a umožnit opakování. Zprávy bez duplicit; přístup jen ke svým. Nikdy nevracet úspěch, pokud uložení zprávy selhalo.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-24
+
+**Audit – historie změn (USER/AI/SYSTEM)** · be · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Implementovat navržené AuditService.record(tx, actor, změna). Audit musí vzniknout v transakci se zdrojovou změnou; nikoli posluchačem EventEmitter. actorType AI nastavuje pouze server při potvrzeném AiAction, nikoli X-Actor-Type. GET /audit jen vlastní související entity, admin všechny; test úniku historie.
+
+**Rozsah:** `apps/api/src/modules/audit/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Audit commitne/rollbackne společně se zdrojovou změnou, cizí historie je nedostupná a klientská hlavička nemůže podvrhnout AI aktéra.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-B-25
+
+**Správa uživatelů a rolí (admin API)** · be · S · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+GET /users, PATCH /users/:id (role).
+
+**Rozsah:** `apps/api/src/modules/users/`.
+
+**Dokončit po:** [WP-B-02](BACKLOG.md#wp-b-02).
+
+**Přijetí:**
+
+- GET /users, PATCH /users/:id (role).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-20
+
+**Fronta schvalování (UC6)** · fe · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.
+
+**Rozsah:** `apps/web/src/features/approvals`.
+
+**Dokončit po:** [WP-B-20](BACKLOG.md#wp-b-20).
+
+**Pro připojení ke skutečnému API:** [WP-B-20](BACKLOG.md#wp-b-20).
+
+**Přijetí:**
+
+- ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-21
+
+**Změna rezervace a výběr alternativ (UC5)** · fe · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Dialog změny času/místnosti, seznam alternativ, potvrzení.
+
+**Rozsah:** `apps/web/src/features/events`.
+
+**Dokončit po:** [WP-B-21](BACKLOG.md#wp-b-21).
+
+**Pro připojení ke skutečnému API:** [WP-B-21](BACKLOG.md#wp-b-21).
+
+**Přijetí:**
+
+- Dialog změny času/místnosti, seznam alternativ, potvrzení.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-22
+
+**Notifikační centrum (UC9)** · fe · S · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Zvoneček s počtem nepřečtených, NotificationsPage, označit přečtené.
+
+**Rozsah:** `apps/web/src/features/notifications`.
+
+**Dokončit po:** [WP-B-23](BACKLOG.md#wp-b-23).
+
+**Pro připojení ke skutečnému API:** [WP-B-23](BACKLOG.md#wp-b-23).
+
+**Přijetí:**
+
+- Zvoneček s počtem nepřečtených, NotificationsPage, označit přečtené.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-23
+
+**Historie změn (UC8)** · fe · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Timeline na detailu akce + globální AuditPage s filtry, odlišení akcí AI.
+
+**Rozsah:** `apps/web/src/features/audit`.
+
+**Dokončit po:** [WP-B-24](BACKLOG.md#wp-b-24).
+
+**Pro připojení ke skutečnému API:** [WP-B-24](BACKLOG.md#wp-b-24).
+
+**Přijetí:**
+
+- Timeline na detailu akce + globální AuditPage s filtry, odlišení akcí AI.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-24
+
+**Administrace (UC10)** · fe · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Uživatelé a role, stav/ruční spuštění STAG sync, blokace místností.
+
+**Rozsah:** `apps/web/src/features/admin`.
+
+**Dokončit po:** [WP-B-22](BACKLOG.md#wp-b-22), [WP-B-25](BACKLOG.md#wp-b-25), [WP-I-04](BACKLOG.md#wp-i-04).
+
+**Pro připojení ke skutečnému API:** [WP-B-22](BACKLOG.md#wp-b-22), [WP-B-25](BACKLOG.md#wp-b-25), [WP-I-04](BACKLOG.md#wp-i-04).
+
+**Přijetí:**
+
+- Uživatelé a role, stav/ruční spuštění STAG sync, blokace místností.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-20
+
+**MCP návrhy základních zápisových akcí** · ai · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+create_event, create_reservation, cancel_reservation, register_for_event vracejí persistovaný návrh AiAction, nic samovolně nemění. Doplnit POST /ai/actions pro návrhy a shared kontrakt v koordinovaném PR. Platnost 10 minut, vlastník a validované AiOperationSchema. Čtecí tools zůstávají bez potvrzení.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14), [WP-A-10](BACKLOG.md#wp-a-10).
+
+**Přijetí:**
+
+- create_event, create_reservation, cancel_reservation, register_for_event vracejí persistovaný návrh AiAction, nic samovolně nemění. Doplnit POST /ai/actions pro návrhy a shared kontrakt v koordinovaném PR. Platnost 10 minut, vlastník a validované AiOperationSchema. Čtecí tools zůstávají bez potvrzení.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-21
+
+**Potvrzování AI akcí (human-in-the-loop)** · ai · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav, expiraci, současnou roli, kapacitu a konflikt. Atomické provedení s AiAction stavem a auditem AI; opakované potvrzení neprovede zápis podruhé. Selhání vrací důvod a žádnou částečnou změnu. Integrace testuje dva současné confirm.
+
+**Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-A-12](BACKLOG.md#wp-a-12), [WP-A-20](BACKLOG.md#wp-a-20).
+
+**Přijetí:**
+
+- Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav, expiraci, současnou roli, kapacitu a konflikt. Atomické provedení s AiAction stavem a auditem AI; opakované potvrzení neprovede zápis podruhé. Selhání vrací důvod a žádnou částečnou změnu. Integrace testuje dva současné confirm.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-22
+
+**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-Q-01
+
+**Unit testy availability engine a konfliktů** · qa · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Testy doprovázejí implementaci: dotyk intervalů, souběh, kapacita, neověřené/staré pokrytí, schvalovaná místnost, přesun ignorující vlastní rezervaci. Navázat na existující sdílené a STAG testy.
+
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+
+**Dokončit po:** [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11).
+
+**Přijetí:**
+
+- Testy doprovázejí implementaci: dotyk intervalů, souběh, kapacita, neověřené/staré pokrytí, schvalovaná místnost, přesun ignorující vlastní rezervaci. Navázat na existující sdílené a STAG testy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-Q-02
+
+**Integrační testy API** · qa · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.
+
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+
+**Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14).
+
+**Přijetí:**
+
+- Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-Q-03
+
+**E2E testy (Playwright) hlavních UC** · qa · M · planned
+
+Fáze 2, uzávěrka 2026-11-04.
+
+Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.
+
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+
+**Dokončit po:** [WP-FE-11](BACKLOG.md#wp-fe-11).
+
+**Přijetí:**
+
+- Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-Q-04
+
+**Demo data a skript ukázkového scénáře** · qa · S · planned
+
+Fáze 1, uzávěrka 2026-10-28.
+
+Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.
+
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-FE-30
+
+**UI polish, responzivita, přístupnost** · fe · M · planned
+
+Fáze 4, uzávěrka 2026-12-09.
+
+Sjednocení vzhledu, mobilní zobrazení, klávesnice, čeština všude.
+
+**Rozsah:** `apps/web/src/components/ui`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Sjednocení vzhledu, mobilní zobrazení, klávesnice, čeština všude.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-O-01
+
+**Produkční Docker build a spuštění jedním příkazem** · ops · M · planned
+
+Fáze 4, uzávěrka 2026-12-09.
+
+Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).
+
+**Rozsah:** `.github/`, `scripts/`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-07
+
+**Prezentace pro business zadavatele + nácvik dema** · doc · M · planned
+
+Fáze 4, uzávěrka 2026-12-09.
+
+Slidy: problém, řešení, architektura, živé demo (ruční i AI), přínosy.
+
+**Rozsah:** `docs/presentation`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Slidy: problém, řešení, architektura, živé demo (ruční i AI), přínosy.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-D-08
+
+**README, uživatelská příručka, finální dokumentace** · doc · S · planned
+
+Fáze 4, uzávěrka 2026-12-09.
+
+Aktualizace všech docs, návod k instalaci a použití.
+
+**Rozsah:** `docs/USER-GUIDE.md`.
+
+**Dokončit po:** bez závislostí.
+
+**Přijetí:**
+
+- Aktualizace všech docs, návod k instalaci a použití.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
+
+## WP-A-23
+
+**Operativní AI nástroje a historie** · ai · M · planned
+
+Fáze 3, uzávěrka 2026-11-25.
+
+Doplnit get_history a find_alternatives (čtení), change_reservation a notify_attendees (potvrzované návrhy). Ukázat výpadek -> alternativu -> potvrzení přesunu -> upozornění účastníků. Využít stejné služby, práva, konflikty a audit jako ruční UI.
+
+**Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
+
+**Dokončit po:** [WP-A-21](BACKLOG.md#wp-a-21), [WP-B-21](BACKLOG.md#wp-b-21), [WP-B-23](BACKLOG.md#wp-b-23), [WP-B-24](BACKLOG.md#wp-b-24).
+
+**Přijetí:**
+
+- Doplnit get_history a find_alternatives (čtení), change_reservation a notify_attendees (potvrzované návrhy). Ukázat výpadek -> alternativu -> potvrzení přesunu -> upozornění účastníků. Využít stejné služby, práva, konflikty a audit jako ruční UI.
+- Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
+- PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
