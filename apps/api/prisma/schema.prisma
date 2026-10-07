@@ -1,0 +1,285 @@
+// EventOS – datový model v1
+// Enumy MUSÍ odpovídat packages/shared/src/enums.ts.
+// Změny schématu dělej v malém samostatném PR: `pnpm db:migrate --name <popis>`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SPACE_MANAGER
+  ORGANIZER
+  MEMBER
+}
+
+enum DataSource {
+  STAG
+  LOCAL
+}
+
+enum WeekParity {
+  EVERY
+  ODD
+  EVEN
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum EventVisibility {
+  PUBLIC
+  INTERNAL
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  WAITLISTED
+  CANCELLED
+  ATTENDED
+}
+
+enum ActorType {
+  USER
+  AI
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// Uživatelé
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(MEMBER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organizedEvents       Event[]        @relation("EventOrganizer")
+  requestedReservations Reservation[]  @relation("ReservationRequester")
+  decidedReservations   Reservation[]  @relation("ReservationDecider")
+  registrations         Registration[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  roomBlocks            RoomBlock[]
+}
+
+// ---------------------------------------------------------------------------
+// Katalog (synchronizováno ze STAG)
+// ---------------------------------------------------------------------------
+
+model Building {
+  id      String     @id @default(cuid())
+  code    String     @unique // STAG zkrBudovy, např. "J"
+  name    String
+  address String?
+  lat     Float?
+  lng     Float?
+  source  DataSource @default(STAG)
+
+  rooms Room[]
+}
+
+model Room {
+  id               String     @id @default(cuid())
+  buildingId       String
+  code             String // STAG cisloMistnosti, např. "J8"
+  stagId           String?    @unique // STAG identifikatorMistnost
+  type             String // Učebna, Laboratoř, ...
+  capacity         Int
+  floor            String?
+  department       String?
+  note             String?
+  features         String[]   @default([]) // ["PC", "projektor", ...]
+  requiresApproval Boolean    @default(false)
+  isActive         Boolean    @default(true)
+  source           DataSource @default(STAG)
+  lastSyncedAt     DateTime?
+
+  building     Building             @relation(fields: [buildingId], references: [id])
+  slots        ScheduleSlot[]
+  occurrences  ScheduleOccurrence[]
+  reservations Reservation[]
+  blocks       RoomBlock[]
+
+  @@unique([buildingId, code])
+  @@index([capacity])
+}
+
+/// Jedna rozvrhová akce ze STAG (roakIdno) – opakující se pravidlo.
+model ScheduleSlot {
+  id          String     @id @default(cuid())
+  stagId      Int        @unique // roakIdno
+  roomId      String
+  title       String
+  subjectCode String?
+  kind        String? // Přednáška / Cvičení / Seminář
+  teacher     String?
+  dayOfWeek   Int? // 1 = pondělí ... 7 = neděle (null u jednorázových akcí)
+  startTime   String // "08:15" (Europe/Prague)
+  endTime     String
+  parity      WeekParity @default(EVERY)
+  dateFrom    DateTime
+  dateTo      DateTime
+  semester    String
+  year        String
+  syncedAt    DateTime   @default(now())
+
+  room        Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  occurrences ScheduleOccurrence[]
+}
+
+/// Materializovaný konkrétní výskyt rozvrhové akce – díky tomu je kontrola konfliktů jeden SQL dotaz.
+model ScheduleOccurrence {
+  id       String   @id @default(cuid())
+  slotId   String
+  roomId   String
+  startsAt DateTime
+  endsAt   DateTime
+
+  slot ScheduleSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  room Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, startsAt, endsAt])
+}
+
+/// Ruční blokace místnosti (porucha, údržba) – nastavuje správce prostor.
+model RoomBlock {
+  id          String   @id @default(cuid())
+  roomId      String
+  startsAt    DateTime
+  endsAt      DateTime
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  room      Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([roomId, startsAt, endsAt])
+}
+
+// ---------------------------------------------------------------------------
+// Akce, rezervace, přihlášky
+// ---------------------------------------------------------------------------
+
+model Event {
+  id                String          @id @default(cuid())
+  title             String
+  description       String?
+  organizerId       String
+  status            EventStatus     @default(DRAFT)
+  visibility        EventVisibility @default(PUBLIC)
+  expectedAttendees Int
+  capacityLimit     Int?
+  registrationOpen  Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  organizer     User           @relation("EventOrganizer", fields: [organizerId], references: [id])
+  reservations  Reservation[]
+  registrations Registration[]
+
+  @@index([status])
+}
+
+model Reservation {
+  id            String            @id @default(cuid())
+  eventId       String
+  roomId        String
+  startsAt      DateTime
+  endsAt        DateTime
+  status        ReservationStatus @default(PENDING)
+  requestedById String
+  decidedById   String?
+  decidedAt     DateTime?
+  note          String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  event       Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  room        Room  @relation(fields: [roomId], references: [id])
+  requestedBy User  @relation("ReservationRequester", fields: [requestedById], references: [id])
+  decidedBy   User? @relation("ReservationDecider", fields: [decidedById], references: [id])
+
+  @@index([roomId, startsAt, endsAt])
+  @@index([status])
+}
+
+model Registration {
+  id        String             @id @default(cuid())
+  eventId   String
+  userId    String
+  status    RegistrationStatus @default(REGISTERED)
+  createdAt DateTime           @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+// ---------------------------------------------------------------------------
+// Systémové
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  type        String
+  title       String
+  body        String
+  link        String?
+  readAt      DateTime?
+  emailSentAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorId    String?
+  actorType  ActorType
+  entityType String // "Event", "Reservation", ...
+  entityId   String
+  action     String // "created", "updated", "approved", ...
+  changes    Json
+  createdAt  DateTime  @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model SyncRun {
+  id         String    @id @default(cuid())
+  kind       String // "buildings", "rooms", "schedules", "full"
+  status     String // "running", "success", "failed"
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  stats      Json?
+  error      String?
+}

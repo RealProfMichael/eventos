@@ -1,0 +1,12 @@
+/**
+ * @eventos/shared – jediný zdroj pravdy pro kontrakty mezi web, api a mcp.
+ * Při změně API nejdřív uprav schéma zde, pak implementaci.
+ */
+export * from './enums';
+export * from './schemas/common';
+export * from './schemas/auth';
+export * from './schemas/catalog';
+export * from './schemas/availability';
+export * from './schemas/events';
+export * from './schemas/system';
+export * from './time';

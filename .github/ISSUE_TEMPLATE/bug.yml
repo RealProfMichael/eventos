@@ -1,0 +1,21 @@
+name: Chyba
+description: Něco nefunguje
+labels: ['bug']
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Co se stalo
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Kroky k reprodukci
+      placeholder: |
+        1. Přihlas se jako ...
+        2. ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: Co jsi čekal(a)

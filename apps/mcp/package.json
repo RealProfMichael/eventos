@@ -1,0 +1,30 @@
+{
+  "name": "@eventos/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vlastní MCP server EventOS – nástroje, kterými AI ovládá aplikaci",
+  "type": "module",
+  "bin": {
+    "eventos-mcp": "dist/server.js"
+  },
+  "scripts": {
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "start": "node dist/server.js",
+    "start:stdio": "node dist/server.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "inspect": "pnpm dlx @modelcontextprotocol/inspector tsx src/server.ts"
+  },
+  "dependencies": {
+    "@eventos/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,41 @@
+# Lokální infrastruktura pro vývoj: `pnpm db:up`
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: eventos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: eventos
+      POSTGRES_PASSWORD: eventos
+      POSTGRES_DB: eventos
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U eventos']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Zachytává všechny "odeslané" e-maily – fiktivní notifikace (UI: http://localhost:8025)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: eventos-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+  # Jednoduché webové UI do databáze (http://localhost:8080, server: postgres, user/heslo: eventos)
+  adminer:
+    image: adminer:latest
+    container_name: eventos-adminer
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:

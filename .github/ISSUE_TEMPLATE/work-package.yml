@@ -1,0 +1,34 @@
+name: Pracovní balíček (úkol)
+description: Nový úkol / pracovní balíček do backlogu
+labels: ['status:ready']
+body:
+  - type: input
+    id: wp
+    attributes:
+      label: ID balíčku
+      placeholder: 'např. B-13'
+  - type: dropdown
+    id: category
+    attributes:
+      label: Kategorie
+      options: [fe, be, int, ai, ops, doc, qa]
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Cíl
+      description: Co má být hotové, z pohledu uživatele / systému.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Akceptační kritéria
+      placeholder: |
+        - [ ] ...
+  - type: input
+    id: depends
+    attributes:
+      label: Závisí na
+      placeholder: 'např. #12, WP-B-11 (nebo „lze s mockem“)'
