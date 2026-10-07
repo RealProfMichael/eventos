@@ -87,13 +87,5 @@ scripts/         Pracovní balíčky + generátor GitHub Issues
 
 V kódu jsou připravené zástupné části označené `TODO(WP-XXX)` – ID odpovídá pracovnímu balíčku v [ROADMAP](docs/ROADMAP.md) a GitHub Issue.
 
-## Tým
 
-| Jméno | Role | Patron oblasti |
-|---|---|---|
-| Michal | Team leader | dokumentace, prezentace, board |
-| _doplň (WP-F0-14)_ | Konfigurační manažer | repo, CI, Docker, auth |
-| _doplň_ | Backend | STAG + dostupnost |
-| _doplň_ | Backend | akce, rezervace, notifikace, audit |
-| _doplň_ | Frontend | design systém, obrazovky |
-| _doplň_ | AI / full-stack | MCP, AI chat |
+
