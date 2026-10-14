@@ -2,6 +2,7 @@ import { OccupancyQuerySchema, OccupancyResponseSchema, RoomQuerySchema } from '
 import { http, HttpResponse } from 'msw';
 import { unauthorized } from './auth';
 import { buildings, mockUser, rooms } from './data';
+import { mockOccupancy } from './occupancy';
 
 export const catalogHandlers = [
   http.get('*/api/buildings', ({ request }) =>
@@ -40,10 +41,7 @@ export const catalogHandlers = [
     if (!q.success)
       return HttpResponse.json({ statusCode: 400, message: 'Neplatný časový rozsah' }, { status: 400 });
     return HttpResponse.json(
-      OccupancyResponseSchema.parse({
-        items: [],
-        coverage: { verified: false, coveredFrom: null, coveredTo: null, syncedAt: null, source: null },
-      }),
+      OccupancyResponseSchema.parse(mockOccupancy(String(params.id), q.data.from, q.data.to)),
     );
   }),
 ];
