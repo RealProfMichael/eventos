@@ -2,7 +2,7 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je připravený vývojový základ, nikoli dokončený informační systém.** Hotové jsou přihlášení, katalog a jeho filtry, API obsazenosti, databázové migrace, fixture import rozvrhů, sdílené kontrakty, základ SPA, čtyři čtecí MCP nástroje a kontrolní testy. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku; obrazovky zobrazují rozpracovanou funkci. Živá synchronizace STAG, vlastní plánování akcí a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, čtyři čtecí MCP nástroje a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. Živá synchronizace STAG, zápisy akcí/rezervací a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
 
 ## Začni tady
 
@@ -32,7 +32,7 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 | organizator@eventos.local | organizátor     | eventos123 |
 | student@eventos.local     | člen            | eventos123 |
 
-Mock obsahuje menší katalog, čtyři role a výslovně neověřený rozvrh. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem.
+Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
 
 ## Plný lokální režim: skutečné API a databáze
 

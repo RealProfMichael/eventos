@@ -39,7 +39,10 @@ let roadmap =
 for (const [phase, p] of Object.entries(plan.phases)) {
   roadmap += `## ${p.name} · ${p.due}\n\n${gates[phase]}\n\n| Balíček | Oblast | Výsledek | Dokončit po |\n| --- | --- | --- | --- |\n`;
   for (const wp of plan.packages.filter((w) => w.phase === Number(phase)))
-    roadmap += `| ${wpLink(wp.id)} | ${wp.cat} | ${wp.state === 'done' ? '✓ ' : ''}${wp.title} | ${wp.depends.map(wpLink).join(', ') || '—'} |\n`;
+    roadmap += `| ${wpLink(wp.id)} | ${wp.cat} | ${wp.state === 'done' ? '✓ ' : wp.state === 'review' ? 'Review: ' : ''}${wp.title} | ${wp.depends.map(wpLink).join(', ') || '—'} |\n`;
+  if (phase === '1')
+    roadmap +=
+      '\nB-10, B-11, FE-10 a Q-01 jsme předsunuli z fáze 2 do fáze 1, aby vznikla rezerva na integraci a opravy. `review` znamená implementováno a čeká na kolegu/CI; `done` až po přijetí PR. Termíny ostatních fází a jejich cíle se nemění. FE-04/FE-10 používají existující UI komponenty a nečekají na celé rozšíření FE-01.\n';
   roadmap += '\n';
 }
 roadmap +=

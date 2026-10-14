@@ -11,12 +11,21 @@ Zod validace provádí syntaktickou kontrolu na hranici API. Business služba ov
 | `{items,total,page,pageSize}` | seznam akcí                                           |
 | `EventDetail`                 | akce, rezervace, počty přihlášek a vlastní přihláška  |
 | `ConflictCheckResult`         | jednotné vysvětlení konfliktů                         |
+| `{items, summary}`            | vyhledávání: doporučení, pokrytí a počty kandidátů    |
 | `DomainEvent`                 | interní událost po commitu včetně korelace a payloadu |
 | `AiStreamEvent`               | SSE zprávy text/action/tool/error/done                |
 | `AiAction`                    | návrh, expirace, stav a případný výsledek             |
 
-Základní auth/katalog/obsazenost fungují. Smluvené plánované endpointy uvádějí `workPackage` a do implementace vracejí `501`. Toto není úspěšná prázdná odpověď. HTTP 400 je validace, 401 vypršelé/chybějící přihlášení, 403 oprávnění, 404 nenalezená/nezpřístupněná entita, 409 konflikt se stavem a 500 interní chyba. Chybový tvar je `ApiErrorSchema`.
+Základní auth, katalog, obsazenost, vyhledávání a kontrola konfliktů fungují. Smluvené plánované endpointy uvádějí `workPackage` a do implementace vracejí `501`. Toto není úspěšná prázdná odpověď. HTTP 400 je validace, 401 vypršelé/chybějící přihlášení, 403 oprávnění, 404 nenalezená/nezpřístupněná entita, 409 konflikt se stavem a 500 interní chyba. Chybový tvar je `ApiErrorSchema`.
 
 Boolean query přijímá `true`/`false`; text `false` se nikdy nepřevádí přes obecný truthy coercion. Rozsah je UTC s `start < end`. Vyhledávací okno má nejvýše 31 dnů. Změna pouze jedné hranice PATCH se ověřuje nad sloučeným intervalem.
 
 Nový endpoint: nejprve malý PR se schématem a položkou `ApiContracts`, potom controller s validací, mock s parsováním schématu, klient a smysluplné ověření. API service nikdy nedůvěřuje role/actorType/organizerId z klienta. Přidání stránkování nebo změna odpovědi vyžaduje současnou aktualizaci všech klientů.
+
+## Dostupnost a konflikty
+
+`POST /availability/search` i `POST /availability/check` jsou implementované čtecí operace s HTTP 200. Vyžadují přihlášení. Search přijímá `AvailabilitySearchSchema` a vrací `AvailabilityResponseSchema`, tedy objekt místo původně plánovaného pole. Současně jsou upraveny Swagger, mock i web; budoucí MCP tool musí parsovat tento objekt.
+
+`summary` obsahuje počty před aplikací `limit`: `matchingRooms` odpovídá tvrdým filtrům, `verifiedRooms` má úplné ověřené pokrytí okna, `unverifiedRooms` je rozdíl a `availableRooms` počet skutečně vhodných místností. Položka zahrnuje místnost, celé volné úseky `freeSlots`, zdroj/pokrytí, obsazenost, skóre a důvody. Chybějící `durationMinutes` požaduje celé okno; uvedená délka musí být alespoň 15 minut a vejít se do okna. Pravidla řazení popisuje [návod](ROOM-SEARCH.md).
+
+Check vrací `{ok, conflicts}`; business konflikt má HTTP 200 s `ok=false`, ne transportní chybu. `ignoreReservationId` lze použít jen pro rezervaci spravovanou volajícím; cizí i neexistující ID vrátí 404. Výsledek kontroly není rezervace ani záruka budoucího zápisu. B-13/B-20 musí pod společnými zámky znovu ověřit současná data přes `AvailabilityService.check(input, actor, tx)`; předat sloučený výsledný interval při PATCH. Žádná druhá kontrola konfliktů pro AI.

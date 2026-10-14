@@ -25,7 +25,7 @@ docker rm eventos-integration
 
 Počkej na připravenost DB. Jméno kontejneru musí být volné; nepřepisuj již existující kontejner. API test poslouchá na volném lokálním portu, aplikuje migrace, seeduje dvakrát a ověří stabilní počty dat. Testovací entity uklízí; neprovádí reset jiné DB.
 
-Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zákazy role a okamžitou změnu oprávnění po změně role v DB, OpenAPI smlouvy a závod dvou rezervací. Plánované služby očekávají 501; test je neprohlašuje za hotové. Rozšíření jádra přidá případy Q-01/Q-02/Q-03.
+Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zákazy role a okamžitou změnu oprávnění po změně role v DB, OpenAPI smlouvy a závod dvou rezervací. `scripts/availability-integration.mjs` přidává skutečné SQL filtry/řazení, souhrny, všechny zdroje konfliktů, soukromí, autorizované ignorování rezervace a kontrolu pod existujícím transakčním zámkem (Q-01). Plánované služby očekávají 501; test je neprohlašuje za hotové. Q-02/Q-03 rozšíří ověření budoucích zápisů a celé UI cesty.
 
 ## CI a provoz
 
