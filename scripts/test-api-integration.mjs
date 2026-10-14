@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { verifyAvailability } from './availability-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -270,6 +271,7 @@ try {
     ['CREATED', 'OCCUPIED'],
     'Společný transakční zámek musí serializovat kontrolu a zápis.',
   );
+  await verifyAvailability({ prisma, request, token, organizer, shared, requireApi });
   const requireMcp = createRequire(resolve(root, 'apps/mcp/package.json'));
   const { Client } = await import(
     pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/index.js')).href

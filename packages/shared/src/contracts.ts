@@ -12,7 +12,7 @@ import {
 } from './schemas/catalog';
 import {
   AvailabilitySearchSchema,
-  AvailabilityResultSchema,
+  AvailabilityResponseSchema,
   ConflictCheckSchema,
   ConflictCheckResultSchema,
 } from './schemas/availability';
@@ -84,16 +84,16 @@ export const ApiContracts: readonly Contract[] = [
   {
     method: 'post',
     path: '/availability/search',
+    status: 200,
     request: AvailabilitySearchSchema,
-    response: z.array(AvailabilityResultSchema),
-    workPackage: 'B-10',
+    response: AvailabilityResponseSchema,
   },
   {
     method: 'post',
     path: '/availability/check',
+    status: 200,
     request: ConflictCheckSchema,
     response: ConflictCheckResultSchema,
-    workPackage: 'B-11',
   },
   {
     method: 'get',

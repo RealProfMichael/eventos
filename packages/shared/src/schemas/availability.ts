@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isoDateTime, validTimeRange } from './common';
-import { RoomSchema } from './catalog';
+import { RoomSchema, OccupancyItemSchema, ScheduleCoverageSchema } from './catalog';
 
 /**
  * Hledání volných místností (UC1, MCP tool find_available_rooms).
@@ -10,7 +10,7 @@ import { RoomSchema } from './catalog';
  */
 export const AvailabilitySearchSchema = z
   .object({
-    minCapacity: z.number().int().min(1),
+    minCapacity: z.number().int().min(1).max(2_147_483_647),
     windowStart: isoDateTime,
     windowEnd: isoDateTime,
     durationMinutes: z.number().int().min(15).optional(),
@@ -35,23 +35,46 @@ export const AvailabilitySearchSchema = z
 export type AvailabilitySearch = z.infer<typeof AvailabilitySearchSchema>;
 
 export const FreeSlotSchema = z.object({ startsAt: isoDateTime, endsAt: isoDateTime });
+export type FreeSlot = z.infer<typeof FreeSlotSchema>;
 
 export const AvailabilityResultSchema = z.object({
   room: RoomSchema,
-  freeSlots: z.array(FreeSlotSchema),
+  freeSlots: z.array(FreeSlotSchema).min(1),
   score: z.number(),
   reasons: z.array(z.string()),
+  coverage: ScheduleCoverageSchema,
+  occupancy: z.array(OccupancyItemSchema),
 });
 export type AvailabilityResult = z.infer<typeof AvailabilityResultSchema>;
+export const AvailabilityResponseSchema = z.object({
+  items: z.array(AvailabilityResultSchema),
+  summary: z.object({
+    matchingRooms: z.number().int().nonnegative(),
+    verifiedRooms: z.number().int().nonnegative(),
+    unverifiedRooms: z.number().int().nonnegative(),
+    availableRooms: z.number().int().nonnegative(),
+  }),
+});
+export type AvailabilityResponse = z.infer<typeof AvailabilityResponseSchema>;
+/** Handoff only; the future write endpoint must recheck current rights and availability. */
+export const RoomSelectionSchema = z
+  .object({
+    roomId: z.string().min(1),
+    startsAt: isoDateTime,
+    endsAt: isoDateTime,
+    expectedAttendees: z.number().int().min(1),
+  })
+  .refine(validTimeRange, { message: 'Začátek musí být před koncem', path: ['endsAt'] });
+export type RoomSelection = z.infer<typeof RoomSelectionSchema>;
 
 /** Kontrola konfliktů pro konkrétní místnost a čas. */
 export const ConflictCheckSchema = z
   .object({
-    roomId: z.string(),
+    roomId: z.string().min(1),
     startsAt: isoDateTime,
     endsAt: isoDateTime,
     expectedAttendees: z.number().int().min(1).optional(),
-    ignoreReservationId: z.string().optional(),
+    ignoreReservationId: z.string().min(1).optional(),
   })
   .refine(validTimeRange, { message: 'Začátek musí být před koncem', path: ['endsAt'] });
 export type ConflictCheck = z.infer<typeof ConflictCheckSchema>;
