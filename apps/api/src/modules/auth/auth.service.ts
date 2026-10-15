@@ -47,7 +47,9 @@ export class AuthService {
     if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new BadRequestException('Současné heslo není správné');
     }
-    if (newPassword === currentPassword) {
+    // A stored password can already exceed 72 bytes. bcrypt then ignores the suffix, so a different
+    // string may still match the hash. Reject that before writing a new hash.
+    if (await bcrypt.compare(newPassword, user.passwordHash)) {
       throw new BadRequestException('Nové heslo se musí lišit od současného');
     }
     const updated = await this.prisma.user.update({

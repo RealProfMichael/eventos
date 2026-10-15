@@ -66,6 +66,25 @@ describe('auth input validation', () => {
       }).success,
     ).toBe(false);
   });
+  it('accepts 72 UTF-8 bytes and rejects a longer diacritic password', () => {
+    const boundary = 'ž'.repeat(36);
+    const over = `${boundary}x`;
+    expect(new TextEncoder().encode(boundary)).toHaveLength(72);
+    expect(new TextEncoder().encode(over).length).toBeGreaterThan(72);
+    expect(
+      RegisterRequestSchema.parse({ email: 'new@eventos.local', name: 'Nový člen', password: boundary })
+        .password,
+    ).toBe(boundary);
+    const rejected = RegisterRequestSchema.safeParse({
+      email: 'new@eventos.local',
+      name: 'Nový člen',
+      password: over,
+    });
+    expect(rejected.success).toBe(false);
+    if (!rejected.success) {
+      expect(rejected.error.issues.some((issue) => issue.message.includes('72 bajtů'))).toBe(true);
+    }
+  });
   it('rejects a new password equal to the current one', () => {
     const result = ChangePasswordSchema.safeParse({ currentPassword: password, newPassword: password });
     expect(result.success).toBe(false);
@@ -76,11 +95,18 @@ describe('auth input validation', () => {
     expect(
       ChangePasswordSchema.parse({ currentPassword: password, newPassword: 'b'.repeat(72) }).newPassword,
     ).toHaveLength(72);
-    expect(ChangePasswordSchema.safeParse({ currentPassword: 'short', newPassword: password }).success).toBe(
-      false,
-    );
     expect(
-      ChangePasswordSchema.safeParse({ currentPassword: password, newPassword: 'b'.repeat(73) }).success,
-    ).toBe(false);
+      ChangePasswordSchema.parse({
+        currentPassword: `${'ž'.repeat(36)}x`,
+        newPassword: 'ž'.repeat(36),
+      }).newPassword,
+    ).toBe('ž'.repeat(36));
+    const over = ChangePasswordSchema.safeParse({
+      currentPassword: password,
+      newPassword: `${'ž'.repeat(36)}x`,
+    });
+    expect(over.success).toBe(false);
+    if (!over.success)
+      expect(over.error.issues.some((issue) => issue.message.includes('72 bajtů'))).toBe(true);
   });
 });

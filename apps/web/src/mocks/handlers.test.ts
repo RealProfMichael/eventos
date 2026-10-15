@@ -66,6 +66,20 @@ describe('mock API contracts', () => {
     });
     expect(duplicate.status).toBe(409);
   });
+  it('rejects a new password longer than 72 UTF-8 bytes without changing the current one', async () => {
+    const response = await fetch(`${base}/auth/password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer mock.member' },
+      body: JSON.stringify({ currentPassword: 'eventos123', newPassword: `${'ž'.repeat(36)}x` }),
+    });
+    expect(response.status).toBe(400);
+    const login = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@eventos.local', password: 'eventos123' }),
+    });
+    expect(login.status).toBe(201);
+  });
   it('rejects a wrong current password', async () => {
     const response = await fetch(`${base}/auth/password`, {
       method: 'POST',
