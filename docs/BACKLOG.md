@@ -348,21 +348,21 @@ Rozšířit RoomsPage: filtry typ/vybavení, karty budov, prázdné stavy, pří
 
 ## WP-FE-04
 
-**Detail místnosti s týdenním rozvrhem (UC11)** · fe · M · planned
+**Detail místnosti s týdenním rozvrhem (UC11)** · fe · M · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
-RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.
+Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/správce/admin ověří konkrétní termín a předá RoomSelection do budoucího průvodce FE-11; samotný zápis patří B-12/B-13. Používá existující UI komponenty; dokončení celého FE-01 není podmínkou tohoto kroku.
 
-**Rozsah:** `apps/web/src/features/catalog/RoomDetailPage.tsx`.
+**Rozsah:** `apps/web/src/features/catalog/RoomDetail*.tsx`, `apps/web/src/features/search/`.
 
-**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01), [WP-B-04](BACKLOG.md#wp-b-04).
+**Dokončit po:** [WP-B-04](BACKLOG.md#wp-b-04), [WP-B-11](BACKLOG.md#wp-b-11).
 
-**Pro připojení ke skutečnému API:** [WP-B-04](BACKLOG.md#wp-b-04).
+**Pro připojení ke skutečnému API:** [WP-B-04](BACKLOG.md#wp-b-04), [WP-B-11](BACKLOG.md#wp-b-11).
 
 **Přijetí:**
 
-- RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.
+- Detail a týdenní obsazenost fungují proti skutečnému API, odlišují neověřený rozvrh a respektují práva; vybraný termín se předá po kontrole konfliktů bez vytvoření rezervace.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -386,37 +386,37 @@ Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou ná
 
 ## WP-B-10
 
-**Availability engine – vyhledání volných místností** · be · L · planned
+**Availability engine – vyhledání volných místností** · be · L · review
 
-Fáze 2, uzávěrka 2026-11-04.
+Fáze 1, uzávěrka 2026-10-28.
 
-POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.
+POST /availability/search vrací {items, summary}. Kapacita, budova, typ a veškeré požadované vybavení jsou tvrdé filtry; skóre upřednostní přiměřenou kapacitu a dřívější začátek. Jen úplné a aktuální pokrytí dovolí označit místnost jako volnou. Rozvrh, aktivní rezervace a blokace se načítají dávkově v konzistentním snapshotu. Implementováno před termínem fáze 2; čeká na review.
 
-**Rozsah:** `apps/api/src/modules/availability/`.
+**Rozsah:** `apps/api/src/modules/availability/`, `apps/api/src/modules/catalog/occupancy-reader.ts`, `packages/shared/src/availability-rules.ts`.
 
 **Dokončit po:** [WP-B-04](BACKLOG.md#wp-b-04).
 
 **Přijetí:**
 
-- POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.
+- Skutečné API filtruje a řadí deterministicky, hledá celou délku v okně, vysvětluje důvody a počet neověřených kandidátů. Unit i PostgreSQL testy ověřují filtry, pokrytí, mezery, pořadí a soukromí.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
 ## WP-B-11
 
-**Kontrola konfliktů se srozumitelnými důvody** · be · M · planned
+**Kontrola konfliktů se srozumitelnými důvody** · be · M · review
 
-Fáze 2, uzávěrka 2026-11-04.
+Fáze 1, uzávěrka 2026-10-28.
 
-Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.
+POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Intervaly jsou [start,end); ignorování přesouvané rezervace vyžaduje oprávnění vlastníka/admina. Služba přijímá existující transakci pro budoucí zápisy pod zámkem. B-13/B-20 ji při zápisu zavolají znovu nad výsledným intervalem; samotný check nic nerezervuje. Implementováno před termínem fáze 2; čeká na review.
 
-**Rozsah:** `apps/api/src/modules/availability/`.
+**Rozsah:** `apps/api/src/modules/availability/`, `packages/shared/src/availability-rules.ts`.
 
 **Dokončit po:** [WP-B-04](BACKLOG.md#wp-b-04).
 
 **Přijetí:**
 
-- Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.
+- Všech šest druhů konfliktů má srozumitelný důvod; dotýkající se intervaly nekolidují, PENDING blokuje, cizí rezervaci nelze skrýt a kontrola je použitelná uvnitř zamčené transakce.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -494,21 +494,21 @@ GET /calendar?from&to&buildingId&roomId&mine → CalendarItem[].
 
 ## WP-FE-10
 
-**Vyhledávání volných místností (UC1)** · fe · L · planned
+**Vyhledávání volných místností (UC1)** · fe · L · review
 
-Fáze 2, uzávěrka 2026-11-04.
+Fáze 1, uzávěrka 2026-10-28.
 
-Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.
+Formulář (časové okno Praha, délka, kapacita, budova, typ, vybavení), výsledky s volnými úseky a timeline. Konkrétní začátek lze změnit v mezích úseku; po nové kontrole se RoomSelection předá do FE-11 bez zápisu. Existující UI komponenty umožňují dokončit tento krok nezávisle na rozšíření FE-01. Implementováno před termínem fáze 2; čeká na review.
 
 **Rozsah:** `apps/web/src/features/search`.
 
-**Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
+**Dokončit po:** bez závislostí.
 
 **Pro připojení ke skutečnému API:** [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11).
 
 **Přijetí:**
 
-- Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.
+- Vyhledávání funguje s mockem i skutečným API, rozlišuje nedostatek dat od obsazenosti, řeší načítání/chybu/prázdný výsledek a předá přesný ověřený interval i počet účastníků.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -928,13 +928,13 @@ Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token,
 
 ## WP-Q-01
 
-**Unit testy availability engine a konfliktů** · qa · M · planned
+**Unit testy availability engine a konfliktů** · qa · M · review
 
-Fáze 2, uzávěrka 2026-11-04.
+Fáze 1, uzávěrka 2026-10-28.
 
-Testy doprovázejí implementaci: dotyk intervalů, souběh, kapacita, neověřené/staré pokrytí, schvalovaná místnost, přesun ignorující vlastní rezervaci. Navázat na existující sdílené a STAG testy.
+Unit testy sdílených pravidel, času Praha a mock smluv; skutečné HTTP/PostgreSQL testy filtrování, řazení, všech zdrojů konfliktů, soukromí a autorizovaného ignorování rezervace. Navazuje na existující testy STAG, časových hranic a DB souběhu. Implementováno společně s B-10/B-11; čeká na review.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `packages/shared/src/*.test.ts`, `apps/web/src/features/search/search-time.test.ts`, `apps/web/src/mocks/availability.test.ts`, `scripts/availability-integration.mjs`, `scripts/test-api-integration.mjs`.
 
 **Dokončit po:** [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11).
 

@@ -1,6 +1,6 @@
 # Demo a důkazy kvality
 
-Základ dnes ukáže skutečné přihlášení, katalog a obsazenost přes API/Swagger; UI plánovacích scénářů je zatím rozpracované. Neprezentujte placeholdery ani mocky jako hotový systém.
+Základ ukáže skutečné přihlášení, hledání místností, kontrolu konfliktů a detail s týdenní obsazeností přes UI i API/Swagger. Výběr předá konkrétní termín budoucímu průvodci; zápisy akcí a rezervací zatím nejsou hotové. Neprezentujte placeholdery ani mocky jako hotový systém. Přesný postup a hranice jsou v [návodu](ROOM-SEARCH.md).
 
 ## Reprodukovatelný datový základ
 

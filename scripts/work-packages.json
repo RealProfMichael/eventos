@@ -336,16 +336,16 @@
       "cat": "fe",
       "size": "M",
       "title": "Detail místnosti s týdenním rozvrhem (UC11)",
-      "depends": ["FE-01", "B-04"],
-      "desc": "RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.",
-      "state": "planned",
-      "paths": ["apps/web/src/features/catalog/RoomDetailPage.tsx"],
+      "depends": ["B-04", "B-11"],
+      "desc": "Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/správce/admin ověří konkrétní termín a předá RoomSelection do budoucího průvodce FE-11; samotný zápis patří B-12/B-13. Používá existující UI komponenty; dokončení celého FE-01 není podmínkou tohoto kroku.",
+      "state": "review",
+      "paths": ["apps/web/src/features/catalog/RoomDetail*.tsx", "apps/web/src/features/search/"],
       "acceptance": [
-        "RoomDetailPage – údaje + týdenní timeline obsazenosti, přepínání týdnů, tlačítko Rezervovat.",
+        "Detail a týdenní obsazenost fungují proti skutečnému API, odlišují neověřený rozvrh a respektují práva; vybraný termín se předá po kontrole konfliktů bez vytvoření rezervace.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ],
-      "integrationDepends": ["B-04"]
+      "integrationDepends": ["B-04", "B-11"]
     },
     {
       "id": "A-01",
@@ -365,32 +365,36 @@
     },
     {
       "id": "B-10",
-      "phase": 2,
+      "phase": 1,
       "cat": "be",
       "size": "L",
       "title": "Availability engine – vyhledání volných místností",
       "depends": ["B-04"],
-      "desc": "POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/availability/"],
+      "desc": "POST /availability/search vrací {items, summary}. Kapacita, budova, typ a veškeré požadované vybavení jsou tvrdé filtry; skóre upřednostní přiměřenou kapacitu a dřívější začátek. Jen úplné a aktuální pokrytí dovolí označit místnost jako volnou. Rozvrh, aktivní rezervace a blokace se načítají dávkově v konzistentním snapshotu. Implementováno před termínem fáze 2; čeká na review.",
+      "state": "review",
+      "paths": [
+        "apps/api/src/modules/availability/",
+        "apps/api/src/modules/catalog/occupancy-reader.ts",
+        "packages/shared/src/availability-rules.ts"
+      ],
       "acceptance": [
-        "POST /availability/search: kandidáti dle kapacity/filtrů → obsazenost → freeGaps (shared) → skóre (shoda kapacity, budova, vybavení, čas) → seřazené výsledky s důvody. Unit testy.",
+        "Skutečné API filtruje a řadí deterministicky, hledá celou délku v okně, vysvětluje důvody a počet neověřených kandidátů. Unit i PostgreSQL testy ověřují filtry, pokrytí, mezery, pořadí a soukromí.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]
     },
     {
       "id": "B-11",
-      "phase": 2,
+      "phase": 1,
       "cat": "be",
       "size": "M",
       "title": "Kontrola konfliktů se srozumitelnými důvody",
       "depends": ["B-04"],
-      "desc": "Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/availability/"],
+      "desc": "POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Intervaly jsou [start,end); ignorování přesouvané rezervace vyžaduje oprávnění vlastníka/admina. Služba přijímá existující transakci pro budoucí zápisy pod zámkem. B-13/B-20 ji při zápisu zavolají znovu nad výsledným intervalem; samotný check nic nerezervuje. Implementováno před termínem fáze 2; čeká na review.",
+      "state": "review",
+      "paths": ["apps/api/src/modules/availability/", "packages/shared/src/availability-rules.ts"],
       "acceptance": [
-        "Konflikty SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIVE_ROOM/UNVERIFIED_SCHEDULE. Čas je [start,end), PATCH validuje sloučený interval. Stejná pravidla používá ruční UI i AI. Validovat kapacitu, pokrytí a ignorovat vlastní přesouvanou rezervaci.",
+        "Všech šest druhů konfliktů má srozumitelný důvod; dotýkající se intervaly nekolidují, PENDING blokuje, cizí rezervaci nelze skrýt a kontrola je použitelná uvnitř zamčené transakce.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]
@@ -461,16 +465,16 @@
     },
     {
       "id": "FE-10",
-      "phase": 2,
+      "phase": 1,
       "cat": "fe",
       "size": "L",
       "title": "Vyhledávání volných místností (UC1)",
-      "depends": ["FE-01"],
-      "desc": "Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.",
-      "state": "planned",
+      "depends": [],
+      "desc": "Formulář (časové okno Praha, délka, kapacita, budova, typ, vybavení), výsledky s volnými úseky a timeline. Konkrétní začátek lze změnit v mezích úseku; po nové kontrole se RoomSelection předá do FE-11 bez zápisu. Existující UI komponenty umožňují dokončit tento krok nezávisle na rozšíření FE-01. Implementováno před termínem fáze 2; čeká na review.",
+      "state": "review",
       "paths": ["apps/web/src/features/search"],
       "acceptance": [
-        "Formulář (datum, okno, délka, počet lidí, budovy, vybavení), výsledky s volnými sloty, mini timeline, výběr → průvodce. Lze začít s MSW mockem.",
+        "Vyhledávání funguje s mockem i skutečným API, rozlišuje nedostatek dat od obsazenosti, řeší načítání/chybu/prázdný výsledek a předá přesný ověřený interval i počet účastníků.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ],
@@ -839,14 +843,20 @@
     },
     {
       "id": "Q-01",
-      "phase": 2,
+      "phase": 1,
       "cat": "qa",
       "size": "M",
       "title": "Unit testy availability engine a konfliktů",
       "depends": ["B-10", "B-11"],
-      "desc": "Testy doprovázejí implementaci: dotyk intervalů, souběh, kapacita, neověřené/staré pokrytí, schvalovaná místnost, přesun ignorující vlastní rezervaci. Navázat na existující sdílené a STAG testy.",
-      "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "desc": "Unit testy sdílených pravidel, času Praha a mock smluv; skutečné HTTP/PostgreSQL testy filtrování, řazení, všech zdrojů konfliktů, soukromí a autorizovaného ignorování rezervace. Navazuje na existující testy STAG, časových hranic a DB souběhu. Implementováno společně s B-10/B-11; čeká na review.",
+      "state": "review",
+      "paths": [
+        "packages/shared/src/*.test.ts",
+        "apps/web/src/features/search/search-time.test.ts",
+        "apps/web/src/mocks/availability.test.ts",
+        "scripts/availability-integration.mjs",
+        "scripts/test-api-integration.mjs"
+      ],
       "acceptance": [
         "Testy doprovázejí implementaci: dotyk intervalů, souběh, kapacita, neověřené/staré pokrytí, schvalovaná místnost, přesun ignorující vlastní rezervaci. Navázat na existující sdílené a STAG testy.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

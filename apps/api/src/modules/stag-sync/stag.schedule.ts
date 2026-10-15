@@ -1,48 +1,9 @@
 import { createHash } from 'node:crypto';
 import { parseStagDate, parseStagDay, type StagScheduleAction } from './stag.mapper';
+import { pragueDateTime } from '@eventos/shared';
+export { pragueDateTime } from '@eventos/shared';
 
 const dayMs = 86_400_000;
-const formatter = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Prague',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** Calendar date is separate from a UTC instant; DST is resolved using Prague's IANA zone. */
-export function pragueDateTime(date: Date, time: string): Date {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) throw new Error(`Neplatný čas STAG: ${time}`);
-  const target = Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate(),
-    Number(match[1]),
-    Number(match[2]),
-  );
-  let candidate = target;
-  for (let i = 0; i < 3; i++) {
-    const parts = Object.fromEntries(
-      formatter.formatToParts(new Date(candidate)).map((p) => [p.type, p.value]),
-    );
-    const local = Date.UTC(
-      Number(parts.year),
-      Number(parts.month) - 1,
-      Number(parts.day),
-      Number(parts.hour),
-      Number(parts.minute),
-      Number(parts.second),
-    );
-    if (local === target) return new Date(candidate);
-    candidate += target - local;
-  }
-  throw new Error('Čas STAG neexistuje kvůli změně letního času');
-}
-
 function isoWeek(date: Date): number {
   const d = new Date(date);
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));

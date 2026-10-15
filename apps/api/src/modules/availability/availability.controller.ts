@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   AvailabilitySearchSchema,
@@ -6,19 +6,27 @@ import {
   type AvailabilitySearch,
   type ConflictCheck,
 } from '@eventos/shared';
-import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import { ZodValidationPipe } from '../../common/zod';
+import { CurrentUser, type AuthUser } from '../../common/auth/decorators';
+import { AvailabilityService } from './availability.service';
 
 @ApiTags('availability')
 @ApiBearerAuth()
 @Controller('availability')
 export class AvailabilityController {
+  constructor(private readonly availability: AvailabilityService) {}
   @Post('search')
-  search(@Body(new ZodValidationPipe(AvailabilitySearchSchema)) _body: AvailabilitySearch) {
-    return notImplemented('WP-B-10');
+  @HttpCode(200)
+  search(@Body(new ZodValidationPipe(AvailabilitySearchSchema)) body: AvailabilitySearch) {
+    return this.availability.search(body);
   }
 
   @Post('check')
-  check(@Body(new ZodValidationPipe(ConflictCheckSchema)) _body: ConflictCheck) {
-    return notImplemented('WP-B-11');
+  @HttpCode(200)
+  check(
+    @Body(new ZodValidationPipe(ConflictCheckSchema)) body: ConflictCheck,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.availability.check(body, user);
   }
 }

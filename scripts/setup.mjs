@@ -14,9 +14,13 @@ let content = existsSync(web)
   ? readFileSync(web, 'utf8')
   : readFileSync(resolve(root, 'apps/web/.env.example'), 'utf8');
 const setting = `VITE_USE_MOCKS=${mode === 'mock'}`;
-content = /^VITE_USE_MOCKS=.*$/m.test(content)
-  ? content.replace(/^VITE_USE_MOCKS=.*$/m, setting)
-  : `${content}\n${setting}\n`;
+// Remove duplicate flags too: dotenv would otherwise silently use the last value.
+content =
+  content
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*VITE_USE_MOCKS\s*=/.test(line))
+    .join('\n')
+    .trimEnd() + `\n${setting}\n`;
 writeFileSync(web, content);
 console.log(
   mode === 'mock'
