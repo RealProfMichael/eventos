@@ -44,6 +44,36 @@ describe('mock API contracts', () => {
     });
     expect(response.status).toBe(401);
   });
+  it('registers a member and rejects a duplicate email', async () => {
+    const response = await fetch(`${base}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'Novy@eventos.local',
+        name: '  Nový člen  ',
+        password: 'heslo1234',
+        role: 'ADMIN',
+      }),
+    });
+    expect(response.status).toBe(201);
+    const created = LoginResponseSchema.parse(await response.json());
+    expect(created.user).toMatchObject({ email: 'novy@eventos.local', name: 'Nový člen', role: 'MEMBER' });
+    expect(created.user).not.toHaveProperty('passwordHash');
+    const duplicate = await fetch(`${base}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'novy@eventos.local', name: 'Duplikát', password: 'heslo1234' }),
+    });
+    expect(duplicate.status).toBe(409);
+  });
+  it('rejects a wrong current password', async () => {
+    const response = await fetch(`${base}/auth/password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer mock.member' },
+      body: JSON.stringify({ currentPassword: 'spatneheslo', newPassword: 'noveheslo1' }),
+    });
+    expect(response.status).toBe(400);
+  });
   it('returns an explicit missing-feature response instead of silently using a backend', async () => {
     expect((await fetch(`${base}/events`)).status).toBe(501);
   });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ChangePasswordSchema, RegisterRequestSchema } from './auth';
 import { AvailabilitySearchSchema, ConflictCheckSchema } from './availability';
 import {
   CalendarQuerySchema,
@@ -35,6 +36,51 @@ describe('business input validation', () => {
         windowEnd: endsAt,
         durationMinutes: 181,
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe('auth input validation', () => {
+  const password = 'a'.repeat(8);
+  it('trims the name and ignores a role on registration', () => {
+    expect(
+      RegisterRequestSchema.parse({
+        email: 'New.Member@Eventos.local',
+        name: '  Nový člen  ',
+        password,
+        role: 'ADMIN',
+      }),
+    ).toEqual({ email: 'New.Member@Eventos.local', name: 'Nový člen', password });
+  });
+  it.each(['', '   '])('rejects a blank registration name (%j)', (name) => {
+    expect(RegisterRequestSchema.safeParse({ email: 'new@eventos.local', name, password }).success).toBe(
+      false,
+    );
+  });
+  it.each([7, 73])('rejects a registration password of length %s', (length) => {
+    expect(
+      RegisterRequestSchema.safeParse({
+        email: 'new@eventos.local',
+        name: 'Nový člen',
+        password: 'a'.repeat(length),
+      }).success,
+    ).toBe(false);
+  });
+  it('rejects a new password equal to the current one', () => {
+    const result = ChangePasswordSchema.safeParse({ currentPassword: password, newPassword: password });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.error.issues.some((issue) => issue.path[0] === 'newPassword')).toBe(true);
+  });
+  it('accepts a password change inside the length bounds', () => {
+    expect(
+      ChangePasswordSchema.parse({ currentPassword: password, newPassword: 'b'.repeat(72) }).newPassword,
+    ).toHaveLength(72);
+    expect(ChangePasswordSchema.safeParse({ currentPassword: 'short', newPassword: password }).success).toBe(
+      false,
+    );
+    expect(
+      ChangePasswordSchema.safeParse({ currentPassword: password, newPassword: 'b'.repeat(73) }).success,
     ).toBe(false);
   });
 });

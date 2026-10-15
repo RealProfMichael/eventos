@@ -1,8 +1,11 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { LoginRequest, LoginResponse, User } from '@eventos/shared';
+import type { ChangePassword, LoginRequest, LoginResponse, RegisterRequest, User } from '@eventos/shared';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../common/prisma/prisma.service';
+
+const BCRYPT_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
@@ -16,13 +19,42 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Nesprávný e-mail nebo heslo');
     }
-    const accessToken = await this.jwt.signAsync({
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
+    return { accessToken: await this.sign(user), user: this.toDto(user) };
+  }
+
+  async register({ email, name, password }: RegisterRequest): Promise<LoginResponse> {
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email: email.toLowerCase(),
+          name,
+          passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
+          role: 'MEMBER',
+        },
+      });
+      return { accessToken: await this.sign(user), user: this.toDto(user) };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Účet s tímto e-mailem už existuje');
+      }
+      throw error;
+    }
+  }
+
+  async changePassword(userId: string, { currentPassword, newPassword }: ChangePassword): Promise<User> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new BadRequestException('Současné heslo není správné');
+    }
+    if (newPassword === currentPassword) {
+      throw new BadRequestException('Nové heslo se musí lišit od současného');
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
     });
-    return { accessToken, user: this.toDto(user) };
+    return this.toDto(updated);
   }
 
   async me(userId: string): Promise<User> {
@@ -31,9 +63,16 @@ export class AuthService {
     return this.toDto(user);
   }
 
+  private sign(user: { id: string; email: string; name: string; role: User['role'] }) {
+    return this.jwt.signAsync({
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+  }
+
   private toDto(u: { id: string; email: string; name: string; role: User['role'] }): User {
     return { id: u.id, email: u.email, name: u.name, role: u.role };
   }
-
-  // TODO(WP-B-01): register, changePassword, refresh token
 }
