@@ -36,7 +36,7 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-B-03](BACKLOG.md#wp-b-03)   | be     | Katalog API – rozšíření filtrů a detailu                    | —                                                            |
 | [WP-B-04](BACKLOG.md#wp-b-04)   | be     | ✓ Obsazenost místnosti v čase                               | —                                                            |
 | [WP-FE-01](BACKLOG.md#wp-fe-01) | fe     | Design systém a layout                                      | —                                                            |
-| [WP-FE-02](BACKLOG.md#wp-fe-02) | fe     | Login, odhlášení, chráněné routy, menu podle role           | —                                                            |
+| [WP-FE-02](BACKLOG.md#wp-fe-02) | fe     | ✓ Login, odhlášení, chráněné routy, menu podle role         | —                                                            |
 | [WP-FE-03](BACKLOG.md#wp-fe-03) | fe     | Katalog budov a místností (UC11)                            | [WP-FE-01](BACKLOG.md#wp-fe-01)                              |
 | [WP-FE-04](BACKLOG.md#wp-fe-04) | fe     | Review: Detail místnosti s týdenním rozvrhem (UC11)         | [WP-B-04](BACKLOG.md#wp-b-04), [WP-B-11](BACKLOG.md#wp-b-11) |
 | [WP-A-01](BACKLOG.md#wp-a-01)   | ai     | Výběr LLM provideru a PoC                                   | —                                                            |

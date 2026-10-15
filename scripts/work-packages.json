@@ -304,7 +304,7 @@
       "title": "Login, odhlášení, chráněné routy, menu podle role",
       "depends": [],
       "desc": "Přihlášení, role v menu/routách, 403/404, odhlášení při 401 a vyčištění cache již fungují. Doplnit návrat na původně požadovanou stránku po přihlášení, srozumitelnou expiraci a obnovení aktuální role za běhu. Ověřit plný backend scénář všech rolí.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/web/src/app"],
       "acceptance": [
         "Přímá URL i navigace respektují roli; po přepnutí uživatele neuniknou jeho předchozí data, návrat a expirace jsou srozumitelné.",

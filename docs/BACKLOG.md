@@ -312,7 +312,7 @@ shadcn/ui komponenty (dialog, select, tabs, toast, dropdown), barvy, typografie,
 
 ## WP-FE-02
 
-**Login, odhlášení, chráněné routy, menu podle role** · fe · S · planned
+**Login, odhlášení, chráněné routy, menu podle role** · fe · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
