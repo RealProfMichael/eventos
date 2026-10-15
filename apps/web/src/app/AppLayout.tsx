@@ -1,7 +1,8 @@
 import { RoleLabels } from '@eventos/shared';
-import { Bot, CalendarCheck2, LogOut } from 'lucide-react';
+import { Bell, Bot, CalendarCheck2, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, Outlet } from 'react-router';
+import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { AiChatPanel } from '@/features/ai-chat/AiChatPanel';
 import { useAuth } from '@/lib/auth';
@@ -12,7 +13,12 @@ export function AppLayout() {
   const { user, loading, logout, hasRole } = useAuth();
   const [chatOpen, setChatOpen] = useState(false);
 
-  if (loading) return <div className="grid h-full place-items-center text-slate-500">Načítám…</div>;
+  if (loading)
+    return (
+      <div className="grid h-full place-items-center">
+        <LoadingState />
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace />;
 
   return (
@@ -52,9 +58,22 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
-        <Outlet />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 md:px-8">
+          {/* Zvonek je zatím jen odkaz; počet nepřečtených a stránku notifikací řeší WP-FE-22. */}
+          <NavLink
+            to="/notifications"
+            aria-label="Notifikace"
+            title="Notifikace"
+            className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
+          >
+            <Bell className="h-5 w-5" />
+          </NavLink>
+        </header>
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
+          <Outlet />
+        </main>
+      </div>
 
       {chatOpen && <AiChatPanel onClose={() => setChatOpen(false)} />}
       {!chatOpen && (
