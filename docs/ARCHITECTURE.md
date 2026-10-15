@@ -21,10 +21,12 @@ Agent a HTTP MCP jsou plánované, diagram vyjadřuje cílové propojení. Stdio
 
 Spusť plný režim API, vytvoř MCP `.env` pomocí `setup:full`, sestav projekt a spusť `pnpm mcp:inspect`. Inspector obdrží Node proces s `.env` a `dist/server.js`. Lokální stdio používá `EVENTOS_TOKEN` nebo demo e-mail/heslo; toto je vývojový režim jednoho uživatele. `.env` patří na tvůj počítač, ne do gitu.
 
-`pnpm mcp:stdio` je připravený příkaz pro stdio klienta. Pro klienta, který potřebuje absolutní příkaz, nastav Node executable a argumenty `--env-file-if-exists=<absolutní apps/mcp/.env>` a `<absolutní apps/mcp/dist/server.js>`. Aktuální konfiguraci konkrétního externího klienta ověř autor A-22 při implementaci, nepovažuj obecný návod za již otestované připojení.
+`pnpm mcp:stdio` je připravený příkaz pro stdio klienta. Pro klienta, který potřebuje absolutní příkaz, nastav Node executable a argumenty `--env-file-if-exists=<absolutní apps/mcp/.env>` a `<absolutní apps/mcp/dist/server.js>`.
+
+HTTP klient se připojuje po `pnpm build` a `pnpm mcp:http`. Server poslouchá na `127.0.0.1` a portu `MCP_PORT` (výchozí 3001), cesta je `POST /mcp`. Každý požadavek musí mít `Authorization: Bearer <access token>`. Server token ověří přes `GET /auth/me`, založí samostatnou MCP instanci a do API pošle jen tento token. `EVENTOS_TOKEN`, `EVENTOS_EMAIL` a `EVENTOS_PASSWORD` se v HTTP režimu nečtou. Chybějící nebo neplatný token skončí 401 a nástroj se nezavolá. Dva souběžné požadavky nesdílejí klienta. Nástroje zůstávají stejné čtecí katalogové nástroje jako ve stdio; HTTP režim nepřidává zápis ani servisní účet.
 
 ## HTTP a AI zápisy
 
-A-22 přidá Streamable HTTP transport před A-11. Každý uživatel má samostatného klienta a Bearer token; žádná fallback demo identita. Požadavky A/B musí zůstat oddělené i při souběhu. API ověřuje současnou roli z DB.
+Streamable HTTP transport je připravený pro A-11. Každý uživatel má samostatného klienta a Bearer token; žádná fallback demo identita. Požadavky A/B zůstávají oddělené i při souběhu. API ověřuje současnou roli z DB.
 
 A-20 vrací persistované návrhy základních zápisů. A-21 přidá potvrzení se současnou kontrolou práv a konfliktů; A-23 doplní přesuny, historii a notifikace. Backend confirm volá stejné business služby s důvěryhodným ActorContext, žádný zvýšený servisní účet. Opakované potvrzení je idempotentní. [Pravidla AI](DOMAIN.md#ai-potvrzení) jsou závazná i pro externího klienta.

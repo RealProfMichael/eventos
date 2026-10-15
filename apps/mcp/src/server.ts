@@ -4,7 +4,7 @@
  *
  * Režimy:
  *   stdio (výchozí)  – pro MCP Inspector a Claude Desktop: `pnpm mcp:inspect`
- *   --http           – Streamable HTTP na MCP_PORT (pro AI modul v backendu)  TODO(WP-A-22)
+ *   --http           – Streamable HTTP na MCP_PORT; každý požadavek má vlastní Bearer token
  *
  * POZOR: ve stdio režimu se NESMÍ logovat na stdout (rozbije protokol) – používej console.error.
  */
@@ -21,18 +21,21 @@ export function createServer(api: EventosApiClient): McpServer {
 }
 
 async function main() {
-  const api = EventosApiClient.fromEnv();
-
   if (process.argv.includes('--http')) {
-    // TODO(WP-A-22): StreamableHTTPServerTransport, token uživatele z hlavičky Authorization → api.withToken(token)
-    console.error(
-      '[eventos-mcp] HTTP režim zatím není implementován (WP-A-22). Běží jen stdio přes `pnpm mcp:inspect`.',
-    );
-    process.exitCode = 1;
+    const { startMcpHttp } = await import('./http.js');
+    const port = Number(process.env.MCP_PORT ?? 3001);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Neplatný MCP_PORT');
+    const http = await startMcpHttp({
+      baseUrl: process.env.EVENTOS_API_URL ?? 'http://localhost:3000/api',
+      port,
+    });
+    const address = http.address();
+    const actual = address && typeof address === 'object' ? address.port : port;
+    console.error(`[eventos-mcp] HTTP na 127.0.0.1:${actual}/mcp`);
     return;
   }
 
-  const server = createServer(api);
+  const server = createServer(EventosApiClient.fromEnv());
   await server.connect(new StdioServerTransport());
   console.error('[eventos-mcp] běží (stdio)');
 }
