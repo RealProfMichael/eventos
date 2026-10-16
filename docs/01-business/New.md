@@ -36,8 +36,6 @@ flowchart LR
     E -->|Notifikace| MAIL
 ```
 
-Diagram představuje logický pohled na systém. Neurčuje konkrétní síťovou architekturu ani přesné technické rozhraní jednotlivých integrací.
-
 ## 3. Hlavní datové toky
 
 ### 3.1 STAG → EventOS
