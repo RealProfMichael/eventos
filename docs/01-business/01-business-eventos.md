@@ -52,29 +52,12 @@ V prototypu vyžadují všechny obrazovky přihlášení. Oprávnění se ověř
 na straně API, nikoli pouze podle toho, která tlačítka jsou viditelná v
 uživatelském rozhraní.
 
-  -----------------------------------------------------------------------
-  Role                                Odpovědnosti a hlavní potřeby
-  ----------------------------------- -----------------------------------
-  **MEMBER -- student / účastník**    Prohlížet dostupné akce,
-                                      přihlašovat se na ně, spravovat
-                                      vlastní přihlášky a notifikace.
-
-  **ORGANIZER -- organizátor**        Vytvářet a měnit vlastní akce,
-                                      žádat o rezervaci místnosti,
-                                      spravovat účastníky a řešit změny
-                                      nebo výpadky.
-
-  **SPACE_MANAGER -- správce          Organizovat vlastní akce,
-  prostor**                           rozhodovat o rezervacích,
-                                      schvalovat nebo blokovat prostory a
-                                      řešit provozní problémy. Nemá
-                                      automaticky právo měnit obsah
-                                      cizích akcí.
-
-  **ADMIN -- administrátor**          Spravovat uživatele, role,
-                                      synchronizaci se STAGem a všechny
-                                      entity systému.
-  -----------------------------------------------------------------------
+| Role | Odpovědnosti a hlavní potřeby |
+|---|---|
+| **MEMBER -- student / účastník** | Prohlížet dostupné akce, přihlašovat se na ně, spravovat vlastní přihlášky a notifikace. |
+| **ORGANIZER -- organizátor** | Vytvářet a měnit vlastní akce, žádat o rezervaci místnosti, spravovat účastníky a řešit změny nebo výpadky. |
+| **SPACE_MANAGER -- správce prostor** | Organizovat vlastní akce, rozhodovat o rezervacích, schvalovat nebo blokovat prostory a řešit provozní problémy. Nemá automaticky právo měnit obsah cizích akcí. |
+| **ADMIN -- administrátor** | Spravovat uživatele, role, synchronizaci se STAGem a všechny entity systému. |
 
 ### Příklady person
 
