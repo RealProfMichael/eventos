@@ -26,17 +26,17 @@ cílem je soustředit informace o prostorách, rezervacích, akcích a
 
 Systém má umožnit:
 
--   prohlížet budovy a místnosti včetně kapacity a údajů o obsazenosti
-    získaných ze STAGu,
--   vyhledávat vhodnou místnost a kontrolovat kolize s rozvrhem,
-    rezervacemi a blokacemi,
--   vytvářet a spravovat akce, rezervace a přihlášky účastníků,
--   schvalovat rezervace, spravovat čekací listinu a informovat
-    uživatele o změnách,
--   evidovat historii změn a řešit situace, kdy se místnost stane
-    nedostupnou,
--   využívat AI asistenta pro vyhledání možností a přípravu změn v
-    přirozeném jazyce.
+- prohlížet budovy a místnosti včetně kapacity a údajů o obsazenosti
+  získaných ze STAGu,
+- vyhledávat vhodnou místnost a kontrolovat kolize s rozvrhem,
+  rezervacemi a blokacemi,
+- vytvářet a spravovat akce, rezervace a přihlášky účastníků,
+- schvalovat rezervace, spravovat čekací listinu a informovat
+  uživatele o změnách,
+- evidovat historii změn a řešit situace, kdy se místnost stane
+  nedostupnou,
+- využívat AI asistenta pro vyhledání možností a přípravu změn v
+  přirozeném jazyce.
 
 Všechny hlavní činnosti mají být dostupné také přes běžné uživatelské
 rozhraní. AI není samostatná cesta, která by obcházela pravidla systému:
@@ -52,40 +52,40 @@ V prototypu vyžadují všechny obrazovky přihlášení. Oprávnění se ověř
 na straně API, nikoli pouze podle toho, která tlačítka jsou viditelná v
 uživatelském rozhraní.
 
-| Role | Odpovědnosti a hlavní potřeby |
-|---|---|
-| **MEMBER -- student / účastník** | Prohlížet dostupné akce, přihlašovat se na ně, spravovat vlastní přihlášky a notifikace. |
-| **ORGANIZER -- organizátor** | Vytvářet a měnit vlastní akce, žádat o rezervaci místnosti, spravovat účastníky a řešit změny nebo výpadky. |
+| Role                                 | Odpovědnosti a hlavní potřeby                                                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MEMBER -- student / účastník**     | Prohlížet dostupné akce, přihlašovat se na ně, spravovat vlastní přihlášky a notifikace.                                                                         |
+| **ORGANIZER -- organizátor**         | Vytvářet a měnit vlastní akce, žádat o rezervaci místnosti, spravovat účastníky a řešit změny nebo výpadky.                                                      |
 | **SPACE_MANAGER -- správce prostor** | Organizovat vlastní akce, rozhodovat o rezervacích, schvalovat nebo blokovat prostory a řešit provozní problémy. Nemá automaticky právo měnit obsah cizích akcí. |
-| **ADMIN -- administrátor** | Spravovat uživatele, role, synchronizaci se STAGem a všechny entity systému. |
+| **ADMIN -- administrátor**           | Spravovat uživatele, role, synchronizaci se STAGem a všechny entity systému.                                                                                     |
 
 ### Příklady person
 
--   **Olga, organizátorka workshopu:** potřebuje rychle najít místnost
-    odpovídající počtu účastníků, vytvořit akci a zvládnout změnu bez
-    opakovaného ručního procházení rozvrhů.
--   **Stanislav, správce prostor:** potřebuje přehled žádostí čekajících
-    na rozhodnutí, kontrolu konfliktů a seznam akcí zasažených blokací
-    místnosti.
--   **Standa, student:** chce najít zajímavou akci a jasně vědět, zda má
-    potvrzenou účast, nebo je na čekací listině.
--   **Adéla, administrátorka:** spravuje přístupy a kontroluje, zda
-    synchronizace dat ze STAGu probíhá spolehlivě.
+- **Olga, organizátorka workshopu:** potřebuje rychle najít místnost
+  odpovídající počtu účastníků, vytvořit akci a zvládnout změnu bez
+  opakovaného ručního procházení rozvrhů.
+- **Stanislav, správce prostor:** potřebuje přehled žádostí čekajících
+  na rozhodnutí, kontrolu konfliktů a seznam akcí zasažených blokací
+  místnosti.
+- **Standa, student:** chce najít zajímavou akci a jasně vědět, zda má
+  potvrzenou účast, nebo je na čekací listině.
+- **Adéla, administrátorka:** spravuje přístupy a kontroluje, zda
+  synchronizace dat ze STAGu probíhá spolehlivě.
 
 Jde o pracovní persony pro návrh systému, nikoli o výsledky doloženého
 uživatelského výzkumu.
 
 ### Viditelnost akcí
 
--   **PUBLIC** znamená, že je akce dostupná všem přihlášeným členům
-    systému.
--   **INTERNAL** znamená, že je dostupná organizátorovi, správci či
-    administrátorovi a stávajícím účastníkům. Samotné zveřejnění ji
-    nezařadí do obecného seznamu akcí.
--   **DRAFT** vidí vlastník a administrátor. Správce prostor vidí pouze
-    údaje nutné pro rozhodnutí o rezervaci.
--   Zrušená akce zůstává dostupná vlastníkovi, administrátorovi a
-    dosavadním účastníkům, aby si mohli přečíst výsledek a upozornění.
+- **PUBLIC** znamená, že je akce dostupná všem přihlášeným členům
+  systému.
+- **INTERNAL** znamená, že je dostupná organizátorovi, správci či
+  administrátorovi a stávajícím účastníkům. Samotné zveřejnění ji
+  nezařadí do obecného seznamu akcí.
+- **DRAFT** vidí vlastník a administrátor. Správce prostor vidí pouze
+  údaje nutné pro rozhodnutí o rezervaci.
+- Zrušená akce zůstává dostupná vlastníkovi, administrátorovi a
+  dosavadním účastníkům, aby si mohli přečíst výsledek a upozornění.
 
 Anonymní veřejný portál není součástí základního prototypu, jde o možné
 budoucí rozšíření.
@@ -154,12 +154,12 @@ nemůže obejít potvrzení přímým zápisem.
 
 Očekávané přínosy jsou zatím **navržené cíle, nikoli změřené výsledky**:
 
--   zkrátit čas potřebný k naplánování jednoduché akce,
--   předcházet dvojímu přidělení stejného prostoru ve stejném čase,
--   srozumitelně upozorňovat na neověřenou dostupnost nebo provozní
-    výpadek,
--   usnadnit organizátorovi nalezení alternativy při změně podmínek,
--   umožnit provést stejný úkol ručně i pomocí AI asistenta.
+- zkrátit čas potřebný k naplánování jednoduché akce,
+- předcházet dvojímu přidělení stejného prostoru ve stejném čase,
+- srozumitelně upozorňovat na neověřenou dostupnost nebo provozní
+  výpadek,
+- usnadnit organizátorovi nalezení alternativy při změně podmínek,
+- umožnit provést stejný úkol ručně i pomocí AI asistenta.
 
 Jako jeden z návrhů k ověření lze použít cíl naplánovat jednoduchou akci
 do tří minut. Tento limit zatím není ověřený. Při vyhodnocení je vhodné
@@ -172,18 +172,18 @@ nebo nástrojů není důkazem přínosu.
 EventOS propojuje uživatele, univerzitní data a vlastní správu akcí.
 Data mají dva hlavní zdroje:
 
--   **UHK STAG API:** zdroj informací o univerzitních budovách,
-    místnostech a rozvrzích. Jejich použitelnost závisí na ověřeném
-    období a aktuálnosti synchronizace.
--   **EventOS:** ukládá vlastní akce, rezervace, přihlášky, historii
-    změn a notifikace.
+- **UHK STAG API:** zdroj informací o univerzitních budovách,
+  místnostech a rozvrzích. Jejich použitelnost závisí na ověřeném
+  období a aktuálnosti synchronizace.
+- **EventOS:** ukládá vlastní akce, rezervace, přihlášky, historii
+  změn a notifikace.
 
 AI asistent komunikuje s EventOS přes jeho nástroje a podléhá stejným
 oprávněním jako běžné uživatelské rozhraní. E-mail slouží k doručování
 oznámení. Pokud jsou data STAGu zastaralá nebo jejich pokrytí není
 ověřené, systém nesmí tvrdit, že je místnost volná.
 
-``` mermaid
+```mermaid
 flowchart LR
     ORG[Organizátor] --> UI[EventOS]
     SPR[Správce prostor] --> UI
@@ -203,14 +203,14 @@ Tento dokument je výchozí návrh funkčního řešení. Předpoklady o
 potřebách uživatelů zatím nejsou doložené uživatelským výzkumem. Při
 konzultaci je vhodné ověřit zejména:
 
--   zda popsaný problém odpovídá skutečnému postupu organizátorů a
-    správců prostor,
--   které scénáře mají pro první verzi nejvyšší prioritu,
--   jaká pravidla schvalování a dostupnosti jsou pro univerzitu
-    nezbytná,
--   jak bude měřen přínos ručního a AI postupu,
--   zda kontextový diagram vystihuje dohodnuté hranice systému a jeho
-    napojení na STAG.
+- zda popsaný problém odpovídá skutečnému postupu organizátorů a
+  správců prostor,
+- které scénáře mají pro první verzi nejvyšší prioritu,
+- jaká pravidla schvalování a dostupnosti jsou pro univerzitu
+  nezbytná,
+- jak bude měřen přínos ručního a AI postupu,
+- zda kontextový diagram vystihuje dohodnuté hranice systému a jeho
+  napojení na STAG.
 
 Technické detaily, jako jsou ukládání času v UTC, transakční zpracování,
 zámky při souběžných rezervacích, auditní záznamy nebo opakování
