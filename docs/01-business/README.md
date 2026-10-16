@@ -45,3 +45,11 @@ flowchart LR
 ```
 
 WP-D-01/D-02 doplní ověření problému s konkrétním uživatelem, měření a prezentovatelný diagram podle výsledku konzultace. Tento popis je výchozí návrh, nikoli doložený uživatelský výzkum.
+
+## Podrobná specifikace
+
+Podrobný popis problematiky, navrhovaného řešení, person, procesů a kontextového diagramu naleznete v samostatném dokumentu:
+
+- [Funkční design a analýza systému (EventOS)](./01-business-eventos.md)
+
+_Poznámka: Tento soubor slouží jako stručný rozcestník, zatímco odkazovaný dokument obsahuje detailní specifikaci pro balíčky WP-D-01 a WP-D-02._
