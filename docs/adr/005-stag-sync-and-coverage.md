@@ -23,7 +23,7 @@ STAG je zdrojem budov, místností a rozvrhů, ale EventOS potřebuje rychlé a 
 
 ## Důsledky
 
-- + rychlé a konzistentní dotazy, reprodukovatelné testy nad `fixtures/stag`
-- + srozumitelné vysvětlení „proč nelze ověřit“
+- - rychlé a konzistentní dotazy, reprodukovatelné testy nad `fixtures/stag`
+- - srozumitelné vysvětlení „proč nelze ověřit“
 - − synchronizace je samostatný provozní proces (cron, `SyncRun`, ruční spuštění)
 - − data mohou být neověřená; UI to musí vždy přiznat (včetně zdroje FIXTURE)

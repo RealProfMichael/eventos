@@ -4,22 +4,22 @@ Vlastní MCP server je jednou ze dvou cest, kterými se AI dostává k datům; d
 
 ## Transporty
 
-| Transport             | Použití                                                         | Stav                       |
-| --------------------- | --------------------------------------------------------------- | -------------------------- |
-| stdio                 | vývoj a Inspector, jeden uživatel (`EVENTOS_TOKEN` nebo demo e-mail/heslo) | existuje                   |
-| Streamable HTTP       | backend agent a externí klienti, Bearer token                   | A-22 (před A-11)           |
+| Transport       | Použití                                                                    | Stav             |
+| --------------- | -------------------------------------------------------------------------- | ---------------- |
+| stdio           | vývoj a Inspector, jeden uživatel (`EVENTOS_TOKEN` nebo demo e-mail/heslo) | existuje         |
+| Streamable HTTP | backend agent a externí klienti, Bearer token                              | A-22 (před A-11) |
 
 HTTP režim: **ověřený Bearer token, samostatná instance MCP pro každého klienta, žádný sdílený token ani fallback na demo identitu.** Požadavky uživatelů A a B musí zůstat oddělené i při souběhu.
 
 ## Nástroje
 
-| Typ                      | Nástroje                                                                                           | Balíček            |
-| ------------------------ | -------------------------------------------------------------------------------------------------- | ------------------ |
-| čtení (bez potvrzení)    | `list_buildings`, `get_room_detail`, `get_room_schedule` (včetně coverage)                         | existují           |
-| čtení                    | `find_available_rooms`, `check_conflicts`, `list_events`, `get_event`, `list_my_reservations`      | A-10               |
-| čtení                    | `get_history`, `find_alternatives`                                                                 | A-23               |
-| návrh zápisu             | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`                   | A-20               |
-| návrh zápisu             | `change_reservation`, `notify_attendees`                                                           | A-23               |
+| Typ                   | Nástroje                                                                                      | Balíček  |
+| --------------------- | --------------------------------------------------------------------------------------------- | -------- |
+| čtení (bez potvrzení) | `list_buildings`, `get_room_detail`, `get_room_schedule` (včetně coverage)                    | existují |
+| čtení                 | `find_available_rooms`, `check_conflicts`, `list_events`, `get_event`, `list_my_reservations` | A-10     |
+| čtení                 | `get_history`, `find_alternatives`                                                            | A-23     |
+| návrh zápisu          | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`              | A-20     |
+| návrh zápisu          | `change_reservation`, `notify_attendees`                                                      | A-23     |
 
 - Každý nástroj má samostatný soubor v `apps/mcp/src/tools/`; schémata a výstupy pocházejí z `packages/shared`.
 - **Žádný nástroj nezapisuje přímo.** Zápisové nástroje vracejí persistovaný návrh `AiAction` (`POST /ai/actions`).

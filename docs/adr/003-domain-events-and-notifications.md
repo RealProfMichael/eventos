@@ -19,7 +19,7 @@ Změny (schválení, přesun, výpadek, zrušení) mají vyvolat notifikace a e-
 
 ## Důsledky
 
-- + selhání SMTP neovlivní doménovou změnu
-- + posluchači jsou oddělení od služeb
+- - selhání SMTP neovlivní doménovou změnu
+- - posluchači jsou oddělení od služeb
 - − dokud B-23 mezeru neuzavře, **nelze doručení označit za garantované**
 - − při variantě A přibývá tabulka a proces odesílání

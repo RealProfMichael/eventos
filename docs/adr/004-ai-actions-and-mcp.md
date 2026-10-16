@@ -24,7 +24,7 @@ Požadavky předmětu chtějí AI, které ovládá aplikaci. AI ale nesmí obej�
 
 ## Důsledky
 
-- + ruční UI i AI mají jedno místo pro pravidla a audit
-- + externí MCP klient je bezpečný stejným mechanismem
+- - ruční UI i AI mají jedno místo pro pravidla a audit
+- - externí MCP klient je bezpečný stejným mechanismem
 - − AI zápis vyžaduje dva kroky (návrh, potvrzení)
 - − agent volající vlastní MCP přes HTTP přidává jednu síťovou vrstvu

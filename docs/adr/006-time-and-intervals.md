@@ -16,6 +16,6 @@ Rozvrhy, rezervace i AI vstupy („ve středu 13–16“) pracují s časem. Chy
 
 ## Důsledky
 
-- + jedna definice intervalu pro DB constraint, engine i UI
-- + testovatelné hranice a DST
+- - jedna definice intervalu pro DB constraint, engine i UI
+- - testovatelné hranice a DST
 - − UI musí důsledně převádět; zobrazení v UTC je chyba

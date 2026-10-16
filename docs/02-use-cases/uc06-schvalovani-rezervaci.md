@@ -15,7 +15,7 @@
 
 ## Alternativní scénáře / výjimky
 
-- 3a. Při schvalování mezitím vznikl konflikt nebo rozvrh přestal být ověřený → schválení se neprovede, správce vidí důvod (`SCHEDULE`, `RESERVATION`, `BLOCK`, `UNVERIFIED_SCHEDULE`) a může žádost zamítnout. Žádost zůstane PENDING. *(Chování po selhání schválení doménová pravidla výslovně nepopisují; viz otevřené body v README.)*
+- 3a. Při schvalování mezitím vznikl konflikt nebo rozvrh přestal být ověřený → schválení se neprovede, správce vidí důvod (`SCHEDULE`, `RESERVATION`, `BLOCK`, `UNVERIFIED_SCHEDULE`) a může žádost zamítnout. Žádost zůstane PENDING. _(Chování po selhání schválení doménová pravidla výslovně nepopisují; viz otevřené body v README.)_
 - 4a. Zamítnutí bez důvodu → chyba validace.
 - 4b. Správce rozhodne dvakrát nebo žádost mezitím někdo vyřešil → server vrátí aktuální stav a duplicitní rozhodnutí neprovede.
 - \*a. Organizátor mezitím žádost **stáhl** → záznam z fronty zmizí; pokus o rozhodnutí skončí srozumitelnou chybou.

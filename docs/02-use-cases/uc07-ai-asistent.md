@@ -31,10 +31,10 @@
 
 Tento UC **je** AI ekvivalent ostatních scénářů. Každý z UC1–UC6 a UC8–UC9 má v textu uvedeno, jaké nástroje a potvrzení používá. Přehled:
 
-| Typ | Nástroje |
-| --- | --- |
+| Typ                   | Nástroje                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Čtení (bez potvrzení) | `list_buildings`, `get_room_detail`, `get_room_schedule`, `find_available_rooms`, `check_conflicts`, `list_events`, `get_event`, `list_my_reservations`, `get_history`, `find_alternatives` |
-| Návrhy (s potvrzením) | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`, `change_reservation`, `notify_attendees` |
+| Návrhy (s potvrzením) | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`, `change_reservation`, `notify_attendees`                                                                  |
 
 ## Wireframe
 

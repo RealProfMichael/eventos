@@ -2,14 +2,14 @@
 
 > Pracovní balíček: **WP-D-04**. Dokument popisuje **cílovou** architekturu EventOS. Stručný přehled a návod k MCP je v [ARCHITECTURE](../ARCHITECTURE.md); technologické rozhodnutí v [ADR-001](../adr/001-tech-stack.md). Pravidla, která architektura musí zajistit, jsou v [DOMAIN](../DOMAIN.md).
 
-| Dokument                      | Obsah                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| tento soubor                  | principy, C4 úroveň 1 (kontext), úroveň 2 (kontejnery), mapa repozitáře    |
-| [components.md](components.md) | C4 úroveň 3: moduly API, frontend, MCP, sdílený balíček                    |
-| [runtime.md](runtime.md)      | klíčové běhové scénáře (sekvenční diagramy)                                |
-| [event-bus.md](event-bus.md)  | doménové události, garance doručení a otevřená mezera                      |
-| [mcp.md](mcp.md)              | MCP nástroje, transporty, izolace tokenů, životní cyklus AI návrhu         |
-| ADR v `docs/adr/`            | 001 stack · 002 souběh · 003 události · 004 AI a MCP · 005 STAG · 006 čas · 007 autorizace |
+| Dokument                       | Obsah                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------ |
+| tento soubor                   | principy, C4 úroveň 1 (kontext), úroveň 2 (kontejnery), mapa repozitáře                    |
+| [components.md](components.md) | C4 úroveň 3: moduly API, frontend, MCP, sdílený balíček                                    |
+| [runtime.md](runtime.md)       | klíčové běhové scénáře (sekvenční diagramy)                                                |
+| [event-bus.md](event-bus.md)   | doménové události, garance doručení a otevřená mezera                                      |
+| [mcp.md](mcp.md)               | MCP nástroje, transporty, izolace tokenů, životní cyklus AI návrhu                         |
+| ADR v `docs/adr/`              | 001 stack · 002 souběh · 003 události · 004 AI a MCP · 005 STAG · 006 čas · 007 autorizace |
 
 ## 1. Architektonické principy
 
@@ -83,13 +83,13 @@ flowchart LR
   MCP -->|"REST, stejná práva"| API
 ```
 
-| Kontejner         | Technologie                                  | Odpovědnost                                                                                           |
-| ----------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Kontejner         | Technologie                                  | Odpovědnost                                                                                            |
+| ----------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | **Web SPA**       | React, Vite, shadcn/ui, React Hook Form, Zod | Obrazovky UC1–UC11, formuláře, kalendář (FullCalendar), chat panel. Nerozhoduje o oprávněních.         |
 | **REST API**      | NestJS, Prisma, OpenAPI (`/api/docs`)        | Autentizace, RBAC, doménová pravidla, transakce, audit, události, import ze STAG, SSE stream pro chat. |
 | **AI modul**      | uvnitř API procesu, vyměnitelný adapter LLM  | Agent, ukládání a potvrzování `AiAction`, limit kroků a timeouty.                                      |
 | **MCP server**    | TypeScript, MCP SDK                          | Nástroje nad REST API; `apps/mcp/src/tools/`. Bez přímého přístupu do DB.                              |
-| **PostgreSQL 17** | Prisma migrace                               | Akce, rezervace, přihlášky, audit, notifikace, katalog, rozvrhové výskyty, pokrytí, `AiAction`.       |
+| **PostgreSQL 17** | Prisma migrace                               | Akce, rezervace, přihlášky, audit, notifikace, katalog, rozvrhové výskyty, pokrytí, `AiAction`.        |
 
 Poznámky:
 
@@ -99,13 +99,13 @@ Poznámky:
 
 ## 4. Mapa repozitáře
 
-| Cesta                       | Role v architektuře                                          |
-| --------------------------- | ------------------------------------------------------------ |
-| `apps/web/src/features/`    | obrazovky SPA po funkcích                                    |
-| `apps/web/src/mocks/`       | smluvené mocky (MSW), ověřené Zod schématy                   |
-| `apps/api/src/modules/`     | doménové moduly (controller → service)                       |
-| `apps/api/src/common/`      | autentizace, politiky (RBAC), transakční zámky, chyby        |
-| `apps/api/prisma/`          | model, migrace, seed                                         |
-| `apps/mcp/src/tools/`       | MCP nástroje, každý v samostatném souboru                    |
-| `packages/shared/src/`      | Zod kontrakty, typy, časové funkce, `availability-rules.ts`, doménové události |
-| `fixtures/stag/`            | uložené odpovědi STAG pro reprodukovatelné testy             |
+| Cesta                    | Role v architektuře                                                            |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `apps/web/src/features/` | obrazovky SPA po funkcích                                                      |
+| `apps/web/src/mocks/`    | smluvené mocky (MSW), ověřené Zod schématy                                     |
+| `apps/api/src/modules/`  | doménové moduly (controller → service)                                         |
+| `apps/api/src/common/`   | autentizace, politiky (RBAC), transakční zámky, chyby                          |
+| `apps/api/prisma/`       | model, migrace, seed                                                           |
+| `apps/mcp/src/tools/`    | MCP nástroje, každý v samostatném souboru                                      |
+| `packages/shared/src/`   | Zod kontrakty, typy, časové funkce, `availability-rules.ts`, doménové události |
+| `fixtures/stag/`         | uložené odpovědi STAG pro reprodukovatelné testy                               |

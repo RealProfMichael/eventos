@@ -23,7 +23,7 @@ Rezervace, přihlášky a synchronizace se mohou dít současně. Dvě žádosti
 
 ## Důsledky
 
-- + souběh je ošetřen na úrovni DB, ne jen v aplikaci
-- + stejný mechanismus pro rezervace, přihlášky i AI potvrzení
+- - souběh je ošetřen na úrovni DB, ne jen v aplikaci
+- - stejný mechanismus pro rezervace, přihlášky i AI potvrzení
 - − služby musí důsledně dodržet pořadí zámků a předávat `tx`
 - − integrační testy musí pokrýt **dvě současné rezervace** a **dvě poslední přihlášky** (Q-02)

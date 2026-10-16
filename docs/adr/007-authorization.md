@@ -18,7 +18,7 @@ Systém má role MEMBER, ORGANIZER, SPACE_MANAGER a ADMIN. Správce prostor rozh
 
 ## Důsledky
 
-- + jedno místo pravidel, testovatelné politiky (B-02)
-- + snížení rizika úniku dat mezi uživateli
+- - jedno místo pravidel, testovatelné politiky (B-02)
+- - snížení rizika úniku dat mezi uživateli
 - − jeden dotaz na roli navíc při každém požadavku
 - − integrační testy musí pokrýt únik cizího DRAFT a historie (Q-02)

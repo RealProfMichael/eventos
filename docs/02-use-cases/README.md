@@ -4,19 +4,19 @@
 
 Výchozí detail ručního jádra je v [scénářích](core-scenarios.md). Podmínky, role, viditelnost a stavy jsou závazné v [DOMAIN](../DOMAIN.md). Tabulka uvádí hlavního aktéra; admin a správce mohou také organizovat vlastní akce podle pravidel. Wireframy jsou zatím textové návrhy rozložení obrazovek; po realizaci je nahradí screenshoty funkčních obrazovek, ne obrázky placeholderů.
 
-| #    | Use case                                     | Role               | Obrazovka (route)        |
-| ---- | -------------------------------------------- | ------------------ | ------------------------ |
-| UC1  | [Vyhledání volné místnosti](uc01-vyhledani-mistnosti.md) | Organizátor        | `/search`                |
-| UC2  | [Vytvoření akce a rezervace (průvodce)](uc02-vytvoreni-akce-a-rezervace.md) | Organizátor        | `/events/new`            |
-| UC3  | [Kalendář akcí a obsazenosti](uc03-kalendar.md) | Všichni            | `/calendar`              |
-| UC4  | [Detail akce a přihlášení účastníka](uc04-detail-akce-a-prihlaska.md) | Člen               | `/events`, `/events/:id` |
+| #    | Use case                                                                         | Role               | Obrazovka (route)        |
+| ---- | -------------------------------------------------------------------------------- | ------------------ | ------------------------ |
+| UC1  | [Vyhledání volné místnosti](uc01-vyhledani-mistnosti.md)                         | Organizátor        | `/search`                |
+| UC2  | [Vytvoření akce a rezervace (průvodce)](uc02-vytvoreni-akce-a-rezervace.md)      | Organizátor        | `/events/new`            |
+| UC3  | [Kalendář akcí a obsazenosti](uc03-kalendar.md)                                  | Všichni            | `/calendar`              |
+| UC4  | [Detail akce a přihlášení účastníka](uc04-detail-akce-a-prihlaska.md)            | Člen               | `/events`, `/events/:id` |
 | UC5  | [Změna rezervace / výpadek → alternativy](uc05-zmena-rezervace-a-alternativy.md) | Organizátor        | `/events/:id`            |
-| UC6  | [Schvalování rezervací](uc06-schvalovani-rezervaci.md) | Správce prostor    | `/approvals`             |
-| UC7  | [AI asistent](uc07-ai-asistent.md) | Všichni            | panel v layoutu          |
-| UC8  | [Historie změn](uc08-historie-zmen.md) | Organizátor, admin | `/audit`, `/events/:id`  |
-| UC9  | [Notifikační centrum](uc09-notifikacni-centrum.md) | Všichni            | `/notifications`         |
-| UC10 | [Administrace (uživatelé, STAG sync, blokace)](uc10-administrace.md) | Admin, správce     | `/admin`                 |
-| UC11 | [Katalog budov a místností](uc11-katalog-mistnosti.md) | Všichni            | `/rooms`, `/rooms/:id`   |
+| UC6  | [Schvalování rezervací](uc06-schvalovani-rezervaci.md)                           | Správce prostor    | `/approvals`             |
+| UC7  | [AI asistent](uc07-ai-asistent.md)                                               | Všichni            | panel v layoutu          |
+| UC8  | [Historie změn](uc08-historie-zmen.md)                                           | Organizátor, admin | `/audit`, `/events/:id`  |
+| UC9  | [Notifikační centrum](uc09-notifikacni-centrum.md)                               | Všichni            | `/notifications`         |
+| UC10 | [Administrace (uživatelé, STAG sync, blokace)](uc10-administrace.md)             | Admin, správce     | `/admin`                 |
+| UC11 | [Katalog budov a místností](uc11-katalog-mistnosti.md)                           | Všichni            | `/rooms`, `/rooms/:id`   |
 
 Přihlášení, registrace a odhlášení (FE-02, B-01) nejsou samostatný UC. Jsou předpokladem všech scénářů výše.
 
