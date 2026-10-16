@@ -223,7 +223,7 @@
       "title": "Auth rozšíření: registrace, změna hesla",
       "depends": [],
       "desc": "POST /auth/register (role MEMBER), změna hesla, validace přes shared schémata.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/auth/"],
       "acceptance": [
         "POST /auth/register (role MEMBER), změna hesla, validace přes shared schémata.",

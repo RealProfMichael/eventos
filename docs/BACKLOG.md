@@ -222,7 +222,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-B-01
 
-**Auth rozšíření: registrace, změna hesla** · be · S · planned
+**Auth rozšíření: registrace, změna hesla** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
