@@ -5,7 +5,7 @@ import { AuthUser, ROLES_KEY } from './decorators';
 
 /**
  * Globální guard pro role. Jemnější pravidla (vlastník akce smí editovat svou akci apod.)
- * patří do service vrstvy – TODO(WP-B-02).
+ * patří do service vrstvy a používají helpery z policies.ts (viz docs/RBAC.md).
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
