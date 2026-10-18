@@ -29,6 +29,8 @@ Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zák
 
 ## CI a provoz
 
+Q-04 rozšiřuje integraci o `scripts/demo-integration.mjs`: seed běží s blokovaným HTTP(S)/fetch přes `tests/offline-seed.mjs`, demo termín a dvě alternativy se ověří skutečným API. Dočasná blokace nacvičí výpadek a vždy se uklidí. Test pokrývá i nedostatečnou kapacitu, výuku, neověřené období a zákaz ignorovat cizí rezervaci. Pevné termíny a ruční i budoucí AI postup jsou v [DEMO.md](../DEMO.md); data sdílí seed s testem přes `fixtures/demo/scenario.json`.
+
 GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
 
 Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.

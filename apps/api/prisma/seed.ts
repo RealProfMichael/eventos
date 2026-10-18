@@ -9,11 +9,23 @@ import { PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { mapStagRoom, type StagRoomInfo } from '../src/modules/stag-sync/stag.mapper';
 import { importScheduleFixtures } from '../src/modules/stag-sync/stag.fixtures';
+import { checkRoomConflicts } from '../src/modules/availability/availability.engine';
 
 const prisma = new PrismaClient();
 const FIXTURES = join(__dirname, '../../../fixtures/stag');
+type DemoSlot = { roomCode: string; startsAt: string; endsAt: string };
+const demo = readJson<
+  DemoSlot & {
+    title: string;
+    buildingCode: string;
+    expectedAttendees: number;
+    capacityLimit: number;
+    alternatives: DemoSlot[];
+  }
+>(join(FIXTURES, '../demo/scenario.json'));
 export const DEMO_PASSWORD = 'eventos123';
 
 const demoUsers: { email: string; name: string; role: Role }[] = [
@@ -74,26 +86,60 @@ async function seedCatalog() {
 async function seedDemoEvent() {
   const organizer = await prisma.user.findUniqueOrThrow({ where: { email: 'organizator@eventos.local' } });
   const student = await prisma.user.findUniqueOrThrow({ where: { email: 'student@eventos.local' } });
-  const room = await prisma.room.findFirst({ where: { code: 'J1' } });
-  if (!room) return;
-
-  const existing = await prisma.event.findFirst({ where: { title: 'Hackathon FIM 2026' } });
-  if (existing) return;
-
-  const startsAt = new Date('2026-11-18T17:00:00.000Z'); // 18:00 Praha, po výuce
-  const endsAt = new Date('2026-11-18T20:00:00.000Z');
-  const conflicts = await prisma.scheduleOccurrence.count({
-    where: { roomId: room.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } },
+  const room = await prisma.room.findFirstOrThrow({
+    where: { code: demo.roomCode, building: { code: demo.buildingCode } },
   });
-  if (conflicts) throw new Error('Demo akce koliduje s fixture rozvrhem');
+
+  const existing = await prisma.event.findFirst({
+    where: { title: demo.title },
+    include: { reservations: true },
+  });
+  if (existing) {
+    assert.equal(existing.organizerId, organizer.id, 'Demo akci vlastní jiný organizátor');
+    assert.equal(existing.expectedAttendees, demo.expectedAttendees);
+    assert.equal(existing.capacityLimit, demo.capacityLimit);
+    assert.equal(existing.status, 'PUBLISHED');
+    assert.equal(existing.registrationOpen, true);
+    assert.equal(existing.reservations.length, 1, 'Demo akce musí mít jednu rezervaci');
+    const reservation = existing.reservations[0];
+    assert.equal(reservation.roomId, room.id);
+    assert.equal(reservation.status, 'CONFIRMED');
+    assert.equal(reservation.startsAt.toISOString(), demo.startsAt);
+    assert.equal(reservation.endsAt.toISOString(), demo.endsAt);
+  }
+
+  // Use the real availability engine: coverage, capacity, teaching, reservations and blocks.
+  await prisma.$transaction(async (tx) => {
+    for (const candidate of [demo, ...demo.alternatives]) {
+      const candidateRoom = await tx.room.findFirstOrThrow({
+        where: { code: candidate.roomCode, building: { code: demo.buildingCode } },
+      });
+      const result = await checkRoomConflicts(
+        tx,
+        {
+          roomId: candidateRoom.id,
+          startsAt: candidate.startsAt,
+          endsAt: candidate.endsAt,
+          expectedAttendees: demo.expectedAttendees,
+          ignoreReservationId: existing?.reservations[0].id,
+        },
+        organizer,
+      );
+      assert(result.ok, `Demo termín ${candidate.startsAt}: ${JSON.stringify(result.conflicts)}`);
+    }
+  });
+  console.log('✔ demo termín a dvě alternativy: ověřené pokrytí, kapacita a bez konfliktů');
+  if (existing) return;
+  const startsAt = new Date(demo.startsAt);
+  const endsAt = new Date(demo.endsAt);
   const event = await prisma.event.create({
     data: {
-      title: 'Hackathon FIM 2026',
+      title: demo.title,
       description: 'Večerní programovací soutěž pro studenty FIM.',
       organizerId: organizer.id,
       status: 'PUBLISHED',
-      expectedAttendees: 80,
-      capacityLimit: 100,
+      expectedAttendees: demo.expectedAttendees,
+      capacityLimit: demo.capacityLimit,
       registrationOpen: true,
       reservations: {
         create: { roomId: room.id, startsAt, endsAt, status: 'CONFIRMED', requestedById: organizer.id },

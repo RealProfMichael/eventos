@@ -982,13 +982,13 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · planned
+**Demo data a skript ukázkového scénáře** · qa · S · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `apps/api/prisma/seed.ts`, `fixtures/demo/scenario.json`, `docs/DEMO.md`, `scripts/test-api-integration.mjs`, `scripts/demo-integration.mjs`, `tests/offline-seed.mjs`.
 
 **Dokončit po:** bez závislostí.
 
