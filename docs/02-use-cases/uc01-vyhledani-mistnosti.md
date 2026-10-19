@@ -1,7 +1,7 @@
 # UC1 – Vyhledání volné místnosti
 
 **Aktér:** Organizátor (stejně i správce prostor a admin, když organizují vlastní akci) **Priorita:** vysoká
-**Předpoklady:** uživatel je přihlášen jako ORGANIZER, SPACE_MANAGER nebo ADMIN; pro hledané období existuje alespoň u některých místností ověřené pokrytí rozvrhu.
+**Předpoklady:** uživatel je přihlášen; pro hledané období existuje alespoň u některých místností ověřené pokrytí rozvrhu. Obrazovku `/search` nabízí UI organizujícím rolím (ORGANIZER, SPACE_MANAGER, ADMIN). Čtecí REST dostupnosti vyžaduje jen přihlášení, viz \*a.
 **Výsledek:** uživatel zvolil konkrétní místnost a interval (`RoomSelection`) a je předán do průvodce [UC2](uc02-vytvoreni-akce-a-rezervace.md). Hledání **nic nerezervuje ani nezapisuje**.
 
 ## Hlavní scénář
@@ -23,8 +23,9 @@
 - 7a. Mezi hledáním a potvrzením místnost obsadí někdo jiný → kontrola vrátí konflikt (`RESERVATION`, `SCHEDULE` nebo `BLOCK`) s důvodem; vyplněné zadání zůstane a uživatel může hledat znovu.
 - 7b. Interval po úpravě začátku vyjde mimo volný úsek → UI nabídne jen platný rozsah, server stejně rozhodne znovu.
 - 8a. Místnost je mezitím deaktivována (`INACTIVE_ROOM`) nebo je kapacita nižší než počet lidí (`CAPACITY`) → výběr se nepřijme, zobrazí se důvod.
-- \*a. Uživatel není přihlášen (401) → přesměrování na přihlášení a návrat na `/search`. Člen (MEMBER) hledání nevyužívá; UI mu položku nenabízí a API ji odmítne.
-- \*b. Načítání a chyba služby mají viditelný stav (načítání / chyba s možností zopakovat).
+- \*a. Uživatel není přihlášen (401) → přesměrování na přihlášení a návrat na `/search`.
+- \*b. **UI a čtecí REST jsou dvě oddělená pravidla.** Položku hledání v navigaci UI skrývá členovi (MEMBER), ale `POST /availability/search` a `POST /availability/check` vyžadují pouze přihlášení, takže člen přes REST dostane 200. Skrytá položka není autorizace. Odmítnutí s 403 patří až k **zápisu** (vytvoření akce nebo rezervace, viz [UC2](uc02-vytvoreni-akce-a-rezervace.md)), nikoli k vyhledání.
+- \*c. Načítání a chyba služby mají viditelný stav (načítání / chyba s možností zopakovat).
 
 ## AI ekvivalent
 

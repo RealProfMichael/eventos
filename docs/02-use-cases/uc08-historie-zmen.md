@@ -1,7 +1,7 @@
 # UC8 – Historie změn
 
 **Aktér:** Organizátor (u svých akcí), admin (u všech) **Priorita:** střední
-**Předpoklady:** uživatel je přihlášen. Detailní audit čte **vlastník akce nebo admin**; běžný uživatel vidí jen vlastní přihlášku.
+**Předpoklady:** uživatel je přihlášen. Detailní audit a seznam účastníků čte **vlastník akce nebo admin**, a to bez ohledu na aktuální roli vlastníka (čtení vlastní akce nezávisí na roli, zápis ano). Uživatel, který akci nevlastní, vidí jen vlastní přihlášku.
 **Výsledek:** uživatel zjistí, **kdo, kdy a co** změnil, včetně původních a nových hodnot a typu aktéra.
 
 ## Hlavní scénář
@@ -15,7 +15,8 @@
 ## Alternativní scénáře / výjimky
 
 - 1a. Uživatel žádá historii **cizí** akce → API ji odmítne (403/404) a neprozradí její obsah; součástí ověření je test úniku historie.
-- 1b. Člen (MEMBER) vidí jen vlastní přihlášku, ne historii akce ani účastníků.
+- 1b. **MEMBER, který není vlastníkem akce,** vidí jen vlastní přihlášku, ne historii akce ani seznam účastníků.
+- 1c. **Odebrání role vlastníkovi:** admin změní roli vlastníka akce z ORGANIZER na MEMBER → vlastník **dál čte** historii a seznam účastníků své akce. **Editace je zakázána** (změna akce a rezervace, správa účastníků, vlastní zpráva účastníkům → 403). Pravidlo platí od dalšího požadavku, i pro stále platný token.
 - 2a. Akce nemá žádné záznamy → prázdný stav, ne chyba.
 - 3a. Změna selhala a transakce se vrátila (rollback) → **žádný audit nevznikl**, historie neukazuje neúspěšný pokus jako provedený.
 - 3b. Pokus klienta vydávat se za AI nebo SYSTEM (hlavička, tělo požadavku) → ignorován; `actorType` nastavuje jen server.

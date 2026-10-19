@@ -27,7 +27,7 @@
 ## Alternativní scénáře / výjimky
 
 - 2a. Admin chce odebrat roli sám sobě nebo poslednímu adminovi → doporučeno odmítnout (viz otevřené body v README).
-- 3a. Uživatel s dříve vydaným tokenem po snížení role zkusí akci, na kterou už nemá právo → API ji odmítne podle aktuální role z DB.
+- 3a. Uživatel s dříve vydaným tokenem po snížení role zkusí akci, na kterou už nemá právo → API ji odmítne podle aktuální role z DB. To platí i pro vlastníka akcí: po snížení role na MEMBER ztrácí právo akci měnit, spravovat účastníky a posílat zprávy, i když je stále vlastníkem. Čtení vlastní akce, účastníků a historie mu zůstává ([UC8](uc08-historie-zmen.md)).
 - 5a. STAG je nedostupný nebo data nejsou validní → **nezveřejní se částečná data**; poslední úspěšná data lze použít jen do vypršení své čerstvosti (LIVE starší 24 h = neověřená). UI zobrazí chybu běhu.
 - 5b. Neznámé opakování rozvrhu → chyba importu, nesmí zmizet jako „volno“; pokrytí se neoznačí za ověřené.
 - 5c. Synchronizace běží, když ji spustí druhý admin → souběh nesmí poškodit data (zámek místnosti); UI zobrazí, že běh probíhá.

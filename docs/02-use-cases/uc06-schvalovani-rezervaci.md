@@ -25,7 +25,7 @@
 
 ## AI ekvivalent
 
-V prvním rozsahu AI **pomáhá číst a vysvětlit žádost**: „Proč nejde schválit žádost na J2 ve středu?“ → `check_conflicts`, `get_room_detail`, `get_event`. Samotné rozhodnutí zůstává dostupné ručně a AI ho sama neprovádí ([UC7](uc07-ai-asistent.md)).
+V prvním rozsahu AI **pomáhá číst a vysvětlit žádost**: „Proč nejde schválit žádost na J2 ve středu?“ → `check_conflicts` a `get_room_detail` nad prostorem a intervalem žádosti. `get_event` se pro cizí DRAFT **nepoužívá**: správce smí vidět jen omezená data nutná k rozhodnutí o rezervaci (žadatel, prostor, interval, očekávaný počet účastníků, konflikty) a AI nesmí získat víc než ruční UI. Čtení detailu žádosti by muselo vracet právě tato omezená data; takový nástroj v seznamu A-10 zatím není, upřesní se v A-10. Samotné rozhodnutí zůstává dostupné ručně a AI ho sama neprovádí ([UC7](uc07-ai-asistent.md)).
 
 ## Wireframe
 

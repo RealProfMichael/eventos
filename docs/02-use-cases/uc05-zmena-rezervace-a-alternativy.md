@@ -1,7 +1,7 @@
 # UC5 – Změna rezervace / výpadek → alternativy
 
 **Aktér:** Organizátor (vlastník akce; stejně správce a admin u svých akcí, admin u všech) **Priorita:** vysoká
-**Předpoklady:** uživatel je přihlášen jako vlastník akce nebo ADMIN. Akce není CANCELLED ani COMPLETED. Správce prostor **nesmí** měnit cizí akci jen proto, že spravuje prostor.
+**Předpoklady:** uživatel je přihlášen s **aktuální** rolí ORGANIZER, SPACE_MANAGER nebo ADMIN **a** je vlastníkem akce (ADMIN smí měnit všechny). Samotné vlastnictví nestačí: role se čte z DB při každém požadavku, takže vlastník, jemuž byla role snížena (např. na MEMBER), ztrácí právo akci měnit hned při dalším požadavku. Akce není CANCELLED ani COMPLETED. Správce prostor **nesmí** měnit cizí akci jen proto, že spravuje prostor.
 **Výsledek:** rezervace je přesunuta na nový čas nebo do nové místnosti, nebo zůstává původní rezervace beze změny.
 
 ## Hlavní scénář
@@ -12,8 +12,8 @@
 4. Zvolí alternativu. UI ukáže **dopad na účastníky**: počet REGISTERED a WAITLISTED, kapacitu nové místnosti, zda vyžaduje schválení.
 5. Potvrdí souhrn. UI odešle `PATCH /reservations/:id`.
 6. Server sloučí nové hranice s uloženými, ověří celý výsledný interval a znovu provede všechny kontroly (rozvrh, rezervace, blokace, kapacita, ověřené pokrytí) **pod zámky**, přičemž ignoruje vlastní měněnou rezervaci.
-7. Změna proběhne v jedné transakci s auditem (původní/nové hodnoty). Po commitu se vyšle událost `reservation.changed` pro notifikace.
-8. Organizátor může účastníkům poslat vysvětlující zprávu ([UC9](uc09-notifikacni-centrum.md)); je to samostatný, vědomý krok.
+7. Změna proběhne v jedné transakci s auditem (původní/nové hodnoty). Po commitu se vyšle událost `reservation.changed` a systém **automaticky** vytvoří upozornění ([UC9](uc09-notifikacni-centrum.md)); příjemce a obsah určí B-23.
+8. **Volitelně** může organizátor účastníkům poslat vlastní vysvětlující zprávu. Je to samostatná akce navíc k automatickým upozorněním; nenahrazuje je a není podmínkou jejich vzniku.
 
 ## Alternativní scénáře / výjimky
 
@@ -25,10 +25,11 @@
 - 7a. Selže zápis nebo audit → rollback celé transakce, žádný audit ani událost nevznikne.
 - \*a. **Výpadek (blokace místnosti):** blokace smí překrýt existující rezervaci. Rezervace zůstane dohledatelná, přihlašování zasažené akce se zavře a organizátor dostane upozornění s možností hledat alternativy. Odstranění blokace akci ani registrace samo **neotevře**: organizátor musí ověřit situaci a stav obnovit.
 - \*b. Cizí akce (nevlastník, nepříslušná role) → 403.
+- \*c. Vlastník, kterému byla role snížena na MEMBER, se pokusí změnit rezervaci → 403, akce i rezervace zůstanou beze změny. Čtení vlastní akce, jejích účastníků a historie mu **zůstává** ([UC8](uc08-historie-zmen.md)); zakázána je jen editace.
 
 ## AI ekvivalent
 
-„Učebna J2 je ve středu nedostupná, najdi mi jinou.“ → čtení alternativ (`find_alternatives`) → návrh `change_reservation` → potvrzení uživatele → samostatný návrh `notify_attendees` → další potvrzení. Notifikace účastníků se **neodešle sama**, každý zápis má vlastní potvrzení ([UC7](uc07-ai-asistent.md)).
+„Učebna J2 je ve středu nedostupná, najdi mi jinou.“ → čtení alternativ (`find_alternatives`) → návrh `change_reservation` → potvrzení uživatele → volitelně samostatný návrh `notify_attendees` s vlastní zprávou → další potvrzení ([UC7](uc07-ai-asistent.md)). Potvrzování se týká jen zápisů z AI. **Automatická systémová upozornění** po commitu vznikají z doménové události bez účasti AI a nevyžadují potvrzení.
 
 ## Wireframe
 

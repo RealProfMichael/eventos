@@ -25,6 +25,9 @@ Přihlášení, registrace a odhlášení (FE-02, B-01) nejsou samostatný UC. J
 - Čísla UC se při přidání alternativního scénáře nemění.
 - „Dotčené API“ uvádí endpointy, které jsou pojmenované v zadání balíčků (`scripts/work-packages.json`) a v DOMAIN. U ostatních je uveden jen popis (např. „přihlášení a odhlášení z akce, viz B-14“); přesné cesty a tvary jsou závazné v [API](../API.md) a OpenAPI.
 - Priority jsou návrh k ověření při konzultaci.
+- **Hlavní aktér UC a nabídka v UI není autorizace.** Co vidí navigace, určuje UI; co smí uživatel, určuje API podle role z DB. Např. čtecí `POST /availability/search` a `/check` vyžadují jen přihlášení, zápis akce nebo rezervace vyžaduje organizující roli.
+- **Práva vlastníka akce:** čtení (akce, seznam účastníků, historie) nezávisí na aktuální roli, zápis vyžaduje organizující roli. Vlastník po snížení role na MEMBER dál čte, ale needituje.
+- **Automatická systémová upozornění** vznikají z doménových událostí po commitu; **vlastní zpráva účastníkům** je volitelná samostatná akce.
 
 ## Otevřené body k ověření
 
@@ -34,7 +37,7 @@ Doménová pravidla tyto situace výslovně neurčují. UC proto uvádějí navr
 2. **UC6:** zda správce rozhoduje o všech prostorech, nebo jen o přiřazených, a zda smí schvalovat rezervaci vlastní akce.
 3. **UC10:** zda lze odebrat roli sobě nebo poslednímu adminovi. Navrženo: odmítnout.
 4. **UC5:** jak přesně organizátor po odstranění blokace obnoví přihlašování (viz B-12).
-5. **UC9:** které události kromě schválení, zamítnutí, změny rezervace, výpadku a zrušení akce vytvářejí notifikaci (např. posun z čekací listiny).
+5. **UC9:** příjemci automatických upozornění u jednotlivých událostí (např. zda změna rezervace upozorní i účastníky) a zda notifikaci vytváří i posun z čekací listiny; určí B-23.
 
 ---
 

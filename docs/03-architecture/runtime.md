@@ -32,6 +32,7 @@ sequenceDiagram
 - Konflikt (`SCHEDULE`, `RESERVATION`, `BLOCK`, `CAPACITY`, `INACTIVE_ROOM`) nebo neověřené pokrytí (`UNVERIFIED_SCHEDULE`) vrací srozumitelnou chybu; při souběhu, který zachytí constraint, je odpověď **409**.
 - `requiresApproval=true` vede na PENDING, jinak na CONFIRMED. PENDING i CONFIRMED blokují místnost.
 - Při chybě se transakce vrací, takže **nevznikne žádný audit ani událost**.
+- Pokud změna vyvolává notifikaci, záznam o ní se zapíše **ve stejné transakci** a doručí se po commitu ([ADR-003](../adr/003-domain-events-and-notifications.md)).
 
 ## 2. Potvrzení AI návrhu (A-20, A-21)
 
@@ -112,3 +113,4 @@ sequenceDiagram
 
 - Blokace je skutečný výpadek a **smí překrýt** existující rezervaci. Zasažené rezervace zůstanou dohledatelné.
 - Odstranění blokace nic **neobnoví**; organizátor stav ověří a obnoví sám.
+- Upozornění organizátorům jsou **automatická** (perzistentní záznam v transakci, doručení po commitu).

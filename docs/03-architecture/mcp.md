@@ -33,20 +33,21 @@ stateDiagram-v2
   PROPOSED --> EXECUTED: Potvrdit, vše ověřeno
   PROPOSED --> EXPIRED: vypršela platnost
   PROPOSED --> FAILED: konflikt, kapacita nebo role
-  PROPOSED --> Cancelled: Zrušit uživatelem
+  PROPOSED --> CANCELLED: Zrušit uživatelem
   EXECUTED --> [*]
   EXPIRED --> [*]
   FAILED --> [*]
-  Cancelled --> [*]
+  CANCELLED --> [*]
 ```
 
-Název stavu zrušeného návrhu určuje schéma `AiAction` ve `packages/shared`; zde je označen `Cancelled`.
+Stavy odpovídají enumu v `packages/shared/src/schemas/ai.ts`.
 
 Při potvrzení server **znovu** načte vlastníka návrhu, stav, platnost, aktuální roli a konflikty. Provedení změny, audit s `actorType=AI` a přechod do `EXECUTED` jsou **jedna atomická operace**. Dvojí potvrzení změnu neprovede podruhé.
 
 ## Bezpečnostní hranice
 
 - Návrh patří **jednomu uživateli** a nikdo jiný ho nepotvrdí.
+- Nástroje **zachovávají viditelnost REST API**. AI nesmí získat víc než ruční UI: např. správce prostor nevidí přes `get_event` cizí DRAFT, jen omezená data pro rozhodnutí o rezervaci ([UC6](../02-use-cases/uc06-schvalovani-rezervaci.md)).
 - `actorType=AI` nastavuje **jen server** při potvrzeném `AiAction`. Běžný REST/MCP klient ho nemůže zadat hlavičkou (např. `X-Actor-Type` se ignoruje).
 - Žádný tool nesmí potvrzení obejít přímým zápisem do DB ani jiným REST voláním pod zvýšenými právy.
 - Externí MCP klient má stejné čtecí nástroje a návrhy; potvrzuje se v EventOS pro téhož uživatele.

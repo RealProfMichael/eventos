@@ -11,7 +11,7 @@
 3. Zprávu označí jako přečtenou, nebo použije **Označit vše jako přečtené** (`read` / `read-all`). Počet u zvonku se aktualizuje.
 4. Zprávy vznikají po commitu změny z typovaných doménových událostí, např. schválení nebo zamítnutí rezervace, změna rezervace, výpadek místnosti zasahující akci, zrušení akce.
 5. Důležité zprávy se navíc odešlou e-mailem (v lokálním prostředí do Mailpitu).
-6. **Organizátor** otevře svou akci a pošle účastníkům vlastní zprávu (`/events/:id/notify`). Je to explicitní krok, nic se neposílá automaticky po změně bez vědomí organizátora.
+6. **Organizátor** může navíc otevřít svou akci a poslat účastníkům **vlastní zprávu** (`/events/:id/notify`). Je to volitelná, explicitní akce. Nenahrazuje automatická systémová upozornění z kroku 4 a není podmínkou jejich vzniku.
 
 ## Alternativní scénáře / výjimky
 
@@ -19,14 +19,14 @@
 - 5a. **SMTP selže** → databázová změna se **nevrací zpět** a in-app zpráva zůstane uložená; doručení e-mailu se opakuje. Systém nikdy nevrátí úspěch, pokud se zpráva neuložila.
 - 5b. Proces spadne po commitu → paměťový event bus sám doručení nezaručuje; B-23 musí vyřešit perzistenci a opakování doručení, než ho lze označit za hotové.
 - 6a. Akce nemá žádné účastníky → UI zprávu neodešle a vysvětlí proč.
-- 6b. Uživatel není vlastníkem akce (ani admin) → 403.
+- 6b. Uživatel není vlastníkem akce (ani admin) nebo už nemá aktuální roli oprávněnou organizovat → 403.
 - \*a. Zprávy se nesmí duplikovat (opakovaný pokus nebo opakovaná událost nevytvoří druhou zprávu).
 - \*b. Cizí notifikaci nelze číst ani označit; požadavek na cizí zprávu vrací 403/404.
 - \*c. Prázdný stav: „Žádné zprávy“.
 
 ## AI ekvivalent
 
-Čtení vlastních zpráv je možné jen přes UI. Odeslání zprávy účastníkům řeší `notify_attendees` jako **samostatný potvrzovaný návrh** (A-23); obsah, příjemci a počet jsou v návrhu přesně vidět a odesílá se až po potvrzení ([UC7](uc07-ai-asistent.md), [UC5](uc05-zmena-rezervace-a-alternativy.md)).
+Čtení vlastních zpráv je možné jen přes UI. Vlastní zprávu účastníkům řeší `notify_attendees` jako **samostatný potvrzovaný návrh** (A-23); obsah, příjemci a počet jsou v návrhu přesně vidět a odesílá se až po potvrzení. Automatická systémová upozornění z kroku 4 AI nevytváří a nepotvrzuje ([UC7](uc07-ai-asistent.md), [UC5](uc05-zmena-rezervace-a-alternativy.md)).
 
 ## Wireframe
 

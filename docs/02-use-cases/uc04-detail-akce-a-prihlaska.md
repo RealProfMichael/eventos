@@ -22,7 +22,7 @@
 - 6a. Uživatel se po odhlášení znovu přihlásí → záznam se obnoví s **novým časem vstupu do fronty**, tedy se nevrací na původní pozici.
 - 6b. Odhlášení z čekací listiny → jen zrušení přihlášky, bez posunu ostatních.
 - \*a. Akce byla zrušena → vlastník, admin a dosavadní účastníci vidí detail jen ke čtení, s výsledkem a upozorněním; přihlásit se nelze.
-- \*b. Člen **nikdy** nevidí seznam účastníků; ten čte jen vlastník/admin. Uživatel vidí jen vlastní přihlášku.
+- \*b. **MEMBER, který není vlastníkem akce,** nevidí seznam účastníků; ten čte vlastník akce (i po snížení své role na MEMBER) a admin. Ostatní uživatel vidí jen vlastní přihlášku.
 - \*c. Chyba sítě nebo serveru → viditelný stav chyby, přihláška se neoznačí jako vytvořená, pokud ji server nepotvrdil.
 
 ## AI ekvivalent

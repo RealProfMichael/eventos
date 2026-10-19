@@ -10,7 +10,7 @@
 2. Otevře detail `/rooms/:id`: název, budova, kapacita, vybavení, typ a **pokrytí rozvrhu** (`coveredFrom`, `coveredTo`, `syncedAt`, zdroj LIVE / FIXTURE).
 3. Detail zobrazí **týdenní timeline**: výuku a další zdroje ze STAG, aktivní rezervace EventOS a blokace. Čas je `Europe/Prague`; uživatel listuje po týdnech.
 4. Soukromé názvy DRAFT akcí se v obsazenosti nezobrazují těm, kdo na ně nemají právo.
-5. Organizátor, správce nebo admin zvolí konkrétní termín a nechá systém ověřit (`POST /availability/check`). Při úspěchu předá `RoomSelection` do průvodce [UC2](uc02-vytvoreni-akce-a-rezervace.md). Zápis akce ani rezervace patří až do UC2.
+5. Uživatel zvolí konkrétní termín a nechá systém ověřit (`POST /availability/check`, čtení vyžadující jen přihlášení). Organizující role (ORGANIZER, SPACE_MANAGER, ADMIN) mohou při úspěchu předat `RoomSelection` do průvodce [UC2](uc02-vytvoreni-akce-a-rezervace.md). Zápis akce ani rezervace patří až do UC2.
 
 ## Alternativní scénáře / výjimky
 
@@ -20,7 +20,7 @@
 - 3b. LIVE data jsou starší 24 hodin → neověřená; FIXTURE je přiznaný offline režim v daném období, nikoli aktuální stav univerzity (UI to uvádí).
 - 3c. Neznámé opakování rozvrhu při importu → chyba importu; období se neoznačí za ověřené.
 - 5a. Termín kolizuje (výuka, rezervace, blokace, kapacita, neaktivní místnost) → UI uvede konkrétní důvod a nepředá výběr do průvodce.
-- 5b. Člen (MEMBER) nemá akci „ověřit termín a pokračovat“; katalog a rozvrh vidí ke čtení.
+- 5b. Člen (MEMBER) čte katalog, rozvrh a může ověřit termín (čtecí REST). UI mu **nenabízí pokračování do průvodce**, protože vytvoření akce a rezervace vyžaduje roli; zápis server odmítne (403). Skrytá akce v UI není autorizace.
 - \*a. Načítání a chyba mají viditelný stav.
 - \*b. Katalog se nevytváří ručně: data pocházejí ze synchronizace ([UC10](uc10-administrace.md)); EventOS do STAG nezapisuje a vlastní rezervace nejsou oficiální rezervací univerzity.
 

@@ -10,9 +10,9 @@ Systém má role MEMBER, ORGANIZER, SPACE_MANAGER a ADMIN. Správce prostor rozh
 
 1. **Role se načítá z DB při každém API požadavku.** Změna role platí od dalšího požadavku i pro starý token.
 2. **Autorizaci vynucuje service** pomocí politik (`common/auth`), nikoli UI ani controller. Identita organizátora/žadatele se bere z ověřeného uživatele, nikdy z těla požadavku.
-3. **Objektová oprávnění:** organizátor mění jen své akce; správce schvaluje/blokuje prostory, ale cizí obsah akce nemění; admin spravuje vše.
+3. **Objektová oprávnění:** zápis do akce vyžaduje **současně** aktuální roli oprávněnou organizovat (ORGANIZER, SPACE_MANAGER, ADMIN) **a** vlastnictví (ADMIN smí vše). Samotné vlastnictví nestačí: po snížení role (např. na MEMBER) vlastník zápisová práva ztrácí od dalšího požadavku. Správce schvaluje/blokuje prostory, ale cizí obsah akce nemění. Čtecí práva vlastníka (DRAFT, seznam účastníků, audit vlastní akce) určuje DOMAIN a **po snížení role se nemění**: vlastník dál čte svou akci, účastníky a historii, zápis ztrácí. Tuto matici pokrývá RBAC PR #73.
 4. **Viditelnost:** PUBLIC = všem přihlášeným; INTERNAL = organizátor, správce/admin, existující účastníci (neřadí se do obecného seznamu); DRAFT = vlastník a admin, správce jen údaje potřebné pro rozhodnutí. Zrušená akce zůstává dostupná vlastníkovi, adminovi a účastníkům. Cizí objekt vrací 403/404 **bez úniku údajů**.
-5. Seznam účastníků a detailní audit čte vlastník/admin; uživatel vidí vlastní přihlášku.
+5. Seznam účastníků a detailní audit čte vlastník/admin (viz bod 3 k vlastníkovi po snížení role); uživatel vidí vlastní přihlášku.
 6. **Cache se při změně role nebo odhlášení maže** (frontend nesmí uchovat data předchozího uživatele).
 7. Stejná pravidla platí pro AI a MCP; žádný zvýšený servisní účet ([ADR-004](004-ai-actions-and-mcp.md)).
 
