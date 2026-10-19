@@ -1,0 +1,23 @@
+{
+  "rozvrhovaAkce": [
+    {
+      "roakIdno": null,
+      "referencedIdno": 124492,
+      "druhAkce": "B",
+      "nazev": "Blokace místnosti (regresní vzorek)",
+      "typAkce": "Blokace",
+      "budova": "J",
+      "mistnost": "J8",
+      "denZkr": "Po",
+      "hodinaSkutOd": { "value": "06:00" },
+      "hodinaSkutDo": { "value": "22:00" },
+      "tydenZkr": "J",
+      "datum": { "value": "21.12.2026" },
+      "datumOd": { "value": "21.12.2026" },
+      "datumDo": { "value": "21.12.2026" },
+      "semestr": null,
+      "rok": "2026",
+      "nekonaSe": null
+    }
+  ]
+}
