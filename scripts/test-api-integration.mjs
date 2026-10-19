@@ -132,7 +132,23 @@ try {
       (await request('/users', { token: session.data.accessToken })).status,
       role === 'ADMIN' ? 501 : 403,
     );
+    // Authorized requests still return 501 until the corresponding business package is implemented.
+    // This checks the real guard chain, not a claim that events/approvals already work.
+    for (const [path, method, body, allowed] of [
+      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER'],
+      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER'],
+      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+    ]) {
+      assert.equal(
+        (await request(path, { method, body, token: session.data.accessToken })).status,
+        allowed ? 501 : 403,
+        `${role}: ${method} ${path}`,
+      );
+    }
   }
+  assert.equal((await request('/reservations/missing/approve', { method: 'POST', body: {} })).status, 401);
   const memberEmail = `wp-b01-${randomUUID()}@eventos.local`;
   const registered = await request('/auth/register', {
     method: 'POST',
