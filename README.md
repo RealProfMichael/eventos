@@ -2,7 +2,7 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, čtyři čtecí MCP nástroje a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. Živá synchronizace STAG, zápisy akcí/rezervací a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, čtyři čtecí MCP nástroje a kontrolní testy. V navazující větvi I-03 funguje také [živý import katalogu](docs/STAG-CATALOG.md) a [rozvrhu vybrané místnosti](docs/STAG-SCHEDULE.md) přes CLI; LIVE dostupnost se potvrzuje jen pro úspěšně importované období. Přijetí těchto částí vyžaduje pořadí #75 → #76 → I-03 a kolegiální review. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Neimplementované endpointy vracejí záměrnou chybu `501` s číslem balíčku. Automatické spouštění importů a evidence běhů (I-04), zápisy akcí/rezervací a skutečný AI agent zůstávají v [plánu](docs/ROADMAP.md).
 
 ## Začni tady
 
