@@ -4,7 +4,7 @@
  * a použitelné i v prisma/seed.ts.
  *
  * Živé omezení typů/platnosti/veřejných prostor řeší stag.catalog-plan.ts; seed zůstává ukázkovým snapshotem.
- * TODO(WP-I-03): mapStagScheduleAction + materializace výskytů (sudý/lichý týden, jednorázové akce, nekonaSe).
+ * Rozvrh mapuje stag.schedule-plan.ts, materializace a výjimky jsou společné pro fixture i LIVE.
  */
 
 /** Položka z /mistnost/getMistnostiInfo (jen pole, která používáme). */
