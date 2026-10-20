@@ -372,7 +372,7 @@ Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/sprá
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Připravený čtecí PoC přes MCP stdio, vyměnitelný adapter a řízené integrační testy; viz docs/AI-POC.md a ADR-008. Kandidát Gemini 3.5 Flash-Lite čeká na vlastní klíč a živé ověření, A-01 zatím není dokončené. Klíč pouze v backend .env; bez příslibu bezplatné kvóty. Finální HTTP agent zůstává A-11 po A-22.
+Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Čtecí PoC přes MCP stdio, vyměnitelný adapter a řízené integrační testy; viz docs/AI-POC.md a ADR-008. Gemini 3.5 Flash-Lite živě ověřeno 21. 10. 2026 (budovy a dostupnost); tarif a konkrétní kvóty projektu musí ještě potvrdit vlastník, A-01 zatím není dokončené. Klíč pouze v backend .env; bez příslibu bezplatné kvóty. Finální HTTP agent zůstává A-11 po A-22.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

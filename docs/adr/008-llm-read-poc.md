@@ -1,10 +1,10 @@
 # ADR-008: Oddělený LLM adapter a čtecí PoC přes MCP stdio
 
-**Stav:** návrh, čeká na živé ověření klíčem a review; 2026-10-21.
+**Stav:** návrh, čtecí smyčka živě ověřena klíčem; zbývá potvrzení tarifu/kvót a review; 2026-10-21.
 
 ## Kontext
 
-A-01 požaduje skutečný čtecí LLM/MCP PoC před první konzultací. A-22 HTTP (#70) čeká na bezpečnostní opravu. Funkční stdio a REST dostupnost umožňují samostatně ověřit dílčí propojení. Tým dosud nemá LLM klíč; úspěšné testy s řízenými odpověďmi nestačí k přijetí provideru.
+A-01 požaduje skutečný čtecí LLM/MCP PoC před první konzultací. A-22 HTTP (#70) čeká na bezpečnostní opravu. Funkční stdio a REST dostupnost umožňují samostatně ověřit dílčí propojení. Živé ověření vlastním klíčem proběhlo 21. 10. 2026: výpis budov i hledání J3 se správným časem, FIXTURE zdrojem a neověřenými kandidáty; viz [záznam](../AI-POC.md#živé-ověření-21-10-2026).
 
 ## Rozhodnutí k ověření
 
@@ -18,4 +18,4 @@ A-01 požaduje skutečný čtecí LLM/MCP PoC před první konzultací. A-22 HTT
 
 Alternativou bylo čekat na A-22: vznikla by zbytečná závislost A-01 na budoucím transportu. Přijetí vadného HTTP rozhraní by nevyřešilo známou chybu. Stdio dovoluje nezávislou práci bez změny cílové architektury, ale neověřuje HTTP integraci pro A-11 a nezavádí nový veřejný endpoint.
 
-Před přijetím tohoto ADR potřebujeme živý tool call a druhý návrat modelu nad výsledkem skutečného API, zaznamenanou kvótu/tarif a kontrolu překladu českého dotazu. Při nevyhovující kvalitě nebo kvótě lze implementovat jiný `LlmProvider` bez úpravy MCP nástrojů. Bez klíče zůstává A-01 nedokončené.
+Živý tool call, návrat modelu nad výsledkem skutečného API a překlad konkrétního českého dotazu byly ověřeny. Před přijetím ADR potřebujeme ještě potvrzení konkrétní kvóty/tarifu vlastníkem a review. Při nevyhovující kvalitě nebo kvótě lze implementovat jiný `LlmProvider` bez úpravy MCP nástrojů. A-01 zatím neuzavíráme.

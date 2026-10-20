@@ -1,6 +1,12 @@
 # Čtecí AI PoC: místní ukázka a Gemini klíč
 
-**Stav:** připravený lokální experiment A-01 a část A-10. Živé Gemini zatím nebylo ověřeno: tým nemá klíč. Automatické testy používají řízený model, ale skutečné MCP stdio, REST API a PostgreSQL. Není to dokončený chat v aplikaci (A-11/A-12), potvrzování zápisů ani dokončené A-10.
+**Stav:** lokální experiment A-01 a část A-10, živě ověřený vlastním klíčem 21. 10. 2026. Automatické testy nadále používají řízený model, ale skutečné MCP stdio, REST API a PostgreSQL. Tarif a konkrétní kvóty projektu musí ještě potvrdit vlastník v AI Studio. Není to dokončený chat v aplikaci (A-11/A-12), potvrzování zápisů ani dokončené A-10.
+
+## Živé ověření 21. 10. 2026
+
+`gemini-3.5-flash-lite` úspěšně zavolalo `list_buildings` a pak česky vypsalo skutečné budovy A/J/S. Druhý dotaz hledal v budově J prostor pro 50 lidí dne 18. 11. 2026 mezi 13:00 a 16:00 Praha na 60 minut. Model použil `find_available_rooms`, správně zadal offset `+01:00` a našel J3 (kapacita 60), pro akci 14:50–15:50, ve volném úseku 14:50–16:00. Uvedl zdroj FIXTURE a tři neověřené místnosti. Stejný výsledek byl ověřen ručně v prohlížeči nad stejným API.
+
+Model opravdu obdržel výsledek MCP a vytvořil závěrečnou odpověď; nešlo o řízený testovací provider. API běželo na oddělené místní databázi s fixture daty ve větvi I-04 (#78), MCP/adapter pocházely z tohoto #79. Ověření nepředstavuje přijetí těchto PR, ověření LIVE dostupnosti ani finální HTTP transport. Klíč ani tokeny nejsou součástí záznamu.
 
 ## Co ukázka dělá
 
@@ -31,7 +37,7 @@ AI_MODEL=gemini-3.5-flash-lite
 GOOGLE_GENERATIVE_AI_API_KEY=sem_vloz_vlastni_klic
 ```
 
-Kandidát `gemini-3.5-flash-lite` má v aktuálním [ceníku](https://ai.google.dev/gemini-api/docs/pricing) Free tarif; placený Standard uvádí $0.30 / milion vstupních a $2.50 / milion výstupních tokenů včetně thinking. Ve Free se data mohou použít ke zlepšování produktů: pro ukázku používej demo účty a veřejný katalog, ne citlivé údaje. Tyto údaje byly ověřeny 21. 10. 2026; dostupnost na našem projektu teprve ověříme vlastním klíčem. Starý `gemini-2.5-flash` už Google novým projektům [nedoporučuje](https://ai.google.dev/gemini-api/docs/deprecations).
+Kandidát `gemini-3.5-flash-lite` má v aktuálním [ceníku](https://ai.google.dev/gemini-api/docs/pricing) Free tarif; placený Standard uvádí $0.30 / milion vstupních a $2.50 / milion výstupních tokenů včetně thinking. Ve Free se data mohou použít ke zlepšování produktů: pro ukázku používej demo účty a veřejný katalog, ne citlivé údaje. Tyto údaje byly ověřeny 21. 10. 2026 a model na našem projektu úspěšně odpověděl. Tarif a konkrétní kvótu zatím potvrzené nemáme; úspěšné volání samo neprokazuje Free tarif. Starý `gemini-2.5-flash` už Google novým projektům [nedoporučuje](https://ai.google.dev/gemini-api/docs/deprecations).
 
 ## Spuštění krok za krokem
 
