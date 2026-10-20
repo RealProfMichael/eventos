@@ -30,7 +30,7 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-I-01](BACKLOG.md#wp-i-01)   | int    | Review: STAG klient (typované volání, retry, limit souběhu, cache)  | —                                                            |
 | [WP-I-02](BACKLOG.md#wp-i-02)   | int    | Review: Import budov a místností ze STAG                            | [WP-I-01](BACKLOG.md#wp-i-01)                                |
 | [WP-I-03](BACKLOG.md#wp-i-03)   | int    | Review: Import rozvrhů a materializace výskytů (ScheduleOccurrence) | [WP-I-02](BACKLOG.md#wp-i-02)                                |
-| [WP-I-04](BACKLOG.md#wp-i-04)   | int    | Plánovaná synchronizace (cron), ruční spuštění, SyncRun log         | [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03) |
+| [WP-I-04](BACKLOG.md#wp-i-04)   | int    | Review: Plánovaná synchronizace (cron), ruční spuštění, SyncRun log | [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03) |
 | [WP-B-01](BACKLOG.md#wp-b-01)   | be     | ✓ Auth rozšíření: registrace, změna hesla                           | —                                                            |
 | [WP-B-02](BACKLOG.md#wp-b-02)   | be     | RBAC politiky (vlastník vs. správce vs. admin)                      | —                                                            |
 | [WP-B-03](BACKLOG.md#wp-b-03)   | be     | Katalog API – rozšíření filtrů a detailu                            | —                                                            |

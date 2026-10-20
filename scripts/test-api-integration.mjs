@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
+import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -19,11 +20,16 @@ assert(
   ['postgres:', 'postgresql:'].includes(parsed.protocol) && /^\/[^/]+_test$/.test(parsed.pathname),
   'Integrační test smí použít pouze PostgreSQL DB s názvem končícím _test.',
 );
+const syncSource = await createSyncSource();
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
+  STAG_BASE_URL: syncSource.url,
+  STAG_CACHE_TTL_MS: '0',
+  STAG_HTTP_MAX_ATTEMPTS: '1',
+  STAG_SYNC_ENABLED: 'false',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
@@ -458,6 +464,7 @@ try {
   await verifyAvailability({ prisma, request, token, organizer, shared, requireApi });
   await verifyCatalog({ prisma, request, token, shared, requireApi });
   await verifySchedules({ prisma, request, token, organizer, requireApi });
+  await verifySyncRuns({ prisma, request, requireApi, shared, source: syncSource });
   const requireMcp = createRequire(resolve(root, 'apps/mcp/package.json'));
   const { Client } = await import(
     pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/index.js')).href
@@ -488,6 +495,7 @@ try {
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
   );
 } finally {
+  await syncSource.close();
   if (mcp) await mcp.close();
   child.kill();
   await new Promise((done) => {
