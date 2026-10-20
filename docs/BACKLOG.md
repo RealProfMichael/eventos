@@ -372,7 +372,7 @@ Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/sprá
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Gemini je kandidát, nikoli zaručený bezplatný závazek. PoC jednoho čtecího nástroje a vyměnitelný adapter. Klíč pouze v backend .env; zaznamenat rozhodnutí do ADR.
+Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Připravený čtecí PoC přes MCP stdio, vyměnitelný adapter a řízené integrační testy; viz docs/AI-POC.md a ADR-002. Kandidát Gemini 3.5 Flash-Lite čeká na vlastní klíč a živé ověření, A-01 zatím není dokončené. Klíč pouze v backend .env; bez příslibu bezplatné kvóty. Finální HTTP agent zůstává A-11 po A-22.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -598,7 +598,7 @@ Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené noti
 
 Fáze 2, uzávěrka 2026-11-04.
 
-MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit find_available_rooms, check_conflicts, list_events, get_event, list_my_reservations. Schémata a výstupy ze shared, token a oprávnění uživatele, chyby API srozumitelně. get_history bude A-23 po implementaci auditu.
+MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule existují; A-01 PoC doplňuje find_available_rooms a check_conflicts přes skutečné REST se shared schématy a tokenem uživatele. Stále chybí list_events, get_event a list_my_reservations po dokončení jejich API, proto A-10 není celé hotové. get_history bude A-23 po implementaci auditu.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

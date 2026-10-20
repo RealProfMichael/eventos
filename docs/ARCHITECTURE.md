@@ -17,6 +17,8 @@ flowchart LR
 
 Agent a HTTP MCP jsou plánované, diagram vyjadřuje cílové propojení. Stdio server a nástroje `list_buildings`, `get_room_detail`, `get_room_schedule` již existují. `get_room_schedule` vrací i coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
 
+Čtecí stdio nyní zahrnuje také `search_rooms`, `find_available_rooms` a `check_conflicts`. [A-01 PoC](AI-POC.md) propojuje v terminálu vyměnitelný LLM adapter s těmito nástroji. Model ještě čeká na živé ověření vlastním klíčem. Jde o samostatný experiment; nemění cílovou HTTP architekturu a nepřebírá čekající implementaci #70. Rozhodnutí a hranice popisuje [ADR-002](adr/002-llm-read-poc.md).
+
 ## Jak zkoušet MCP nyní
 
 Spusť plný režim API, vytvoř MCP `.env` pomocí `setup:full`, sestav projekt a spusť `pnpm mcp:inspect`. Inspector obdrží Node proces s `.env` a `dist/server.js`. Lokální stdio používá `EVENTOS_TOKEN` nebo demo e-mail/heslo; toto je vývojový režim jednoho uživatele. `.env` patří na tvůj počítač, ne do gitu.

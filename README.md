@@ -2,7 +2,7 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, čtyři čtecí MCP nástroje a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. Živá synchronizace STAG, zápisy akcí/rezervací a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, šest čtecích MCP nástrojů a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. [Místní AI PoC](docs/AI-POC.md) je připravený k ověření vlastním Gemini klíčem, které zatím neproběhlo. Živá synchronizace STAG, zápisy a AI chat v aplikaci jsou další práce v [plánu](docs/ROADMAP.md).
 
 ## Začni tady
 
@@ -66,6 +66,8 @@ pnpm mcp:stdio
 ```
 
 Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. MCP HTTP transport a agent mají vlastní balíčky A-22/A-11; `--http` zatím jasně oznámí chybějící implementaci a skončí s chybovým kódem. Viz [architektura a MCP](docs/ARCHITECTURE.md).
+
+Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad MCP stdio. Vyžaduje vlastní klíč v backend `.env`, běžící API a explicitní token. [Návod k bezplatnému tarifu, spuštění a omezením](docs/AI-POC.md) odlišuje řízené testy od dosud neověřeného živého modelu. HTTP transport z #70 k této ukázce nepotřebuješ.
 
 ## Kontrola před PR
 

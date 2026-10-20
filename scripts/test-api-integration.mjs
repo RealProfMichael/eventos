@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
+import { verifyAiPoc } from './ai-poc-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -465,12 +466,12 @@ try {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [resolve(root, 'apps/mcp/dist/server.js')],
-    env: { ...env, EVENTOS_API_URL: base, EVENTOS_TOKEN: token },
+    env: { EVENTOS_API_URL: base, EVENTOS_TOKEN: token },
     stderr: 'pipe',
   });
   await mcp.connect(transport);
   const tools = await mcp.listTools();
-  assert.equal(tools.tools.length, 4);
+  assert.equal(tools.tools.length, 6);
   const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
   assert(!buildings.isError);
   const schedule = await mcp.callTool({
@@ -480,8 +481,9 @@ try {
   assert(!schedule.isError);
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
+  await verifyAiPoc({ root, base, token, prisma, request });
   console.log(
-    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
   );
 } finally {
   if (mcp) await mcp.close();
