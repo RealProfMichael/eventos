@@ -1,4 +1,4 @@
-# ADR-002: Oddělený LLM adapter a čtecí PoC přes MCP stdio
+# ADR-008: Oddělený LLM adapter a čtecí PoC přes MCP stdio
 
 **Stav:** návrh, čeká na živé ověření klíčem a review; 2026-10-21.
 
