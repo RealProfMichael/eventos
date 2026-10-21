@@ -73,6 +73,7 @@ const base = `http://127.0.0.1:${port}/api`;
 let organizer;
 let originalRole;
 let eventId;
+let apiEventId;
 let roomId;
 let mcp;
 const request = async (path, { token, body, ...options } = {}) => {
@@ -138,7 +139,10 @@ try {
       .status,
     400,
   );
-  assert.equal((await request('/events', { token })).status, 501);
+  const listed = await request('/events', { token });
+  assert.equal(listed.status, 200);
+  assert(listed.data.items.some((event) => event.title === 'Hackathon FIM 2026'));
+  listed.data.items.forEach((event) => shared.EventSchema.parse(event));
   assert.equal((await request('/users', { token })).status, 403);
   organizer = await prisma.user.findUniqueOrThrow({ where: { email: 'organizator@eventos.local' } });
   originalRole = organizer.role;
@@ -227,6 +231,66 @@ try {
   });
   const dayPath = `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`;
   assert.equal((await request(dayPath, { token })).data.coverage.verified, true);
+  const createdEvent = await request('/events', {
+    method: 'POST',
+    token,
+    body: { title: `API akce ${suffix}`, expectedAttendees: 10, visibility: 'INTERNAL' },
+  });
+  assert.equal(createdEvent.status, 201, JSON.stringify(createdEvent.data));
+  apiEventId = createdEvent.data.id;
+  assert.equal(createdEvent.data.status, 'DRAFT');
+  assert.equal(createdEvent.data.organizerId, organizer.id);
+  const studentLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'student@eventos.local', password: 'eventos123' },
+  });
+  const studentToken = studentLogin.data.accessToken;
+  assert.equal((await request(`/events/${apiEventId}`, { token: studentToken })).status, 404);
+  const managerLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'spravce@eventos.local', password: 'eventos123' },
+  });
+  assert.equal((await request(`/events/${apiEventId}/publish`, { method: 'POST', token })).status, 409);
+  await prisma.reservation.create({
+    data: {
+      eventId: apiEventId,
+      roomId,
+      startsAt: new Date('2026-12-01T15:00:00.000Z'),
+      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+      status: 'CONFIRMED',
+      requestedById: organizer.id,
+    },
+  });
+  const publishedEvent = await request(`/events/${apiEventId}/publish`, { method: 'POST', token });
+  assert.equal(publishedEvent.status, 201, JSON.stringify(publishedEvent.data));
+  assert.equal(publishedEvent.data.status, 'PUBLISHED');
+  assert.equal((await request(`/events/${apiEventId}`, { token: studentToken })).status, 404);
+  assert.equal(
+    (await request(`/events/${apiEventId}`, { token: managerLogin.data.accessToken })).status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(`/events/${apiEventId}`, {
+        method: 'PATCH',
+        token: managerLogin.data.accessToken,
+        body: { title: 'Cizí úprava' },
+      })
+    ).status,
+    403,
+  );
+  const cancelledEvent = await request(`/events/${apiEventId}/cancel`, { method: 'POST', token });
+  assert.equal(cancelledEvent.status, 201);
+  assert.equal(cancelledEvent.data.status, 'CANCELLED');
+  assert.equal((await prisma.reservation.findFirst({ where: { eventId: apiEventId } })).status, 'CANCELLED');
+  assert(
+    (await prisma.auditLog.count({
+      where: { entityType: 'Event', entityId: apiEventId, actorType: 'USER' },
+    })) >= 3,
+  );
+  const dashboard = await request('/me/dashboard', { token });
+  assert.equal(dashboard.status, 200);
+  shared.DashboardSchema.parse(dashboard.data);
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
@@ -313,6 +377,7 @@ try {
   });
   if (organizer && originalRole)
     await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  if (apiEventId) await prisma.event.delete({ where: { id: apiEventId } });
   if (eventId) await prisma.event.delete({ where: { id: eventId } });
   if (roomId) await prisma.room.delete({ where: { id: roomId } });
   await prisma.$disconnect();

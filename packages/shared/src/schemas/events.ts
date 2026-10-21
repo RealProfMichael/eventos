@@ -44,6 +44,7 @@ export const EventQuerySchema = PaginationQuerySchema.extend({
   mine: queryBoolean.optional(),
   q: z.string().optional(),
 });
+export type EventQuery = z.infer<typeof EventQuerySchema>;
 export const ReservationQuerySchema = z.object({
   status: z.enum(ReservationStatuses).optional(),
   mine: queryBoolean.optional(),

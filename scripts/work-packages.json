@@ -406,11 +406,11 @@
       "size": "M",
       "title": "Akce (events) – CRUD a stavy",
       "depends": ["B-02"],
-      "desc": "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
-      "state": "planned",
+      "desc": "GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace vyžaduje právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Implementováno, čeká na review.",
+      "state": "review",
       "paths": ["apps/api/src/modules/events/"],
       "acceptance": [
-        "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
+        "API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]

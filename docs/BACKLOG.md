@@ -422,11 +422,11 @@ POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIV
 
 ## WP-B-12
 
-**Akce (events) – CRUD a stavy** · be · M · planned
+**Akce (events) – CRUD a stavy** · be · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace vyžaduje právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Implementováno, čeká na review.
 
 **Rozsah:** `apps/api/src/modules/events/`.
 
@@ -434,7 +434,7 @@ Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard.
 
 **Přijetí:**
 
-- Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+- API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 

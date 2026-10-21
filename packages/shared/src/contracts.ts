@@ -100,22 +100,19 @@ export const ApiContracts: readonly Contract[] = [
     path: '/events',
     query: EventQuerySchema,
     response: paginated(EventSchema),
-    workPackage: 'B-12',
   },
-  { method: 'get', path: '/events/{id}', response: EventDetailSchema, workPackage: 'B-12' },
-  { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema, workPackage: 'B-12' },
+  { method: 'get', path: '/events/{id}', response: EventDetailSchema },
+  { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema },
   {
     method: 'patch',
     path: '/events/{id}',
     request: UpdateEventSchema,
     response: EventSchema,
-    workPackage: 'B-12',
   },
   ...['publish', 'cancel'].map((action) => ({
     method: 'post' as const,
     path: `/events/{id}/${action}`,
     response: EventSchema,
-    workPackage: 'B-12',
   })),
   {
     method: 'get',
@@ -255,6 +252,6 @@ export const ApiContracts: readonly Contract[] = [
     response: z.object({ recipientCount: z.number().int() }),
     workPackage: 'B-23',
   },
-  { method: 'get', path: '/me/dashboard', response: DashboardSchema, workPackage: 'FE-14' },
+  { method: 'get', path: '/me/dashboard', response: DashboardSchema },
 ];
 export { ApiErrorSchema };

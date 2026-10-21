@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import { LoginResponseSchema, OccupancyResponseSchema, RoomSchema } from '@eventos/shared';
+import { EventSchema, LoginResponseSchema, OccupancyResponseSchema, RoomSchema } from '@eventos/shared';
 import { handlers } from './handlers';
+import { resetMockEvents } from './events';
 
 const server = setupServer(...handlers);
 const base = 'http://localhost:5173/api';
@@ -45,6 +46,48 @@ describe('mock API contracts', () => {
     expect(response.status).toBe(401);
   });
   it('returns an explicit missing-feature response instead of silently using a backend', async () => {
-    expect((await fetch(`${base}/events`)).status).toBe(501);
+    expect(
+      (await fetch(`${base}/calendar?from=2026-11-01T00:00:00.000Z&to=2026-11-02T00:00:00.000Z`)).status,
+    ).toBe(501);
+  });
+  it('hides foreign drafts and refuses publish without a confirmed reservation', async () => {
+    resetMockEvents();
+    const created = await fetch(`${base}/events`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer mock.organizer', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Interní seminář', expectedAttendees: 12, visibility: 'INTERNAL' }),
+    });
+    const event = EventSchema.parse(await created.json());
+    expect(created.status).toBe(201);
+    expect(event.status).toBe('DRAFT');
+    expect(event.organizerId).toBe('organizer');
+    expect((await fetch(`${base}/events`, { headers: { Authorization: 'Bearer mock.member' } })).status).toBe(
+      200,
+    );
+    const listed = await fetch(`${base}/events`, { headers: { Authorization: 'Bearer mock.member' } });
+    expect((await listed.json()).items).toEqual([]);
+    expect(
+      (await fetch(`${base}/events/${event.id}`, { headers: { Authorization: 'Bearer mock.member' } }))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await fetch(`${base}/events`, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer mock.member', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Studentská akce', expectedAttendees: 5 }),
+        })
+      ).status,
+    ).toBe(403);
+    const published = await fetch(`${base}/events/${event.id}/publish`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer mock.organizer' },
+    });
+    expect(published.status).toBe(409);
+    const cancelled = await fetch(`${base}/events/${event.id}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer mock.organizer' },
+    });
+    expect(EventSchema.parse(await cancelled.json()).status).toBe('CANCELLED');
   });
 });
