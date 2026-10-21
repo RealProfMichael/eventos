@@ -28,6 +28,10 @@ async function main() {
     const http = await startMcpHttp({
       baseUrl: process.env.EVENTOS_API_URL ?? 'http://localhost:3000/api',
       port,
+      allowedOrigins: (process.env.MCP_ALLOWED_ORIGINS ?? '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
     });
     const address = http.address();
     const actual = address && typeof address === 'object' ? address.port : port;

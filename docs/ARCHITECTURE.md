@@ -15,7 +15,7 @@ flowchart LR
   R --> N[Notifikace / Mailpit]
 ```
 
-Agent a HTTP MCP jsou plánované, diagram vyjadřuje cílové propojení. Stdio server a nástroje `list_buildings`, `get_room_detail`, `get_room_schedule` již existují. `get_room_schedule` vrací i coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
+AI agent je plánovaný a diagram vyjadřuje cílové propojení. Streamable HTTP MCP už běží, stejně jako stdio server a nástroje `list_buildings`, `get_room_detail`, `get_room_schedule`. `get_room_schedule` vrací i coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
 
 ## Jak zkoušet MCP nyní
 
@@ -23,7 +23,7 @@ Spusť plný režim API, vytvoř MCP `.env` pomocí `setup:full`, sestav projekt
 
 `pnpm mcp:stdio` je připravený příkaz pro stdio klienta. Pro klienta, který potřebuje absolutní příkaz, nastav Node executable a argumenty `--env-file-if-exists=<absolutní apps/mcp/.env>` a `<absolutní apps/mcp/dist/server.js>`.
 
-HTTP klient se připojuje po `pnpm build` a `pnpm mcp:http`. Server poslouchá na `127.0.0.1` a portu `MCP_PORT` (výchozí 3001), cesta je `POST /mcp`. Každý požadavek musí mít `Authorization: Bearer <access token>`. Server token ověří přes `GET /auth/me`, založí samostatnou MCP instanci a do API pošle jen tento token. `EVENTOS_TOKEN`, `EVENTOS_EMAIL` a `EVENTOS_PASSWORD` se v HTTP režimu nečtou. Chybějící nebo neplatný token skončí 401 a nástroj se nezavolá. Dva souběžné požadavky nesdílejí klienta. Nástroje zůstávají stejné čtecí katalogové nástroje jako ve stdio; HTTP režim nepřidává zápis ani servisní účet.
+HTTP klient se připojuje po `pnpm build` a `pnpm mcp:http`. Server poslouchá na `127.0.0.1` a portu `MCP_PORT` (výchozí 3001), cesta je `POST /mcp`. Každý požadavek musí mít `Authorization: Bearer <access token>`. Pokud požadavek obsahuje `Origin`, musí jít o `http://127.0.0.1:<port>`, `http://localhost:<port>`, nebo o hodnotu ze seznamu `MCP_ALLOWED_ORIGINS`. Cizí původ končí 403 ještě před ověřením tokenu a nástroj se nezavolá. Chybějící `Origin` je v pořádku pro nativního klienta. Server token ověří přes `GET /auth/me`, založí samostatnou MCP instanci a do API pošle jen tento token. `EVENTOS_TOKEN`, `EVENTOS_EMAIL` a `EVENTOS_PASSWORD` se v HTTP režimu nečtou. Chybějící nebo neplatný token skončí 401 a nástroj se nezavolá. Dva souběžné požadavky nesdílejí klienta. Nástroje zůstávají stejné čtecí katalogové nástroje jako ve stdio; HTTP režim nepřidává zápis ani servisní účet.
 
 ## HTTP a AI zápisy
 

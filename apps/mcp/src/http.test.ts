@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startMcpHttp } from './http.js';
+import { allowedOriginsFor, originAllowed, startMcpHttp } from './http.js';
 
 const readTools = ['search_rooms', 'list_buildings', 'get_room_detail', 'get_room_schedule'];
 
@@ -62,19 +62,19 @@ describe('MCP HTTP token isolation', () => {
     );
   }
 
-  async function listen() {
+  async function listen(allowedOrigins?: readonly string[]) {
     stubApi();
-    server = await startMcpHttp({ baseUrl: 'http://api.test/api', port: 0 });
+    server = await startMcpHttp({ baseUrl: 'http://api.test/api', port: 0, allowedOrigins });
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('HTTP server nemá port');
     return new URL(`http://127.0.0.1:${address.port}/mcp`);
   }
 
-  async function connect(url: URL, token: string) {
+  async function connect(url: URL, token: string, origin?: string) {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (origin) headers.Origin = origin;
     const client = new Client({ name: `client-${token}`, version: '1.0.0' });
-    const transport = new StreamableHTTPClientTransport(url, {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers } });
     await client.connect(transport);
     return client;
   }
@@ -116,5 +116,69 @@ describe('MCP HTTP token isolation', () => {
     expect(roomCalls.map((call) => call.authorization).sort()).toEqual(['Bearer token-a', 'Bearer token-b']);
     expect(calls.some((call) => call.authorization === 'Bearer shared-secret')).toBe(false);
     expect(calls.some((call) => call.url.includes('/auth/login'))).toBe(false);
+  });
+
+  it('rejects a foreign Origin before authentication and does not call a tool', async () => {
+    const url = await listen();
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-a',
+        Origin: 'https://untrusted.example',
+        Accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'x', version: '1' } },
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('accepts the loopback Origin and an explicitly configured Origin with a valid token', async () => {
+    const url = await listen(['https://inspector.example']);
+    const allowed = await connect(url, 'token-a', 'https://inspector.example');
+    const loopback = await connect(url, 'token-b', url.origin);
+    try {
+      expect((await allowed.listTools()).tools.map((tool) => tool.name).sort()).toEqual(
+        [...readTools].sort(),
+      );
+      expect((await loopback.listTools()).tools.length).toBe(readTools.length);
+    } finally {
+      await Promise.all([allowed.close(), loopback.close()]);
+    }
+  });
+
+  it('still rejects an invalid token when Origin is allowed', async () => {
+    const url = await listen();
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer stolen',
+        Origin: url.origin,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    });
+    expect(response.status).toBe(401);
+    expect(calls.every((call) => call.url.endsWith('/auth/me'))).toBe(true);
+    expect(calls.some((call) => call.url.includes('/rooms'))).toBe(false);
+  });
+});
+
+describe('Origin allowlist', () => {
+  it('allows a missing Origin and rejects anything outside the explicit list', () => {
+    const allowed = allowedOriginsFor(3001, ['https://inspector.example']);
+    expect(originAllowed(undefined, allowed)).toBe(true);
+    expect(originAllowed('http://127.0.0.1:3001', allowed)).toBe(true);
+    expect(originAllowed('http://localhost:3001', allowed)).toBe(true);
+    expect(originAllowed('https://inspector.example', allowed)).toBe(true);
+    expect(originAllowed('https://untrusted.example', allowed)).toBe(false);
+    expect(originAllowed('', allowed)).toBe(false);
+    expect(originAllowed(['http://127.0.0.1:3001'], allowed)).toBe(false);
   });
 });

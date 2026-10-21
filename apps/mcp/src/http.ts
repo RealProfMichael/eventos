@@ -7,6 +7,8 @@ export interface McpHttpOptions {
   baseUrl: string;
   port: number;
   host?: string;
+  /** Další povolené hodnoty Origin. Loopback vázaného portu je povolený vždy. */
+  allowedOrigins?: readonly string[];
 }
 
 export function bearerToken(header: string | undefined): string | undefined {
@@ -24,6 +26,20 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+/** Loopback původ vázaného portu plus volitelný seznam z konfigurace. */
+export function allowedOriginsFor(port: number, extra: readonly string[] = []): string[] {
+  return [...new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`, ...extra])];
+}
+
+/**
+ * Chybějící Origin je povolený (nativní klient ho neposílá).
+ * Přítomný musí přesně odpovídat seznamu, jinak jde o DNS rebinding.
+ */
+export function originAllowed(origin: string | string[] | undefined, allowed: readonly string[]): boolean {
+  if (origin === undefined) return true;
+  return !Array.isArray(origin) && origin.length > 0 && allowed.includes(origin);
+}
+
 /**
  * Ověří token proti API. 401 je neplatné přihlášení, ostatní chyby znamenají nedostupné API.
  */
@@ -37,7 +53,16 @@ async function authenticate(api: EventosApiClient): Promise<'ok' | 'unauthorized
   }
 }
 
-async function handleMcp(req: IncomingMessage, res: ServerResponse, baseUrl: string) {
+async function handleMcp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  baseUrl: string,
+  allowedOrigins: readonly string[],
+) {
+  if (!originAllowed(req.headers.origin, allowedOrigins)) {
+    sendJson(res, 403, { error: 'Nepovolený Origin' });
+    return;
+  }
   const token = bearerToken(req.headers.authorization);
   if (!token) {
     sendJson(res, 401, { error: 'Chybí Bearer token' });
@@ -66,7 +91,12 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse, baseUrl: str
 }
 
 /** Streamable HTTP. Každý požadavek má vlastní server a token; demo přihlášení se nepoužije. */
-export function startMcpHttp({ baseUrl, port, host = '127.0.0.1' }: McpHttpOptions): Promise<Server> {
+export function startMcpHttp({
+  baseUrl,
+  port,
+  host = '127.0.0.1',
+  allowedOrigins = [],
+}: McpHttpOptions): Promise<Server> {
   const server = createServer(async (req, res) => {
     try {
       const path = pathname(req.url);
@@ -78,7 +108,9 @@ export function startMcpHttp({ baseUrl, port, host = '127.0.0.1' }: McpHttpOptio
         sendJson(res, 404, { error: 'Neznámá cesta' });
         return;
       }
-      await handleMcp(req, res, baseUrl);
+      const bound = server.address();
+      const boundPort = bound && typeof bound === 'object' ? bound.port : port;
+      await handleMcp(req, res, baseUrl, allowedOriginsFor(boundPort, allowedOrigins));
     } catch (error) {
       console.error('[eventos-mcp] HTTP požadavek selhal');
       sendJson(res, 500, { error: 'MCP požadavek selhal' });
