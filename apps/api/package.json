@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "node --env-file-if-exists=.env ../../scripts/test-api-integration.mjs",
+    "stag:probe": "node --env-file-if-exists=.env ../../scripts/stag-probe.mjs",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
