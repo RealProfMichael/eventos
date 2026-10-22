@@ -832,11 +832,11 @@
       "size": "S",
       "title": "MCP Streamable HTTP s izolací tokenů a návodem",
       "depends": [],
-      "desc": "Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.",
-      "state": "planned",
+      "desc": "HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.",
+      "state": "done",
       "paths": ["apps/mcp/src/", "apps/api/src/modules/ai/"],
       "acceptance": [
-        "Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.",
+        "HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]

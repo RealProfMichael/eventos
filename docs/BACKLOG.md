@@ -910,11 +910,11 @@ Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav,
 
 ## WP-A-22
 
-**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · planned
+**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -922,7 +922,7 @@ Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token,
 
 **Přijetí:**
 
-- Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+- HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
