@@ -150,13 +150,13 @@ docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
 
 ## WP-I-01
 
-**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · planned
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-probe.mjs`, `docs/STAG-CLIENT.md`.
 
 **Dokončit po:** bez závislostí.
 
@@ -190,7 +190,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 
 **Rozsah:** `apps/api/src/modules/stag-sync/`.
 
@@ -198,7 +198,7 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 **Přijetí:**
 
-- Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+- Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -222,7 +222,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-B-01
 
-**Auth rozšíření: registrace, změna hesla** · be · S · planned
+**Auth rozšíření: registrace, změna hesla** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -312,7 +312,7 @@ shadcn/ui komponenty (dialog, select, tabs, toast, dropdown), barvy, typografie,
 
 ## WP-FE-02
 
-**Login, odhlášení, chráněné routy, menu podle role** · fe · S · planned
+**Login, odhlášení, chráněné routy, menu podle role** · fe · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 

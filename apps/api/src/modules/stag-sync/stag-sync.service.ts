@@ -8,7 +8,7 @@ import { Injectable, Logger } from '@nestjs/common';
  *   - /rozvrhy/getRozvrhByMistnost?budova=J&mistnost=J8&semestr=ZS -> rozvrh místnosti
  * Vzorové odpovědi jsou ve fixtures/stag – vyvíjej a testuj proti nim.
  *
- * TODO(WP-I-01): StagClient (typované volání, retry, limit souběhu, cache)
+ * StagClient řeší ověřené čtení HTTP; importy níže jej získají přes Nest DI.
  * TODO(WP-I-02): import budov a místností (upsert, použij mapStagRoom ze stag.mapper.ts)
  * TODO(WP-I-03): import rozvrhů + materializace ScheduleOccurrence
  * TODO(WP-I-04): @Cron(STAG_SYNC_CRON), SyncRun log, emit DomainEvents.StagSyncFinished

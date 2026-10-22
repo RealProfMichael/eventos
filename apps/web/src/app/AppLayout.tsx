@@ -1,7 +1,7 @@
 import { RoleLabels } from '@eventos/shared';
 import { Bell, Bot, CalendarCheck2, LogOut } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { AiChatPanel } from '@/features/ai-chat/AiChatPanel';
@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import { navItems } from './navigation';
 
 export function AppLayout() {
-  const { user, loading, logout, hasRole } = useAuth();
+  const { user, loading, notice, logout, hasRole } = useAuth();
+  const location = useLocation();
   const [chatOpen, setChatOpen] = useState(false);
 
   if (loading)
@@ -19,7 +20,10 @@ export function AppLayout() {
         <LoadingState />
       </div>
     );
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to="/login" replace state={notice ? { from, reason: notice } : { from }} />;
+  }
 
   return (
     <div className="flex h-full">

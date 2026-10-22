@@ -74,6 +74,8 @@ let organizer;
 let originalRole;
 let eventId;
 let roomId;
+let registeredUserId;
+const extraUserIds = [];
 let mcp;
 const request = async (path, { token, body, ...options } = {}) => {
   const response = await fetch(base + path, {
@@ -113,6 +115,186 @@ try {
       })
     ).status,
     401,
+  );
+  for (const [email, role] of [
+    ['admin@eventos.local', 'ADMIN'],
+    ['spravce@eventos.local', 'SPACE_MANAGER'],
+    ['organizator@eventos.local', 'ORGANIZER'],
+    ['student@eventos.local', 'MEMBER'],
+  ]) {
+    const session = await request('/auth/login', { method: 'POST', body: { email, password: 'eventos123' } });
+    assert.equal(session.status, 201, email);
+    assert.equal(shared.LoginResponseSchema.parse(session.data).user.role, role);
+    const me = await request('/auth/me', { token: session.data.accessToken });
+    assert.equal(me.status, 200);
+    assert.equal(shared.UserSchema.parse(me.data).role, role);
+    assert.equal(
+      (await request('/users', { token: session.data.accessToken })).status,
+      role === 'ADMIN' ? 501 : 403,
+    );
+    // Authorized requests still return 501 until the corresponding business package is implemented.
+    // This checks the real guard chain, not a claim that events/approvals already work.
+    for (const [path, method, body, allowed] of [
+      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER'],
+      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER'],
+      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+    ]) {
+      assert.equal(
+        (await request(path, { method, body, token: session.data.accessToken })).status,
+        allowed ? 501 : 403,
+        `${role}: ${method} ${path}`,
+      );
+    }
+  }
+  assert.equal((await request('/reservations/missing/approve', { method: 'POST', body: {} })).status, 401);
+  const memberEmail = `wp-b01-${randomUUID()}@eventos.local`;
+  const registered = await request('/auth/register', {
+    method: 'POST',
+    body: { email: memberEmail.toUpperCase(), name: '  Nový člen  ', password: 'heslo1234', role: 'ADMIN' },
+  });
+  assert.equal(registered.status, 201);
+  registeredUserId = registered.data?.user?.id;
+  const member = shared.LoginResponseSchema.parse(registered.data);
+  assert.equal(member.user.role, 'MEMBER');
+  assert.equal(member.user.email, memberEmail);
+  assert.equal(member.user.name, 'Nový člen');
+  assert.equal(Object.hasOwn(registered.data.user, 'passwordHash'), false);
+  assert.equal(
+    (
+      await request('/auth/register', {
+        method: 'POST',
+        body: { email: memberEmail, name: 'Duplikát', password: 'heslo1234' },
+      })
+    ).status,
+    409,
+  );
+  const changed = await request('/auth/password', {
+    method: 'POST',
+    token: member.accessToken,
+    body: { currentPassword: 'heslo1234', newPassword: 'noveheslo1' },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal(shared.UserSchema.parse(changed.data).id, registeredUserId);
+  assert.equal(Object.hasOwn(changed.data, 'passwordHash'), false);
+  assert.equal((await request('/auth/me', { token: member.accessToken })).status, 200);
+  assert.equal(
+    (
+      await request('/auth/login', {
+        method: 'POST',
+        body: { email: memberEmail, password: 'noveheslo1' },
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (
+      await request('/auth/password', {
+        method: 'POST',
+        token: member.accessToken,
+        body: { currentPassword: 'spatneheslo', newPassword: 'jineheslo1' },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request('/auth/password', {
+        method: 'POST',
+        token: member.accessToken,
+        body: { currentPassword: 'noveheslo1', newPassword: 'noveheslo1' },
+      })
+    ).status,
+    400,
+  );
+  const boundary = 'ž'.repeat(36);
+  const overlong = `${boundary}x`;
+  assert.equal(Buffer.byteLength(boundary), 72);
+  assert.equal(Buffer.byteLength(overlong), 73);
+  const unicodeEmail = `wp-b01-utf8-${randomUUID()}@eventos.local`;
+  const unicode = await request('/auth/register', {
+    method: 'POST',
+    body: { email: unicodeEmail, name: 'Unicode', password: boundary },
+  });
+  assert.equal(unicode.status, 201);
+  extraUserIds.push(unicode.data.user.id);
+  const hashBefore = (
+    await prisma.user.findUniqueOrThrow({
+      where: { id: unicode.data.user.id },
+      select: { passwordHash: true },
+    })
+  ).passwordHash;
+  assert.equal(
+    (
+      await request('/auth/password', {
+        method: 'POST',
+        token: unicode.data.accessToken,
+        body: { currentPassword: boundary, newPassword: overlong },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await prisma.user.findUniqueOrThrow({
+        where: { id: unicode.data.user.id },
+        select: { passwordHash: true },
+      })
+    ).passwordHash,
+    hashBefore,
+  );
+  assert.equal(
+    (await request('/auth/login', { method: 'POST', body: { email: unicodeEmail, password: boundary } }))
+      .status,
+    201,
+  );
+  const replaced = await request('/auth/password', {
+    method: 'POST',
+    token: unicode.data.accessToken,
+    body: { currentPassword: boundary, newPassword: 'á'.repeat(8) },
+  });
+  assert.equal(replaced.status, 200);
+  assert.equal(
+    (await request('/auth/login', { method: 'POST', body: { email: unicodeEmail, password: boundary } }))
+      .status,
+    401,
+  );
+  assert.equal(
+    (await request('/auth/login', { method: 'POST', body: { email: unicodeEmail, password: 'á'.repeat(8) } }))
+      .status,
+    201,
+  );
+  const bcrypt = requireApi('bcryptjs');
+  const legacyEmail = `wp-b01-legacy-${randomUUID()}@eventos.local`;
+  const legacy = await prisma.user.create({
+    data: {
+      email: legacyEmail,
+      name: 'Legacy',
+      passwordHash: await bcrypt.hash(overlong, 10),
+      role: 'MEMBER',
+    },
+  });
+  extraUserIds.push(legacy.id);
+  const legacyLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: legacyEmail, password: overlong },
+  });
+  assert.equal(legacyLogin.status, 201);
+  assert.equal(
+    (
+      await request('/auth/password', {
+        method: 'POST',
+        token: legacyLogin.data.accessToken,
+        body: { currentPassword: overlong, newPassword: boundary },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await prisma.user.findUniqueOrThrow({ where: { id: legacy.id }, select: { passwordHash: true } }))
+      .passwordHash,
+    legacy.passwordHash,
   );
   const rooms = await request('/rooms?buildingCode=J&minCapacity=100', { token });
   assert.equal(rooms.status, 200);
@@ -313,6 +495,8 @@ try {
   });
   if (organizer && originalRole)
     await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  if (registeredUserId) await prisma.user.delete({ where: { id: registeredUserId } }).catch(() => undefined);
+  for (const id of extraUserIds) await prisma.user.delete({ where: { id } }).catch(() => undefined);
   if (eventId) await prisma.event.delete({ where: { id: eventId } });
   if (roomId) await prisma.room.delete({ where: { id: roomId } });
   await prisma.$disconnect();
