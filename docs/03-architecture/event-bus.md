@@ -4,17 +4,25 @@ Moduly se navzájem informují typovanými doménovými událostmi z `packages/s
 
 ## Události
 
-| Událost                | Zdroj                  | Příjemce                | Stav v zadání      |
-| ---------------------- | ---------------------- | ----------------------- | ------------------ |
-| `reservation.approved` | schvalování (B-20)     | notifikace organizátora | pojmenovaná v B-20 |
-| `reservation.rejected` | schvalování (B-20)     | notifikace organizátora | pojmenovaná v B-20 |
-| `reservation.changed`  | změna rezervace (B-21) | notifikace              | pojmenovaná v B-21 |
-| `room.blocked`         | blokace (B-22)         | notifikace organizátorů | pojmenovaná v B-22 |
-| `stag.sync.finished`   | synchronizace (I-04)   | administrace/provoz     | pojmenovaná v I-04 |
-| zrušení akce           | events (B-12)          | účastníci               | název určí B-12    |
-| posun z čekací listiny | registrations (B-14)   | účastník                | navrženo, ověřit   |
+Názvy jsou definované v konstantě `DomainEvents` (`packages/shared/src/schemas/system.ts`) a používají se přes ni, ne jako holé řetězce.
 
-Přesné názvy a tvary nese typovaný kontrakt ve `packages/shared`; tabulka je přehled.
+| Událost                  | Zdroj                  | Příjemce                                |
+| ------------------------ | ---------------------- | --------------------------------------- |
+| `reservation.created`    | rezervace (B-13)       | určí B-23                               |
+| `reservation.approved`   | schvalování (B-20)     | notifikace organizátora                 |
+| `reservation.rejected`   | schvalování (B-20)     | notifikace organizátora                 |
+| `reservation.changed`    | změna rezervace (B-21) | dotčení uživatelé, určí B-23            |
+| `reservation.cancelled`  | rezervace (B-13)       | určí B-23                               |
+| `event.updated`          | akce (B-12)            | určí B-23                               |
+| `event.cancelled`        | akce (B-12)            | dosavadní účastníci a organizátor       |
+| `room.blocked`           | blokace (B-22)         | notifikace organizátorů zasažených akcí |
+| `registration.created`   | přihlášky (B-14)       | určí B-23                               |
+| `registration.cancelled` | přihlášky (B-14)       | určí B-23                               |
+| `stag.sync.finished`     | synchronizace (I-04)   | administrace a provoz                   |
+
+- **Posun z čekací listiny nemá samostatný název události.** Vzniká jako důsledek uvolnění místa (`registration.cancelled`). Zda má vyvolat notifikaci, určí B-14 a B-23.
+- Sloupec „Příjemce“ uvádí jen to, co určují [DOMAIN](../DOMAIN.md) a zadání balíčků. Ostatní příjemce a obsah upřesní B-23.
+- Tvar nesené události (payload) nese typovaný kontrakt ve `packages/shared`; tabulka je přehled.
 
 ## Průběh
 
