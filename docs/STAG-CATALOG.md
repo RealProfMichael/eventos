@@ -1,6 +1,6 @@
 # Živý katalog STAG (WP-I-02)
 
-**Závisí na [PR #75](https://github.com/RealProfMichael/eventos/pull/75), WP-I-01. Nejdříve schválit a sloučit #75.** Navazující PR se do masteru přijímá až potom, po aktualizaci základu a opětovném ověření. Jde o katalog; import rozvrhů a LIVE pokrytí řeší I-03, admin endpointy/cron a evidence běhů I-04.
+Základ WP-I-01 byl přijat v [PR #75](https://github.com/RealProfMichael/eventos/pull/75). Katalog WP-I-02 v [PR #76](https://github.com/RealProfMichael/eventos/pull/76) je propojený s aktuálním `master` a čeká na samostatné review kolegou. Import rozvrhů a LIVE pokrytí řeší I-03, admin endpointy/cron a evidence běhů I-04.
 
 ## Spuštění
 
@@ -10,7 +10,7 @@ pnpm stag:catalog -- --buildings J
 pnpm stag:catalog -- --buildings J --apply
 ```
 
-První příkaz katalogu je náhled bez databáze. Ukáže název budovy, čas stažení a počty místností. `potentiallyEligible` znamená splnění pravidel vstupu; konečná kontrola aliasů proti celé DB proběhne při zápisu. `--apply` vyžaduje `DATABASE_URL` v prostředí nebo `apps/api/.env` a použije uložené migrace (`pnpm db:deploy`). Více budov zadej například `--buildings A,J,S`; jiné budovy se nedeaktivují. Stejnou službu mohou budoucí admin operace volat přes `StagSyncService.syncCatalog(codes)`.
+První příkaz katalogu je náhled bez databáze. Ukáže název budovy, čas stažení a počty místností. `potentiallyEligible` znamená splnění pravidel vstupu; konečná kontrola aliasů proti celé DB proběhne při zápisu. Před zápisem spusť `pnpm db:deploy` a `pnpm db:generate`. Samotný `--apply` migrace nespouští; vyžaduje připravené schéma a `DATABASE_URL` v prostředí nebo `apps/api/.env`. Více budov zadej například `--buildings A,J,S`; jiné budovy se nedeaktivují. Stejnou službu mohou budoucí admin operace volat přes `StagSyncService.syncCatalog(codes)`.
 
 ## Co se ukládá
 
