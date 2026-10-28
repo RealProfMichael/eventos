@@ -20,6 +20,8 @@ function FilterSelect({
   onChange,
   options,
   allLabel,
+  disabled = false,
+  hint,
 }: {
   id: string;
   label: string;
@@ -27,25 +29,35 @@ function FilterSelect({
   onChange: (value: string) => void;
   options: string[];
   allLabel: string;
+  /** Nabídka není k dispozici (např. nenačtený katalog), výběr je zakázaný. */
+  disabled?: boolean;
+  hint?: string;
 }) {
+  // Už vybraná hodnota musí zůstat v nabídce, i když se katalog nenačetl.
+  const shown = value && !options.includes(value) ? [value, ...options] : options;
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {label}
       </label>
-      <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? '' : v)}>
-        <SelectTrigger id={id} className="w-full">
+      <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? '' : v)} disabled={disabled}>
+        <SelectTrigger id={id} className="w-full" aria-describedby={hint ? `${id}-hint` : undefined}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map((o) => (
+          {shown.map((o) => (
             <SelectItem key={o} value={o}>
               {o}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-xs text-amber-700">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -81,6 +93,16 @@ export function RoomsPage() {
     };
   }, [allRooms.data]);
 
+  // Pomocný katalog se musí úspěšně načíst. Chybějící data nejsou prázdný katalog (žádná falešná nula).
+  const catalogReady = allRooms.isSuccess;
+  const catalogHint = allRooms.isError ? 'Nabídka není dostupná, přehled místností se nenačetl.' : undefined;
+  const roomCountLabel = (code: string) =>
+    catalogReady
+      ? `${countByBuilding.get(code) ?? 0} místností`
+      : allRooms.isError
+        ? 'počet nedostupný'
+        : 'počet se načítá…';
+
   const hasFilter = Boolean(buildingCode || type || feature || minCapacity || q);
   const resetFilters = () => {
     setBuildingCode('');
@@ -100,6 +122,21 @@ export function RoomsPage() {
             : 'Katalog UHK STAG. Aktuální dostupnost ověřujte podle pokrytí rozvrhu.'
         }
       />
+
+      {allRooms.isError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <span>
+            Nepodařilo se načíst přehled místností. Počty v kartách budov a nabídky typu a vybavení jsou
+            dočasně nedostupné, výsledky hledání níže to neovlivňuje.
+          </span>
+          <Button variant="outline" size="sm" onClick={() => allRooms.refetch()}>
+            Zkusit znovu
+          </Button>
+        </div>
+      )}
 
       {buildings.data && buildings.data.length > 0 && (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -122,9 +159,7 @@ export function RoomsPage() {
                     {b.code} <span className="font-normal text-slate-500">{b.name}</span>
                   </span>
                   {b.address && <span className="block truncate text-sm text-slate-500">{b.address}</span>}
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {countByBuilding.get(b.code) ?? 0} místností
-                  </span>
+                  <span className="mt-1 block text-xs text-slate-500">{roomCountLabel(b.code)}</span>
                 </span>
               </button>
             );
@@ -148,6 +183,8 @@ export function RoomsPage() {
           onChange={setType}
           options={types}
           allLabel="Všechny"
+          disabled={!catalogReady}
+          hint={catalogHint}
         />
         <FilterSelect
           id="room-feature"
@@ -156,6 +193,8 @@ export function RoomsPage() {
           onChange={setFeature}
           options={features}
           allLabel="Libovolné"
+          disabled={!catalogReady}
+          hint={catalogHint}
         />
         <div>
           <label htmlFor="room-capacity" className="mb-1 block text-sm font-medium">
@@ -183,7 +222,15 @@ export function RoomsPage() {
       </Card>
 
       {rooms.isLoading && <LoadingState label="Načítám místnosti…" />}
-      {rooms.error && <ErrorState error={rooms.error} onRetry={() => rooms.refetch()} />}
+      {rooms.error && (
+        <ErrorState
+          error={rooms.error}
+          onRetry={() => {
+            void rooms.refetch();
+            if (allRooms.isError) void allRooms.refetch();
+          }}
+        />
+      )}
 
       {rooms.data && rooms.data.length === 0 && (
         <EmptyState
