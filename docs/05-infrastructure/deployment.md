@@ -10,7 +10,7 @@
 | CI                  | GitHub Actions: `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 (bez nasazení, tedy bez CD)                                          |
 | Migrace             | `pnpm db:deploy` aplikuje uložené migrace; je bezpečný i opakovaně                                                                            |
 | Docker              | jen vývojová infrastruktura (DB, Mailpit, Adminer), viz [docker.md](docker.md)                                                                |
-| Kontrola zdraví API | v `main.ts` není samostatný health endpoint; dostupný je Swagger na `/api/docs`                                                               |
+| Kontrola zdraví API | veřejný `GET /api/health` (bez tokenu); při chybě DB vrací také HTTP 200, viz sekce 6                                                         |
 
 ## 2. Cílová topologie (návrh)
 
@@ -63,9 +63,11 @@ Tajné hodnoty patří do správce tajemství hostingu, ne do gitu a ne do image
 - Aplikace je bezstavová kromě databáze, takže návrat aplikace je výměna image nebo buildu.
 - Po obnově starší zálohy je třeba znovu spustit synchronizaci (viz [backup.md](backup.md)).
 
-## 6. Kontrola zdraví a provoz (návrh)
+## 6. Kontrola zdraví a provoz
 
-- Přidat jednoduchý health endpoint API (živost a dosažitelnost DB), aby ho hosting a Docker mohly volat.
+- **Existující stav:** API má veřejný `GET /api/health` (`HealthController` v `apps/api/src/modules/health/health.module.ts`, zapojený v `AppModule`). Nevyžaduje token, provede `SELECT 1` přes Prisma a vrací `{ status: 'ok', db: true, time }`.
+- **Omezení:** při chybě databáze vrací `{ status: 'degraded', db: false, time }` se stejným HTTP 200. Provozní kontrola proto musí číst tělo odpovědi, samotný kód 200 nedokazuje zdravou DB. Swagger (`/api/docs`) kontrolu dostupnosti databáze nenahrazuje.
+- **Návrh (O-01):** při nedostupné DB vracet HTTP 503 nebo přidat samostatný readiness endpoint, aby ho hosting a Docker mohly volat bez čtení těla. Dnes tomu tak není.
 - Logy do standardního výstupu, bez hesel, tokenů a obsahu zpráv.
 - Viditelnost `SyncRun` v admin UI (poslední běh, výsledek, pokrytí), viz UC10.
 

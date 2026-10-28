@@ -41,8 +41,9 @@ Z `main.ts` a dostupných podkladů **nelze potvrdit** následující opatření
 - limit velikosti těla požadavku,
 - odmítnutí startu aplikace s výchozím `JWT_SECRET` mimo vývoj,
 - zda je Swagger (`/api/docs`) v produkci chráněný nebo vypnutý (v `main.ts` je zapnutý vždy a bez omezení),
-- health endpoint,
 - logování bez hesel a tokenů.
+
+Ověřeno v kódu: API má veřejný `GET /api/health`, viz [deployment.md](deployment.md), sekce 6. Při chybě DB vrací také HTTP 200, takže stav databáze je třeba číst z těla odpovědi.
 
 ## 4. Kontrolní seznam před ostrým provozem
 
