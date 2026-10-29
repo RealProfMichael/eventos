@@ -6,6 +6,10 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 ## Začni tady
 
+Backend čtecího asistenta přes HTTP MCP a SSE je připravený; spuštění a jeho
+ověřené hranice popisuje [AI agent](docs/AI-AGENT.md). Pro živý model potřebuje
+lokální klíč. Webový chat a potvrzované zápisy zůstávají samostatnými balíčky.
+
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
 3. Vyber [pracovní balíček](docs/BACKLOG.md) a jeho [GitHub Issue](https://github.com/RealProfMichael/eventos/issues).
@@ -75,7 +79,7 @@ Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad M
 pnpm check
 ```
 
-Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech čtyř balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
+Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech pěti balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění, souběh rezervací a backend AI přes HTTP MCP proti PostgreSQL 17. AI provider v CI je řízený, nikoliv živý model. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
 
 ## Mapa repozitáře
 
@@ -88,6 +92,7 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `apps/api/prisma/`           | model, verzované migrace a demo seed                      |
 | `apps/mcp/src/tools/`        | nástroje nad REST API, bez přímého přístupu do DB         |
 | `packages/shared/src/`       | Zod kontrakty, typy, časové funkce, doménové události     |
+| `packages/ai-core/src/`      | serverové jádro asistenta a adaptér modelu pro API i PoC  |
 | `scripts/work-packages.json` | jediný zdroj pracovních balíčků                           |
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |

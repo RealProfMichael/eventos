@@ -612,11 +612,11 @@ MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule exist
 
 ## WP-A-11
 
-**Backend AI modul – agent + MCP klient + streaming** · ai · M · planned
+**Backend AI modul – agent + MCP klient + streaming** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE dle AiStreamEventSchema. Každý požadavek vlastní klient/token, timeout a limit tool kroků. Read-only dotaz umí pracovat s coverage a vysvětlit skutečná data. Zápisy pouze přes návrhy AiAction.
+Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Sdílené jádro a Gemini adaptér navazují na PoC #79. Řízené HTTP/MCP/REST/DB integrace; živé ověření s klíčem a přijetí závislostí zbývají. Viz docs/AI-AGENT.md. Zápisy a webový panel zůstávají jiným balíčkům.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -648,11 +648,11 @@ AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsl
 
 ## WP-A-13
 
-**Systémový prompt a práce s časem** · ai · S · planned
+**Systémový prompt a práce s časem** · ai · S · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Čeština, dnešní datum a týden v promptu, převod „ve středu 13–16“ na ISO interval, pravidla (zápis jen s potvrzením). Sada testovacích dotazů.
+Český časový kontext a aktuální týden se připojují k HTTP agentovi při každém dotazu. Lokální resolve_local_time validuje upřesněný jednodenní termín přes shared převod do UTC a odmítá nejasné DST hodiny. Hraniční unit testy a řízená MCP/REST integrace; živé české dotazy s vlastním klíčem čekají na ověření. Viz docs/AI-TIME.md a docs/AI-AGENT.md.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

@@ -23,6 +23,8 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@eventos/ai-core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.17.0",
     "@eventos/shared": "workspace:*",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",

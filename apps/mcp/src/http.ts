@@ -21,7 +21,7 @@ function pathname(url: string | undefined): string {
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {
-  if (res.headersSent) return;
+  if (res.headersSent || res.destroyed) return;
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(JSON.stringify(body));
 }
@@ -68,7 +68,9 @@ async function handleMcp(
     sendJson(res, 401, { error: 'Chybí Bearer token' });
     return;
   }
-  const api = EventosApiClient.forBearer(baseUrl, token);
+  const controller = new AbortController();
+  res.once('close', () => controller.abort());
+  const api = EventosApiClient.forBearer(baseUrl, token, controller.signal);
   const auth = await authenticate(api);
   if (auth !== 'ok') {
     sendJson(res, auth === 'unauthorized' ? 401 : 503, {
@@ -111,10 +113,9 @@ export function startMcpHttp({
       const bound = server.address();
       const boundPort = bound && typeof bound === 'object' ? bound.port : port;
       await handleMcp(req, res, baseUrl, allowedOriginsFor(boundPort, allowedOrigins));
-    } catch (error) {
+    } catch {
       console.error('[eventos-mcp] HTTP požadavek selhal');
       sendJson(res, 500, { error: 'MCP požadavek selhal' });
-      if (error instanceof Error) console.error(error.message);
     }
   });
   return new Promise((resolve, reject) => {

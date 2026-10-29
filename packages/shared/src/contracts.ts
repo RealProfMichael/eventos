@@ -263,7 +263,7 @@ export const ApiContracts: readonly Contract[] = [
     request: AiChatRequestSchema,
     response: AiStreamEventSchema,
     streaming: true,
-    workPackage: 'A-11',
+    status: 200,
   },
   { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, workPackage: 'A-21' },
   { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, workPackage: 'A-21' },

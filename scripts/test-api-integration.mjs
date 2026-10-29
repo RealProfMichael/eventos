@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
+import { verifyAiHttp } from './ai-http-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -23,6 +24,7 @@ const env = {
   DATABASE_URL: testUrl,
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
+  GOOGLE_GENERATIVE_AI_API_KEY: '',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
@@ -482,6 +484,7 @@ try {
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
   await verifyAiPoc({ root, base, token, prisma, request });
+  await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
   );

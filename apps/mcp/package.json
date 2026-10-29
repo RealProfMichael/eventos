@@ -19,6 +19,7 @@
     "inspect": "pnpm dlx @modelcontextprotocol/inspector node --env-file-if-exists=.env dist/server.js"
   },
   "dependencies": {
+    "@eventos/ai-core": "workspace:*",
     "@eventos/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.17.0",
     "zod": "^3.25.0"
