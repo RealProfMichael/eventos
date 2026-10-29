@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
+import { verifyCatalog } from './catalog-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -106,6 +107,7 @@ try {
   assert.equal(login.status, 201);
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
+  await verifyCatalog({ prisma, request, token, shared });
   assert.equal((await request('/rooms')).status, 401);
   assert.equal(
     (

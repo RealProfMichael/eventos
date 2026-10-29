@@ -14,16 +14,28 @@ export const catalogHandlers = [
     if (!parsed.success)
       return HttpResponse.json({ statusCode: 400, message: 'Neplatný filtr' }, { status: 400 });
     const q = parsed.data;
+    const search = q.q?.trim().toLowerCase();
     return HttpResponse.json(
-      rooms.filter(
-        (r) =>
-          (!q.buildingId || r.buildingId === q.buildingId) &&
-          (!q.buildingCode || r.buildingCode === q.buildingCode) &&
-          (!q.minCapacity || r.capacity >= q.minCapacity) &&
-          (!q.type || r.type.toLowerCase() === q.type.toLowerCase()) &&
-          (!q.feature || r.features.includes(q.feature)) &&
-          (!q.q || `${r.code} ${r.note}`.toLowerCase().includes(q.q.toLowerCase())),
-      ),
+      rooms
+        .filter(
+          (r) =>
+            r.isActive &&
+            (!q.buildingId || r.buildingId === q.buildingId) &&
+            (!q.buildingCode || r.buildingCode === q.buildingCode) &&
+            (!q.minCapacity || r.capacity >= q.minCapacity) &&
+            (!q.type || r.type.toLowerCase() === q.type.toLowerCase()) &&
+            (!q.feature || r.features.includes(q.feature)) &&
+            (!search ||
+              [
+                r.code,
+                r.note,
+                r.type,
+                r.department,
+                r.buildingCode,
+                buildings.find((b) => b.id === r.buildingId)?.name,
+              ].some((value) => value?.toLowerCase().includes(search))),
+        )
+        .sort((a, b) => a.capacity - b.capacity || a.code.localeCompare(b.code)),
     );
   }),
   http.get('*/api/rooms/:id', ({ params, request }) => {
