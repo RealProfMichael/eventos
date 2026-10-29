@@ -55,6 +55,10 @@ DB dovolí jen jeden running běh orchestrace. Jeho lease platí 120 sekund a pr
 
 Graceful shutdown zneplatní vlastní běhy a počká na jejich ukončení; Prisma odpojí DB až v pozdějším onApplicationShutdown. Tvrdé ukončení pokryje vypršení lease. Jednotlivé diagnostické CLI importy z I-02/I-03 mají vlastní resource zámky, ale **nevytvářejí SyncRun**; pro řízenou ukázku používej admin API a současně nepouštěj seed ani samostatné CLI importy.
 
+Samostatné `stag:catalog --apply` a `stag:schedule --apply` nevstupují do orchestrace ani její ochrany jednoho běhu. Mohou proto běžet souběžně s admin/cron synchronizací. Společné katalogové a `room:<id>` zámky chrání databázové zápisy; starší podklad může po čekání skončit `STALE_SNAPSHOT`. Pro přehlednou diagnostiku používej jednu cestu spuštění a s dokončením běhu vyčkej před dalším ručním importem.
+
+Katalog při nejednoznačné externí identitě deaktivuje jen reprezentace STAG. Záznamy LOCAL, včetně jejich aktivity, nepřepisuje; jejich identitu a dostupnost musí správce spravovat samostatně. Deaktivace STAG místnosti nemaže její rezervace. Samotný katalogový report neobsahuje seznam zasažených rezervací; až řízený běh I-04 ho doplní do `stats.affectedReservationIds`. Upozornění uživatelům stále vyžaduje navazující notifikační balíček.
+
 Dokončení a podklad události `stag.sync.finished` se uloží **před emitováním**. `stats.eventPending` uchová potřebu odeslání při pádu nebo chybě posluchače; další údržba ho zopakuje. Událost má stabilní ID `stag-sync:<runId>`, obsahuje ID běhu, místností a dotčených rezervací. **Doručení se může opakovat; posluchači musí být idempotentní.** Posluchač má limit 5 sekund. Není to záruka SMTP doručení; tu řeší B-23. Událost po přerušeném běhu vychází z posledního uloženého checkpointu. Žádná doménová událost se neodvozuje z vrácené transakce.
 
 ## Ověření a mock
