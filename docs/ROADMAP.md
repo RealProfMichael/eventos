@@ -23,10 +23,10 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | ------------------------------- | ------ | ------------------------------------------------------------------ | ------------------------------------------------------------ |
 | [WP-D-01](BACKLOG.md#wp-d-01)   | doc    | Business popis problému, cílové skupiny, persony                   | —                                                            |
 | [WP-D-02](BACKLOG.md#wp-d-02)   | doc    | Big Picture modulu                                                 | [WP-D-01](BACKLOG.md#wp-d-01)                                |
-| [WP-D-03](BACKLOG.md#wp-d-03)   | doc    | Use casy – seznam a detailní design (scénáře, wireframy)           | [WP-D-01](BACKLOG.md#wp-d-01)                                |
-| [WP-D-04](BACKLOG.md#wp-d-04)   | doc    | Popis architektury (C4) a ADR                                      | —                                                            |
-| [WP-D-05](BACKLOG.md#wp-d-05)   | doc    | Datový model (ERD + popis entit)                                   | —                                                            |
-| [WP-D-06](BACKLOG.md#wp-d-06)   | doc    | Návrh infrastruktury                                               | —                                                            |
+| [WP-D-03](BACKLOG.md#wp-d-03)   | doc    | ✓ Use casy – seznam a detailní design (scénáře, wireframy)         | [WP-D-01](BACKLOG.md#wp-d-01)                                |
+| [WP-D-04](BACKLOG.md#wp-d-04)   | doc    | ✓ Popis architektury (C4) a ADR                                    | —                                                            |
+| [WP-D-05](BACKLOG.md#wp-d-05)   | doc    | ✓ Datový model (ERD + popis entit)                                 | —                                                            |
+| [WP-D-06](BACKLOG.md#wp-d-06)   | doc    | ✓ Návrh infrastruktury                                             | —                                                            |
 | [WP-I-01](BACKLOG.md#wp-i-01)   | int    | Review: STAG klient (typované volání, retry, limit souběhu, cache) | —                                                            |
 | [WP-I-02](BACKLOG.md#wp-i-02)   | int    | Import budov a místností ze STAG                                   | [WP-I-01](BACKLOG.md#wp-i-01)                                |
 | [WP-I-03](BACKLOG.md#wp-i-03)   | int    | Import rozvrhů a materializace výskytů (ScheduleOccurrence)        | [WP-I-02](BACKLOG.md#wp-i-02)                                |
