@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 /** Exercise catalogue filters through HTTP against real PostgreSQL, with isolated test data. */
-export async function verifyCatalog({ prisma, request, token, shared }) {
+export async function verifyCatalogSearch({ prisma, request, token, shared }) {
   const building = await prisma.building.create({
     data: { code: `CAT-${randomUUID()}`, name: 'Catalogue Search Campus', source: 'LOCAL' },
   });
