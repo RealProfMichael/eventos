@@ -34,6 +34,8 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 
 Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
 
+Pravidla textového hledání a kombinování filtrů popisuje [návod ke katalogu](docs/CATALOG.md).
+
 ## Plný lokální režim: skutečné API a databáze
 
 Navíc potřebuješ běžící Docker Desktop. Používají se porty 5432, 1025, 8025 a 8080; případné kolize vyřeš podle [infrastruktury](docs/05-infrastructure/README.md).
@@ -90,6 +92,6 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
-[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [Filtry katalogu](docs/CATALOG.md) · [STAG klient a živé ověření](docs/STAG-CLIENT.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient a živé ověření](docs/STAG-CLIENT.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
 
 Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.
