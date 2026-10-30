@@ -2,6 +2,15 @@
 
 Vývojový postup je v [README](../../README.md). Node 24 a pnpm 10.34.6 jsou společné pro Windows i CI. Docker Compose obsahuje PostgreSQL 17, Mailpit a Adminer, všechny hostitelské porty pouze na localhostu. API a web běží lokálně, produkční Docker balíček O-01 zůstává plánovaný.
 
+| Dokument                           | Obsah                                                            |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| tento soubor                       | přehled vývojového postupu, konfigurace, integračních testů a CI |
+| [environments.md](environments.md) | prostředí, nastavovací skripty a proměnné API, MCP a webu        |
+| [docker.md](docker.md)             | služby, porty, svazky a příkazy vývojového compose               |
+| [deployment.md](deployment.md)     | návrh nasazení, migrace, návrat a kontrola zdraví (O-01)         |
+| [security.md](security.md)         | doložený stav zabezpečení a věci k ověření v kódu                |
+| [backup.md](backup.md)             | návrh zálohování a obnovy databáze                               |
+
 ## Konfigurace
 
 `setup:mock` nastaví web `.env.local` na mock. `setup:full` nastaví skutečné API a vytvoří chybějící API/MCP `.env`. Vlastní soubory se neposílají do GitHubu. `.env.example` dokumentuje proměnné; dev JWT secret a hesla jsou jen lokální demo. Pro reálné nasazení vytvoř vlastní secret, role a hesla, omez přístupy, připrav TLS a zálohy.

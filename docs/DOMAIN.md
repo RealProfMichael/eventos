@@ -16,7 +16,7 @@ Zrušenou akci dále vidí vlastník/admin a její dosavadní účastníci, aby 
 
 V API a DB ukládáme UTC, UI zobrazuje `Europe/Prague`. Interval je **[začátek, konec)** a začátek je vždy před koncem. Rezervace končící ve 14:00 nekoliduje s jinou začínající ve 14:00. PATCH nejprve sloučí nové hranice s uloženými a ověří celý výsledný interval.
 
-STAG poskytuje výuku, jednorázové rezervace, zkoušky a blokace R/J/Z/G. `roakIdno` i semestr mohou být null; identifikátor zdrojové položky je `sourceKey`. Záznam se zrušením `nekonaSe` se nematerializuje. Jednorázový výskyt může mít `datum` nebo `tydenZkr=J` a shodné `datumOd/datumDo`. Neznámé opakování je chyba importu, nesmí zmizet jako údajné volno.
+STAG poskytuje výuku, jednorázové rezervace, zkoušky a blokace R/J/Z/G/B. Druh B (`typAkce=Blokace`) byl ověřen živým čtením 19. 10. 2026 a nesmí se odfiltrovat; regresní vzorek je ve `fixtures/stag/edge-cases/room-block.json`. `roakIdno` i semestr mohou být null; identifikátor zdrojové položky je `sourceKey`. Záznam se zrušením `nekonaSe` se nematerializuje. Jednorázový výskyt může mít `datum` nebo `tydenZkr=J` a shodné `datumOd/datumDo`. Neznámé opakování je chyba importu, nesmí zmizet jako údajné volno.
 
 Pokrytí se eviduje pro každou místnost (`coveredFrom`, `coveredTo`, `syncedAt`, `source`). Interval musí být celý uvnitř ověřeného období. LIVE data starší 24 hodin jsou neověřená; FIXTURE je přiznaný offline režim v daném období, nikoli aktuální stav univerzity. Místnost bez rozvrhu může být v katalogu, ale nelze ji označit jako volnou. Vyhledávání i rezervace vrátí `UNVERIFIED_SCHEDULE` se srozumitelným důvodem.
 

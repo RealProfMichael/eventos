@@ -65,7 +65,7 @@ pnpm build
 pnpm mcp:stdio
 ```
 
-Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. MCP HTTP transport a agent mají vlastní balíčky A-22/A-11; `--http` zatím jasně oznámí chybějící implementaci a skončí s chybovým kódem. Viz [architektura a MCP](docs/ARCHITECTURE.md).
+Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. HTTP režim pro externího klienta je `pnpm mcp:http`: endpoint `http://127.0.0.1:3001/mcp` a hlavička `Authorization: Bearer <token>`. Demo účet se v HTTP režimu nepoužije. Agent má vlastní balíček A-11. Viz [architektura a MCP](docs/ARCHITECTURE.md).
 
 ## Kontrola před PR
 
@@ -90,6 +90,6 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
-[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient a živé ověření](docs/STAG-CLIENT.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
 
 Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.
