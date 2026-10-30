@@ -587,8 +587,8 @@
       "size": "M",
       "title": "Chat panel na FE (UC7)",
       "depends": ["A-11"],
-      "desc": "AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).",
-      "state": "planned",
+      "desc": "Implementovaný AiChatPanel nad existujícím SSE kontraktem: vlastní useAiChat, postupné zprávy, nástroje a validované karty, coverage, stop/reset, izolace účtů a klávesnice. DOM a transportní testy i vybraný živý browser scénář ověřeny; přijetí backendu a nezávislé review zbývají. Volba vlastního hooku oproti původně navrženému useChat je popsaná k review v docs/AI-CHAT.md.",
+      "state": "review",
       "paths": ["apps/web/src/features/ai-chat/", "apps/api/src/modules/ai/"],
       "acceptance": [
         "AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).",

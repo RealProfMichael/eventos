@@ -15,7 +15,7 @@ flowchart LR
   R --> N[Notifikace / Mailpit]
 ```
 
-Čtecí backendový agent nyní používá vlastní HTTP MCP a posílá SSE události; stav, konfigurace a omezení jsou v [návodu AI agenta](AI-AGENT.md). Webový chat a potvrzované zápisy jsou stále plánované. MCP má šest čtecích nástrojů včetně dostupnosti a konfliktů; obsazenost vrací coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
+Čtecí backendový agent nyní používá vlastní HTTP MCP a posílá SSE události; stav, konfigurace a omezení jsou v [návodu AI agenta](AI-AGENT.md). [Webový chat](AI-CHAT.md) tento kontrakt průběžně čte a zobrazuje validované výsledky nástrojů. Potvrzované zápisy zůstávají dalším balíčkům. MCP má šest čtecích nástrojů včetně dostupnosti a konfliktů; obsazenost vrací coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
 
 Čtecí stdio nyní zahrnuje také `search_rooms`, `find_available_rooms` a `check_conflicts`. [A-01 PoC](AI-POC.md) propojuje v terminálu vyměnitelný LLM adapter s těmito nástroji; výpis budov i hledání dostupnosti byly 21. 10. 2026 živě ověřeny vlastním klíčem. Tarif a projektové kvóty ještě musí potvrdit vlastník. Jde o samostatný experiment; nemění cílovou HTTP architekturu a nepřebírá čekající implementaci #70. Rozhodnutí a hranice popisuje [ADR-008](adr/008-llm-read-poc.md). Čísla ADR-002 až ADR-007 používá souběžná dokumentace v #74.
 

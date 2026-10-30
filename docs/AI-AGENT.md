@@ -3,7 +3,8 @@
 Backend přijímá přihlášený `POST /api/ai/chat` a posílá události SSE podle
 `AiStreamEventSchema`. Je čtecí: hledá místnosti, ověřuje konflikty a vysvětluje
 data. Endpointy potvrzení změn nadále patří A-21 a vracejí 501. Chatovací panel
-ve webu patří A-12 a zatím zůstává zástupný; backend lze použít přes příkaz níže.
+ve webu patří A-12 a je propojený v navazující implementaci [webového chatu](AI-CHAT.md);
+backend lze také použít přes příkaz níže.
 
 ## Jak tok funguje
 
@@ -146,5 +147,5 @@ závislostí A-01/A-10/A-22, review a návaznost na rozpracovaný PoC #79.
 
 Protokol providera vychází z [oficiálního streamGenerateContent API](https://ai.google.dev/api/generate-content#method:-models.streamgeneratecontent)
 a [dokumentace function calling](https://ai.google.dev/gemini-api/docs/function-calling).
-Původní PoC běží dál přes `pnpm ai:poc`. Webový panel A-12 a potvrzované zápisy
-A-20/A-21/A-23 jsou samostatné úkoly.
+Původní PoC běží dál přes `pnpm ai:poc`. Webový panel A-12 je samostatný balíček
+nad tímto backendem; potvrzované zápisy A-20/A-21/A-23 zůstávají dalším úkolům.

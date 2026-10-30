@@ -2,13 +2,14 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, šest čtecích MCP nástrojů a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. [Místní AI PoC](docs/AI-POC.md) byl živě ověřen vlastním Gemini klíčem pro výpis budov a hledání dostupnosti; tarif a kvóty musí ještě potvrdit vlastník. Živá synchronizace STAG, zápisy a AI chat v aplikaci jsou další práce v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, šest čtecích MCP nástrojů a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. [Webový čtecí AI chat](docs/AI-CHAT.md) je propojený s backendem a vybranými scénáři skutečného Gemini; tarif a kvóty musí potvrdit vlastník. Živá synchronizace STAG a zápisy jsou další práce v [plánu](docs/ROADMAP.md).
 
 ## Začni tady
 
 Backend čtecího asistenta přes HTTP MCP a SSE je připravený; spuštění a jeho
 ověřené hranice popisuje [AI agent](docs/AI-AGENT.md). Pro živý model potřebuje
-lokální klíč. Webový chat a potvrzované zápisy zůstávají samostatnými balíčky.
+lokální klíč. Propojený [webový chat](docs/AI-CHAT.md) nabízí postupné odpovědi
+a výsledky nástrojů; potvrzované zápisy zůstávají samostatnými balíčky.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
