@@ -95,6 +95,9 @@ konverzace, nikoliv klíč nebo přihlašovací token.
 - Výchozí limity: 60 sekund na dotaz, 4 modelová kola, 8 volání nástrojů,
   20 sekund provider, 15 sekund MCP, 128 KiB na výsledek nástroje, 256 KiB
   odpověď providera a 512 KiB veřejný výstup. Bez automatických retry.
+- Při pomalém klientovi čekání na uvolnění výstupu respektuje také deadline AI
+  požadavku. Každé blokované odeslání, včetně závěrečného `error`/`done`, má navíc
+  limit 5 sekund; po jeho překročení se přenos ukončí a uvolní se posluchače.
 - `AI_TIMEOUT_MS` (1000–120000), `AI_MAX_STEPS` (1–8), `AI_MAX_TOOL_CALLS` (1–16)
   a `AI_MAX_CONCURRENT` (1–16) jsou validované při startu. Základní hodnoty jsou
   v `.env.example`. Na uživatele běží nanejvýš jeden dotaz současně.
