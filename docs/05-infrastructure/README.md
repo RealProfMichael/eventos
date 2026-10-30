@@ -38,6 +38,8 @@ Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zák
 
 ## CI a provoz
 
+Průběžný browser smoke Q-03 spouští `pnpm test:e2e`: celou integrační sadu a následně Chromium proti témuž API/DB bez MSW a LLM. Instalace prohlížeče, scénáře, reporty a dosud chybějící zápisové kroky jsou v [návodu E2E](../../tests/e2e/README.md). Dokončení celého Q-03 nadále závisí na FE-11 a dalších potřebných službách.
+
 GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
 
 Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.

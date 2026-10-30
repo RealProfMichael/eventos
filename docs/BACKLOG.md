@@ -970,7 +970,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `scripts/test-api-integration.mjs`, `playwright.config.mjs`, `tests/e2e/`.
 
 **Dokončit po:** [WP-FE-11](BACKLOG.md#wp-fe-11).
 

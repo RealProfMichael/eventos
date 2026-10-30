@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/coverage/**',
       '**/.turbo/**',
+      'playwright-report/**',
+      'test-results/**',
       'apps/web/public/mockServiceWorker.js',
       'fixtures/**',
     ],
@@ -24,7 +26,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'apps/mcp/**/*.ts', 'scripts/**/*.mjs', 'packages/**/*.ts'],
+    files: [
+      'apps/api/**/*.ts',
+      'apps/mcp/**/*.ts',
+      'scripts/**/*.mjs',
+      'packages/**/*.ts',
+      'tests/**/*.mjs',
+      'playwright.config.mjs',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

@@ -28,6 +28,7 @@
     "mcp:stdio": "pnpm --filter @eventos/mcp start:stdio",
     "mcp:http": "pnpm --filter @eventos/mcp start:http",
     "test:integration": "pnpm --filter @eventos/api test:integration",
+    "test:e2e": "pnpm --filter @eventos/api test:integration --browser-smoke",
     "stag:probe": "pnpm --filter @eventos/api stag:probe",
     "plan:check": "node scripts/project-plan.mjs --check",
     "plan:generate": "node scripts/project-plan.mjs --write",
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@playwright/test": "^1.64.1",
     "eslint": "^9.20.0",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-react-hooks": "^5.1.0",

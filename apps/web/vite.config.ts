@@ -11,6 +11,6 @@ export default defineConfig({
   server: {
     port: 5173,
     // Požadavky na /api jdou na backend → žádné CORS starosti při vývoji.
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': process.env.EVENTOS_API_PROXY ?? 'http://localhost:3000' },
   },
 });

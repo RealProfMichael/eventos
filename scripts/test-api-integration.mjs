@@ -483,6 +483,17 @@ try {
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
   );
+  if (process.argv.includes('--browser-smoke')) {
+    // Reuse this isolated DB and the actual API, after mutations/role checks have finished.
+    const beforeSmoke = await count();
+    execFileSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'], {
+      cwd: root,
+      env: { ...env, SMOKE_API_URL: base.replace(/\/api$/, '') },
+      stdio: 'inherit',
+      timeout: 240_000,
+    });
+    assert.deepEqual(await count(), beforeSmoke, 'Současný UI smoke nesmí vytvářet akce ani rezervace.');
+  }
 } finally {
   if (mcp) await mcp.close();
   child.kill();
