@@ -70,6 +70,8 @@ export async function verifyQ02Http(context) {
         assert.equal(saved.eventId, events[winnerIndex].id);
         assert.equal(saved.roomId, room.id);
         assert.equal(saved.requestedById, events[winnerIndex].organizerId);
+        assert.equal(Date.parse(saved.startsAt), startsAt.getTime());
+        assert.equal(Date.parse(saved.endsAt), endsAt.getTime());
         assert.equal(saved.status, requiresApproval ? 'PENDING' : 'CONFIRMED');
         shared.ApiErrorSchema.parse(responses[1 - winnerIndex].data);
         const rows = await prisma.reservation.findMany({ where: { roomId: room.id } });
@@ -134,6 +136,12 @@ export async function verifyQ02Http(context) {
         const cancelled = await request(`${registrationPath}/me`, { method: 'DELETE', token: winner.token });
         status(cancelled, 200, 'B-14 unregister');
         assert.equal(shared.RegistrationSchema.parse(cancelled.data).status, 'CANCELLED');
+        const afterCancellation = await prisma.registration.findMany({ where: { eventId: event.id } });
+        assert.deepEqual(
+          afterCancellation.map((row) => row.status).sort(),
+          ['CANCELLED', 'REGISTERED'],
+          'Cancellation/promotion must persist without overbooking.',
+        );
         assert.equal(
           (
             await prisma.registration.findUniqueOrThrow({
