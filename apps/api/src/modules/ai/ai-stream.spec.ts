@@ -34,4 +34,33 @@ describe('AI SSE writer', () => {
     expect(aiErrorMessage(new Error('https://upstream/?key=secret Bearer token'))).not.toContain('secret');
     expect(aiErrorMessage(new Error('private stack'))).not.toContain('private stack');
   });
+
+  it('uses the AI request deadline while the connected client stops reading', async () => {
+    const request = new AbortController();
+    const response = Object.assign(new EventEmitter(), { destroyed: false, write: () => false });
+    const emit = createAiStreamWriter(response as unknown as Response, new AbortController().signal);
+    const pending = emit({ type: 'text', delta: 'waiting' }, request.signal);
+    expect(response.listenerCount('drain')).toBe(1);
+    request.abort(new DOMException('AI deadline', 'TimeoutError'));
+    await expect(pending).rejects.toThrow();
+    expect(response.listenerCount('drain')).toBe(0);
+    expect(response.listenerCount('error')).toBe(0);
+  });
+
+  it('bounds terminal event delivery even without a request deadline', async () => {
+    // AbortSignal.timeout uses native timers; stub its signal instead of waiting five seconds.
+    const deadline = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    try {
+      const response = Object.assign(new EventEmitter(), { destroyed: false, write: () => false });
+      const emit = createAiStreamWriter(response as unknown as Response, new AbortController().signal);
+      const pending = emit({ type: 'error', message: 'Požadavek se nepodařilo dokončit.' });
+      expect(timeout).toHaveBeenCalledWith(5000);
+      deadline.abort(new DOMException('Slow client', 'TimeoutError'));
+      await expect(pending).rejects.toThrow();
+      expect(response.listenerCount('drain')).toBe(0);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
 });

@@ -28,7 +28,7 @@ export class AiService implements OnModuleDestroy {
     token: string,
     body: AiChatRequest,
     signal: AbortSignal,
-    emit: (event: AiStreamEvent) => Promise<void>,
+    emit: (event: AiStreamEvent, signal: AbortSignal) => Promise<void>,
   ) {
     const controller = new AbortController();
     this.active.add(controller);
@@ -51,7 +51,7 @@ export class AiService implements OnModuleDestroy {
         now: new Date(),
         systemSuffix:
           '\nPro převod upřesněného místního termínu použij resolve_local_time; jeho startsAt/endsAt potom předej do nástroje dostupnosti. Historie rozhovoru není aktuální důkaz volného termínu; dostupnost vždy znovu ověř nástrojem.',
-        onEvent: emit,
+        onEvent: (event) => emit(event, abort),
       });
       abort.throwIfAborted();
       handle.release({ message: body.message, answer: result.text });

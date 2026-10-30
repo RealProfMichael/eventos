@@ -6,8 +6,9 @@ import { AiStreamEventSchema, type AiStreamEvent } from '@eventos/shared';
 export function createAiStreamWriter(response: Response, signal: AbortSignal) {
   let bytes = 0;
   let done = false;
-  return async (event: AiStreamEvent) => {
-    signal.throwIfAborted();
+  return async (event: AiStreamEvent, requestSignal?: AbortSignal) => {
+    const abort = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal;
+    abort.throwIfAborted();
     if (done || response.destroyed) throw new AssistantError('AI_CANCELLED');
     const value = AiStreamEventSchema.parse(event);
     const frame = `data: ${JSON.stringify(value)}\n\n`;
@@ -16,7 +17,10 @@ export function createAiStreamWriter(response: Response, signal: AbortSignal) {
       if (bytes > 512 * 1024) throw new AssistantError('AI_OUTPUT_TOO_LARGE');
     }
     done = value.type === 'done';
-    if (!response.write(frame)) await once(response, 'drain', { signal });
+    if (!response.write(frame))
+      await once(response, 'drain', {
+        signal: AbortSignal.any([abort, AbortSignal.timeout(5000)]),
+      });
   };
 }
 
