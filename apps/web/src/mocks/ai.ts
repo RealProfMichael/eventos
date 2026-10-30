@@ -34,12 +34,19 @@ export const aiHandlers = [
       { type: 'done', conversationId },
     ].map((event) => AiStreamEventSchema.parse(event));
     const encoder = new TextEncoder();
+    let cancelled = false;
     return new HttpResponse(
       new ReadableStream({
-        start(controller) {
-          for (const event of events)
+        async start(controller) {
+          for (const event of events) {
+            await new Promise((done) => setTimeout(done, 45));
+            if (cancelled) return;
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+          }
           controller.close();
+        },
+        cancel() {
+          cancelled = true;
         },
       }),
       { headers: { 'Content-Type': 'text/event-stream' } },
