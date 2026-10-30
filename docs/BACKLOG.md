@@ -616,7 +616,7 @@ MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule exist
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Sdílené jádro a Gemini adaptér navazují na PoC #79. Řízené HTTP/MCP/REST/DB integrace; živé ověření s klíčem a přijetí závislostí zbývají. Viz docs/AI-AGENT.md. Zápisy a webový panel zůstávají jiným balíčkům.
+Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Sdílené jádro a Gemini adaptér navazují na PoC #79. Řízené HTTP/MCP/REST/DB integrace i vybrané živé Gemini dotazy ověřeny; přijetí závislostí a review zbývají. Viz docs/AI-AGENT.md a docs/AI-LIVE-VERIFICATION.md. Zápisy a webový panel zůstávají jiným balíčkům.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -652,7 +652,7 @@ AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsl
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Český časový kontext a aktuální týden se připojují k HTTP agentovi při každém dotazu. Lokální resolve_local_time validuje upřesněný jednodenní termín přes shared převod do UTC a odmítá nejasné DST hodiny. Hraniční unit testy a řízená MCP/REST integrace; živé české dotazy s vlastním klíčem čekají na ověření. Viz docs/AI-TIME.md a docs/AI-AGENT.md.
+Český časový kontext a aktuální týden se připojují k HTTP agentovi při každém dotazu. Lokální resolve_local_time validuje upřesněný jednodenní termín přes shared převod do UTC a odmítá nejasné DST hodiny. Hraniční unit testy, řízená MCP/REST integrace i vybrané živé české dotazy ověřeny; přijetí a review zbývají. Viz docs/AI-TIME.md a docs/AI-LIVE-VERIFICATION.md.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

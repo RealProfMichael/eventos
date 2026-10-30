@@ -47,6 +47,7 @@ clock, český den, UTC/místní půlnoc, hranice týdne, měsíce a roku, přes
 obě změny času, prompt obnovený po půlnoci a neplatné či neúplné vstupy.
 
 Časový kontext je nyní připojený k [HTTP agentovi](AI-AGENT.md); jeho lokální
-nástroj `resolve_local_time` používá stejnou validaci. Celý WP-A-13 čeká na
-závěrečné živé ověření českých dotazů a přijetí společně s A-11. Automatické
-testy s řízeným modelem nejsou důkazem chování živého modelu.
+nástroj `resolve_local_time` používá stejnou validaci. Vybrané české dotazy prošly
+[živým ověřením](AI-LIVE-VERIFICATION.md), včetně upřesnění středy a shody s REST.
+Celý WP-A-13 čeká na přijetí společně s A-11 a review. Automatické testy s řízeným
+modelem nejsou důkazem chování živého modelu.

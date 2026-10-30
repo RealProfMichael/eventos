@@ -134,10 +134,11 @@ limit kroků, kvótu providera a zrušení rozpracované odpovědi.
 Testovací preload přesměruje pouze Google URL v odděleném testovacím procesu;
 produkce nemá přepínač na falešného providera. Původní stdio PoC integrace zůstává.
 
-Tyto testy **neověřují živý Gemini model ani tarif**. V této implementaci nebyl
-k dispozici klíč. Před finálním přijetím A-11/A-13 ověř živý dotaz s vlastním
-klíčem, správné doptání na nejasnou středu, převod českého času a shodu s ručním
-hledáním. Zapiš pouze výsledek a model, bez klíče. Zohledni také přijetí
+Tyto automatické testy **neověřují živý Gemini model ani tarif**. Samostatné
+[živé ověření z 30. 10. 2026](AI-LIVE-VERIFICATION.md) prošlo pro katalog,
+doptání na nejasnou středu, převod českého času a shodu s ručním hledáním.
+Záznam uvádí také nález, opravu promptu a meze tohoto ověření. Při opakování
+zapisuj pouze výsledek a model, bez klíče. Před přijetím zohledni také přijetí
 závislostí A-01/A-10/A-22, review a návaznost na rozpracovaný PoC #79.
 
 Protokol providera vychází z [oficiálního streamGenerateContent API](https://ai.google.dev/api/generate-content#method:-models.streamgeneratecontent)
