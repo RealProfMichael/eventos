@@ -14,7 +14,7 @@ Postup přípravy PostgreSQL je v [infrastruktuře](../../docs/05-infrastructure
 
 `q02-storage.mjs` rozšiřuje existující migrace/seed/auth/RBAC/availability/MCP ověření, které se spouští i v CI:
 
-- Dva souběžné skutečné SQL inserty pro PENDING/PENDING, CONFIRMED/CONFIRMED a PENDING/CONFIRMED: právě jeden vítěz a poražený výhradně kvůli `Reservation_no_active_overlap`. Obě události jsou odlišné, místnost a termín stejné.
+- Dva souběžné skutečné SQL inserty pro PENDING/PENDING, CONFIRMED/CONFIRMED a PENDING/CONFIRMED: právě jeden vítěz, poražený skončí exclusion chybou nebo PostgreSQL deadlockem `40P01`. Po dokončení obou operací se odmítnutý insert zopakuje a musí selhat konkrétně na `Reservation_no_active_overlap`; v DB musí zůstat právě jedna aktivní rezervace. Obě události jsou odlišné, místnost a termín stejné. PostgreSQL při [deadlocku ukončí jednu transakci](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS). Tento DB test nezmírňuje HTTP přijetí: tam jsou nadále požadovány 201/409 a neošetřený deadlock služby neprojde.
 - Dva souběžné inserty stejné `(eventId,userId)`: právě jeden řádek a skutečná chyba unique constraintu `P2002`. Toto **není** test posledního místa ani implementace kapacitní služby.
 - Pozdní chyba jedinečnosti v transakci vrátí zpět dřívější rezervaci i audit. Původní přihláška zůstane.
 - Privátní DRAFT s rezervací a sentinel daty v popisu, poznámce a auditu: skutečná obsazenost, hledání i konflikty nesmějí vrátit tato data ani ID akce. Zrušené a zamítnuté rezervace se nezahrnují do obsazenosti. Kontrolují se všechny čtyři role, včetně vlastníka a admina, protože tyto čtecí endpointy vracejí společný redigovaný pohled.

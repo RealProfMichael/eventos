@@ -33,12 +33,20 @@ export async function verifyQ02Storage(context) {
           1,
           `DB exclusion: ${states}`,
         );
-        const loser = race.find((result) => result.status === 'rejected');
+        const loserIndex = race.findIndex((result) => result.status === 'rejected');
+        const loser = race[loserIndex];
         assert(loser);
         assert.match(
           String(loser.reason),
-          /Reservation_no_active_overlap/,
-          'The loser must fail on the exclusion constraint, not another DB error.',
+          /Reservation_no_active_overlap|\b40P01\b/,
+          'Only exclusion violation or PostgreSQL deadlock is valid for this raw insert race.',
+        );
+        // Concurrent GiST checks can abort one raw insert with SQLSTATE 40P01.
+        // Once both operations finish, a single replay must hit the exact exclusion constraint.
+        // HTTP acceptance still requires 201/409 and never accepts an unhandled DB error.
+        await assert.rejects(
+          () => makeReservation(events[loserIndex], room, { status: states[loserIndex] }),
+          (error) => /Reservation_no_active_overlap/.test(String(error)),
         );
         assert.equal(
           await prisma.reservation.count({
