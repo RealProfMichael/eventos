@@ -6,6 +6,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
+import { verifyQ02Storage } from '../tests/integration/q02-storage.mjs';
+import { verifyQ02Http } from '../tests/integration/q02-http.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -85,7 +87,7 @@ const request = async (path, { token, body, ...options } = {}) => {
   });
   return { status: response.status, data: await response.json() };
 };
-try {
+async function waitForApi() {
   const deadline = Date.now() + 30_000;
   while (true) {
     try {
@@ -98,6 +100,9 @@ try {
     assert(Date.now() < deadline, `API se nespustilo: ${output}`);
     await new Promise((r) => setTimeout(r, 200));
   }
+}
+
+async function verifyExistingIntegration() {
   const shared = requireApi('@eventos/shared');
   const login = await request('/auth/login', {
     method: 'POST',
@@ -483,6 +488,18 @@ try {
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
   );
+}
+
+try {
+  await waitForApi();
+  const context = { prisma, request, shared: requireApi('@eventos/shared') };
+  if (process.argv.includes('--q02-http')) {
+    // The acceptance mode deliberately bypasses legacy assertions expecting placeholder 501s.
+    await verifyQ02Http(context);
+  } else {
+    await verifyExistingIntegration();
+    await verifyQ02Storage(context);
+  }
 } finally {
   if (mcp) await mcp.close();
   child.kill();

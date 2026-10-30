@@ -38,6 +38,8 @@ Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zák
 
 ## CI a provoz
 
+Q-02 průběžně rozšiřuje běžné integrace o souběh DB constraintů, rollback a redakci cizího DRAFTu/historie v dostupných čtecích API. Připravené přísné HTTP přijetí rezervací, posledního místa a privátní historie se spouští zvlášť přes `pnpm test:integration:q02`; dokud zápisové závislosti vracejí 501, nesmí projít. Rozsah, omezení a spuštění jsou v [návodu Q-02](../../tests/integration/README.md).
+
 GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
 
 Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.

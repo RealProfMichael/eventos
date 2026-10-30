@@ -24,7 +24,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'apps/mcp/**/*.ts', 'scripts/**/*.mjs', 'packages/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'apps/mcp/**/*.ts', 'scripts/**/*.mjs', 'packages/**/*.ts', 'tests/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {
