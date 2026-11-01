@@ -175,8 +175,17 @@
       "title": "Import budov a místností ze STAG",
       "depends": ["I-01"],
       "desc": "Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/stag-sync/"],
+      "state": "review",
+      "paths": [
+        "apps/api/src/modules/stag-sync/",
+        "scripts/stag-catalog.mjs",
+        "scripts/catalog-integration.mjs",
+        "docs/STAG-CATALOG.md",
+        "apps/api/prisma/schema.prisma",
+        "apps/api/prisma/migrations/20261019220000_catalog_validity/",
+        "apps/api/src/common/prisma/resource-locks.ts",
+        "packages/shared/src/availability-rules.ts"
+      ],
       "acceptance": [
         "Živý upsert je opakovatelný, nezakládá falešnou nezávislou dostupnost aliasů a nemaže lokální rezervace.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
