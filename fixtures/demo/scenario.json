@@ -1,0 +1,27 @@
+{
+  "title": "Hackathon FIM 2026",
+  "expectedAttendees": 80,
+  "capacityLimit": 100,
+  "buildingCode": "J",
+  "roomCode": "J1",
+  "startsAt": "2026-11-18T17:00:00.000Z",
+  "endsAt": "2026-11-18T20:00:00.000Z",
+  "outage": {
+    "startsAt": "2026-11-18T16:30:00.000Z",
+    "endsAt": "2026-11-18T20:00:00.000Z",
+    "reason": "Demo: porucha projektoru v J1"
+  },
+  "alternatives": [
+    {
+      "roomCode": "J1",
+      "startsAt": "2026-11-19T17:00:00.000Z",
+      "endsAt": "2026-11-19T20:00:00.000Z"
+    },
+    {
+      "roomCode": "J1",
+      "startsAt": "2026-11-20T17:30:00.000Z",
+      "endsAt": "2026-11-20T20:30:00.000Z"
+    }
+  ],
+  "rejectedRoomCode": "J3"
+}
