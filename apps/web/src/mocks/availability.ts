@@ -12,6 +12,7 @@ import {
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
+import { mockReservationEvents, mockReservations } from './reservation-data';
 const invalid = () =>
   HttpResponse.json(
     { statusCode: 400, message: 'Neplatné zadání vyhledávání nebo intervalu.' },
@@ -47,18 +48,32 @@ export const availabilityHandlers = [
     );
   }),
   http.post('*/api/availability/check', async ({ request }) => {
-    if (!mockUser(request)) return unauthorized();
+    const user = mockUser(request);
+    if (!user) return unauthorized();
     const parsed = ConflictCheckSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return invalid();
-    if (parsed.data.ignoreReservationId)
-      return HttpResponse.json(
-        { statusCode: 404, message: 'Rezervace pro změnu nenalezena.' },
-        { status: 404 },
-      );
+    if (parsed.data.ignoreReservationId) {
+      const reservation = mockReservations.find((row) => row.id === parsed.data.ignoreReservationId);
+      const event = mockReservationEvents.find((row) => row.id === reservation?.eventId);
+      const allowed =
+        event &&
+        (user.role === 'ADMIN' ||
+          (['ORGANIZER', 'SPACE_MANAGER'].includes(user.role) && event.organizerId === user.id));
+      if (!reservation || !allowed)
+        return HttpResponse.json(
+          { statusCode: 404, message: 'Rezervace pro změnu nenalezena.' },
+          { status: 404 },
+        );
+    }
     const room = rooms.find((item) => item.id === parsed.data.roomId);
     if (!room)
       return HttpResponse.json({ statusCode: 404, message: 'Místnost nenalezena.' }, { status: 404 });
-    const occupancy = mockOccupancy(room.id, parsed.data.startsAt, parsed.data.endsAt);
+    const occupancy = mockOccupancy(
+      room.id,
+      parsed.data.startsAt,
+      parsed.data.endsAt,
+      parsed.data.ignoreReservationId,
+    );
     return HttpResponse.json(
       ConflictCheckResultSchema.parse(
         evaluateConflicts(room, occupancy.coverage, occupancy.items, parsed.data),

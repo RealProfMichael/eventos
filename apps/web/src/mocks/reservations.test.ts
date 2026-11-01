@@ -46,6 +46,16 @@ describe('reservation mock and shared availability', () => {
     expect(created.status).toBe(201);
     const row = ReservationSchema.parse(await created.json());
     expect(row.requestedById).toBe('organizer');
+    const ignored = { ...body, expectedAttendees: 10, ignoreReservationId: row.id };
+    expect(
+      ConflictCheckResultSchema.parse(await (await request('/availability/check', ignored)).json()).ok,
+    ).toBe(true);
+    expect(
+      ConflictCheckResultSchema.parse(await (await request('/availability/check', ignored, 'admin')).json())
+        .ok,
+    ).toBe(true);
+    expect((await request('/availability/check', ignored, 'member')).status).toBe(404);
+    expect((await request('/availability/check', ignored, 'manager')).status).toBe(404);
     const check = async () => {
       const response = await request('/availability/check', { ...body, expectedAttendees: 10 }, 'member');
       return ConflictCheckResultSchema.parse(await response.json());
