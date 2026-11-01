@@ -15,6 +15,8 @@ Pracovní balíček: WP-<!-- např. B-13 -->
 
 ## Checklist (Definition of Done)
 
+Postup pro autora i reviewera: [Code review](../docs/CODE-REVIEW.md).
+
 - [ ] Popsaný scénář funguje v příslušném režimu (mock nebo skutečné API)
 - [ ] `pnpm check` prochází, relevantní integrace je ověřená
 - [ ] Změny kontraktu jsou v `packages/shared` (a FE/BE/MCP jsou s ním v souladu)
