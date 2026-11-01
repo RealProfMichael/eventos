@@ -34,6 +34,8 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 
 Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
 
+Pravidla textového hledání a kombinování filtrů popisuje [návod ke katalogu](docs/CATALOG.md).
+
 ## Plný lokální režim: skutečné API a databáze
 
 Navíc potřebuješ běžící Docker Desktop. Používají se porty 5432, 1025, 8025 a 8080; případné kolize vyřeš podle [infrastruktury](docs/05-infrastructure/README.md).
@@ -65,7 +67,7 @@ pnpm build
 pnpm mcp:stdio
 ```
 
-Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. MCP HTTP transport a agent mají vlastní balíčky A-22/A-11; `--http` zatím jasně oznámí chybějící implementaci a skončí s chybovým kódem. Viz [architektura a MCP](docs/ARCHITECTURE.md).
+Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. HTTP režim pro externího klienta je `pnpm mcp:http`: endpoint `http://127.0.0.1:3001/mcp` a hlavička `Authorization: Bearer <token>`. Demo účet se v HTTP režimu nepoužije. Agent má vlastní balíček A-11. Viz [architektura a MCP](docs/ARCHITECTURE.md).
 
 ## Kontrola před PR
 
@@ -90,6 +92,6 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
-[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient](docs/STAG-CLIENT.md) · [Živý katalog a import](docs/STAG-CATALOG.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
 
 Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.

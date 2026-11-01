@@ -25,9 +25,16 @@ export class EventosApiClient {
     });
   }
 
-  /** Vytvoří klienta pro konkrétní token (HTTP režim – token z hlavičky požadavku). */
+  /**
+   * Klient jednoho Bearer tokenu. Nepřebírá e-mail ani heslo, aby HTTP požadavek
+   * nemohl spadnout na demo přihlášení jiného uživatele.
+   */
   withToken(token: string): EventosApiClient {
-    return new EventosApiClient({ ...this.opts, token });
+    return new EventosApiClient({ baseUrl: this.opts.baseUrl, token });
+  }
+
+  static forBearer(baseUrl: string, token: string): EventosApiClient {
+    return new EventosApiClient({ baseUrl, token });
   }
 
   private async ensureToken(): Promise<string> {

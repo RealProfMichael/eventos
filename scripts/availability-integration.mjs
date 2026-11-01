@@ -233,6 +233,16 @@ export async function verifyAvailability({ prisma, request, token, organizer, sh
       404,
       'Foreign reservation ids cannot be used to fabricate freedom.',
     );
+    const managerLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'spravce@eventos.local', password: 'eventos123' },
+    });
+    assert.equal(managerLogin.status, 201);
+    assert.equal(
+      (await post('/availability/check', hidden, managerLogin.data.accessToken)).status,
+      404,
+      'Approval rights must not grant ownership of a foreign event/reservation.',
+    );
     assert.equal(
       (await post('/availability/check', { ...hidden, ignoreReservationId: 'missing' })).status,
       404,
@@ -247,6 +257,19 @@ export async function verifyAvailability({ prisma, request, token, organizer, sh
         (await post('/availability/check', hidden, adminLogin.data.accessToken)).data,
       ).ok,
       true,
+    );
+    assert.equal(
+      shared.ConflictCheckResultSchema.parse(
+        (
+          await post(
+            '/availability/check',
+            { ...own, ignoreReservationId: pending.id },
+            adminLogin.data.accessToken,
+          )
+        ).data,
+      ).ok,
+      true,
+      'Admin can manage a reservation owned by a different organizer.',
     );
     const memberLogin = await request('/auth/login', {
       method: 'POST',

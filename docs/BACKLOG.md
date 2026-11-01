@@ -78,7 +78,7 @@ Kontextový diagram, hlavní toky (STAG → EventOS → uživatelé, AI).
 
 ## WP-D-03
 
-**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · planned
+**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -96,7 +96,7 @@ docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wire
 
 ## WP-D-04
 
-**Popis architektury (C4) a ADR** · doc · M · planned
+**Popis architektury (C4) a ADR** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -114,7 +114,7 @@ docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, 
 
 ## WP-D-05
 
-**Datový model (ERD + popis entit)** · doc · S · planned
+**Datový model (ERD + popis entit)** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -132,7 +132,7 @@ docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.
 
 ## WP-D-06
 
-**Návrh infrastruktury** · doc · S · planned
+**Návrh infrastruktury** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -150,13 +150,13 @@ docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
 
 ## WP-I-01
 
-**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · planned
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-probe.mjs`, `docs/STAG-CLIENT.md`.
 
 **Dokončit po:** bez závislostí.
 
@@ -168,13 +168,13 @@ apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí
 
 ## WP-I-02
 
-**Import budov a místností ze STAG** · int · M · planned
+**Import budov a místností ze STAG** · int · M · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-catalog.mjs`, `scripts/catalog-integration.mjs`, `docs/STAG-CATALOG.md`, `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/20261019220000_catalog_validity/`, `apps/api/src/common/prisma/resource-locks.ts`, `packages/shared/src/availability-rules.ts`.
 
 **Dokončit po:** [WP-I-01](BACKLOG.md#wp-i-01).
 
@@ -190,7 +190,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 
 **Rozsah:** `apps/api/src/modules/stag-sync/`.
 
@@ -198,7 +198,7 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 **Přijetí:**
 
-- Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G, nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
+- Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -222,7 +222,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-B-01
 
-**Auth rozšíření: registrace, změna hesla** · be · S · planned
+**Auth rozšíření: registrace, změna hesla** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -312,7 +312,7 @@ shadcn/ui komponenty (dialog, select, tabs, toast, dropdown), barvy, typografie,
 
 ## WP-FE-02
 
-**Login, odhlášení, chráněné routy, menu podle role** · fe · S · planned
+**Login, odhlášení, chráněné routy, menu podle role** · fe · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -910,11 +910,11 @@ Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav,
 
 ## WP-A-22
 
-**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · planned
+**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -922,7 +922,7 @@ Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token,
 
 **Přijetí:**
 
-- Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+- HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -982,13 +982,13 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · planned
+**Demo data a skript ukázkového scénáře** · qa · S · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `apps/api/prisma/seed.ts`, `fixtures/demo/scenario.json`, `docs/DEMO.md`, `scripts/test-api-integration.mjs`, `scripts/demo-integration.mjs`, `tests/offline-seed.mjs`.
 
 **Dokončit po:** bez závislostí.
 

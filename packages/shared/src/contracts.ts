@@ -1,8 +1,14 @@
 import { z } from 'zod';
-import { UpdateUserRoleSchema } from './schemas/auth';
 import { EventQuerySchema, ReservationQuerySchema, RoomBlockSchema } from './schemas/events';
 import { ApiErrorSchema, paginated } from './schemas/common';
-import { LoginRequestSchema, LoginResponseSchema, UserSchema } from './schemas/auth';
+import {
+  ChangePasswordSchema,
+  LoginRequestSchema,
+  LoginResponseSchema,
+  RegisterRequestSchema,
+  UpdateUserRoleSchema,
+  UserSchema,
+} from './schemas/auth';
 import {
   BuildingSchema,
   RoomSchema,
@@ -71,7 +77,20 @@ interface Contract {
 /** Stable REST contracts for frontend, API, mocks, MCP and Swagger. Paths omit /api. */
 export const ApiContracts: readonly Contract[] = [
   { method: 'post', path: '/auth/login', request: LoginRequestSchema, response: LoginResponseSchema },
+  {
+    method: 'post',
+    path: '/auth/register',
+    request: RegisterRequestSchema,
+    response: LoginResponseSchema,
+  },
   { method: 'get', path: '/auth/me', response: UserSchema },
+  {
+    method: 'post',
+    path: '/auth/password',
+    status: 200,
+    request: ChangePasswordSchema,
+    response: UserSchema,
+  },
   { method: 'get', path: '/buildings', response: z.array(BuildingSchema) },
   { method: 'get', path: '/rooms', query: RoomQuerySchema, response: z.array(RoomSchema) },
   { method: 'get', path: '/rooms/{id}', response: RoomSchema },

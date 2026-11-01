@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
-/** Sort keys so event and room locks are always taken in the same order. */
-export async function lockResources(tx: Prisma.TransactionClient, keys: string[]) {
+/** Reuse the same lock names and ordering inside an already open transaction. */
+export async function lockResources(tx: Prisma.TransactionClient, keys: string[]): Promise<void> {
   for (const key of [...new Set(keys)].sort()) {
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
   }

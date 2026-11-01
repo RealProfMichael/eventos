@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { StagCatalogImporter } from './stag.catalog';
 
 /**
  * Synchronizace dat z UHK STAG API (https://stagws.uhk.cz/ws/services/rest2).
@@ -8,12 +9,16 @@ import { Injectable, Logger } from '@nestjs/common';
  *   - /rozvrhy/getRozvrhByMistnost?budova=J&mistnost=J8&semestr=ZS -> rozvrh místnosti
  * Vzorové odpovědi jsou ve fixtures/stag – vyvíjej a testuj proti nim.
  *
- * TODO(WP-I-01): StagClient (typované volání, retry, limit souběhu, cache)
- * TODO(WP-I-02): import budov a místností (upsert, použij mapStagRoom ze stag.mapper.ts)
+ * StagClient řeší ověřené čtení HTTP; importy níže jej získají přes Nest DI.
+ * Katalog importuje syncCatalog; HTTP vrstva a import jsou oddělené od budoucího plánování běhů.
  * TODO(WP-I-03): import rozvrhů + materializace ScheduleOccurrence
  * TODO(WP-I-04): @Cron(STAG_SYNC_CRON), SyncRun log, emit DomainEvents.StagSyncFinished
  */
 @Injectable()
 export class StagSyncService {
-  private readonly logger = new Logger(StagSyncService.name);
+  constructor(private readonly catalog: StagCatalogImporter) {}
+
+  syncCatalog(buildingCodes: string[]) {
+    return this.catalog.sync(buildingCodes);
+  }
 }
