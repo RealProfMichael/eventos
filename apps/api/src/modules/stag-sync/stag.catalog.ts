@@ -67,6 +67,7 @@ export class StagCatalogImporter {
             throw new StagCatalogError('LOCAL_COLLISION');
           }
           if (
+            (previous?.catalogSyncedAt && previous.catalogSyncedAt > building.fetchedAt) ||
             previous?.rooms.some(
               (room) => room.source === 'STAG' && room.lastSyncedAt && room.lastSyncedAt > building.fetchedAt,
             )
@@ -86,8 +87,8 @@ export class StagCatalogImporter {
           const { rooms, fetchedAt, ...metadata } = building;
           const saved = await tx.building.upsert({
             where: { code: building.code },
-            create: { ...metadata, source: 'STAG' },
-            update: metadata,
+            create: { ...metadata, source: 'STAG', catalogSyncedAt: fetchedAt },
+            update: { ...metadata, catalogSyncedAt: fetchedAt },
           });
           const oldRooms = existingBuildings.find((item) => item.id === saved.id)?.rooms ?? [];
           const currentCodes = rooms.map((room) => room.code);

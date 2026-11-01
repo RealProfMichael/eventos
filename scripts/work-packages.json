@@ -95,7 +95,7 @@
       "title": "Use casy – seznam a detailní design (scénáře, wireframy)",
       "depends": ["D-01"],
       "desc": "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/02-use-cases"],
       "acceptance": [
         "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
@@ -111,7 +111,7 @@
       "title": "Popis architektury (C4) a ADR",
       "depends": [],
       "desc": "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/03-architecture"],
       "acceptance": [
         "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
@@ -127,7 +127,7 @@
       "title": "Datový model (ERD + popis entit)",
       "depends": [],
       "desc": "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/04-data-model"],
       "acceptance": [
         "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
@@ -143,7 +143,7 @@
       "title": "Návrh infrastruktury",
       "depends": [],
       "desc": "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/05-infrastructure"],
       "acceptance": [
         "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
@@ -856,11 +856,11 @@
       "size": "S",
       "title": "MCP Streamable HTTP s izolací tokenů a návodem",
       "depends": [],
-      "desc": "Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.",
-      "state": "planned",
+      "desc": "HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.",
+      "state": "done",
       "paths": ["apps/mcp/src/", "apps/api/src/modules/ai/"],
       "acceptance": [
-        "Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.",
+        "HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]
@@ -927,8 +927,15 @@
       "title": "Demo data a skript ukázkového scénáře",
       "depends": [],
       "desc": "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
-      "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "state": "review",
+      "paths": [
+        "apps/api/prisma/seed.ts",
+        "fixtures/demo/scenario.json",
+        "docs/DEMO.md",
+        "scripts/test-api-integration.mjs",
+        "scripts/demo-integration.mjs",
+        "tests/offline-seed.mjs"
+      ],
       "acceptance": [
         "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

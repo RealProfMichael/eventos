@@ -2,6 +2,15 @@
 
 Vývojový postup je v [README](../../README.md). Node 24 a pnpm 10.34.6 jsou společné pro Windows i CI. Docker Compose obsahuje PostgreSQL 17, Mailpit a Adminer, všechny hostitelské porty pouze na localhostu. API a web běží lokálně, produkční Docker balíček O-01 zůstává plánovaný.
 
+| Dokument                           | Obsah                                                            |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| tento soubor                       | přehled vývojového postupu, konfigurace, integračních testů a CI |
+| [environments.md](environments.md) | prostředí, nastavovací skripty a proměnné API, MCP a webu        |
+| [docker.md](docker.md)             | služby, porty, svazky a příkazy vývojového compose               |
+| [deployment.md](deployment.md)     | návrh nasazení, migrace, návrat a kontrola zdraví (O-01)         |
+| [security.md](security.md)         | doložený stav zabezpečení a věci k ověření v kódu                |
+| [backup.md](backup.md)             | návrh zálohování a obnovy databáze                               |
+
 ## Konfigurace
 
 `setup:mock` nastaví web `.env.local` na mock. `setup:full` nastaví skutečné API a vytvoří chybějící API/MCP `.env`. Vlastní soubory se neposílají do GitHubu. `.env.example` dokumentuje proměnné; dev JWT secret a hesla jsou jen lokální demo. Pro reálné nasazení vytvoř vlastní secret, role a hesla, omez přístupy, připrav TLS a zálohy.
@@ -28,6 +37,8 @@ Počkej na připravenost DB. Jméno kontejneru musí být volné; nepřepisuj ji
 Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zákazy role a okamžitou změnu oprávnění po změně role v DB, OpenAPI smlouvy a závod dvou rezervací. `scripts/availability-integration.mjs` přidává skutečné SQL filtry/řazení, souhrny, všechny zdroje konfliktů, soukromí, autorizované ignorování rezervace a kontrolu pod existujícím transakčním zámkem (Q-01). Plánované služby očekávají 501; test je neprohlašuje za hotové. Q-02/Q-03 rozšíří ověření budoucích zápisů a celé UI cesty.
 
 ## CI a provoz
+
+Q-04 rozšiřuje integraci o `scripts/demo-integration.mjs`: seed běží s blokovaným HTTP(S)/fetch přes `tests/offline-seed.mjs`, demo termín a dvě alternativy se ověří skutečným API. Dočasná blokace nacvičí výpadek a vždy se uklidí. Test pokrývá i nedostatečnou kapacitu, výuku, neověřené období a zákaz ignorovat cizí rezervaci. Pevné termíny a ruční i budoucí AI postup jsou v [DEMO.md](../DEMO.md); data sdílí seed s testem přes `fixtures/demo/scenario.json`.
 
 GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
 

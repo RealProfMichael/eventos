@@ -96,6 +96,7 @@ model Building {
   lat     Float?
   lng     Float?
   source  DataSource @default(STAG)
+  catalogSyncedAt DateTime? // last accepted catalog snapshot, including an empty room list
 
   rooms Room[]
 }
