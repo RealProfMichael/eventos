@@ -47,6 +47,22 @@ const item = (kind: OccupancyItem['kind'], start: string, end: string): Occupanc
 });
 const coverage = scheduleCoverage(meta, from, to, now);
 describe('schedule coverage', () => {
+  it('clips imported coverage to the room operating period and respects exclusive endpoints', () => {
+    const limited = { ...meta, validFrom: from, validTo: to };
+    expect(scheduleCoverage(limited, from, to, now)).toMatchObject({
+      verified: true,
+      coveredFrom: from.toISOString(),
+      coveredTo: to.toISOString(),
+    });
+    expect(scheduleCoverage(limited, new Date(from.getTime() - 1), to, now).verified).toBe(false);
+    expect(scheduleCoverage(limited, from, new Date(to.getTime() + 1), now).verified).toBe(false);
+    expect(scheduleCoverage({ ...limited, scheduleCoveredFrom: null }, from, to, now).verified).toBe(false);
+    expect(scheduleCoverage({ ...meta, validTo: new Date('2020-01-01') }, from, to, now)).toMatchObject({
+      verified: false,
+      coveredFrom: null,
+      coveredTo: null,
+    });
+  });
   it('requires a complete interval, source and timestamp', () => {
     expect(coverage.verified).toBe(true);
     expect(scheduleCoverage({ ...meta, scheduleCoveredFrom: null }, from, to, now).verified).toBe(false);
