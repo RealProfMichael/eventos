@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -7,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
+import { verifyDemo } from './demo-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -38,12 +40,14 @@ const count = async () =>
     prisma.registration.count(),
     prisma.auditLog.count(),
   ]);
+const seedArgs = [
+  '--import',
+  pathToFileURL(resolve(root, 'tests/offline-seed.mjs')).href,
+  requireApi.resolve('tsx/cli'),
+  'prisma/seed.ts',
+];
 function seed() {
-  execFileSync(process.execPath, [requireApi.resolve('tsx/cli'), 'prisma/seed.ts'], {
-    cwd: apiDir,
-    env,
-    stdio: 'inherit',
-  });
+  execFileSync(process.execPath, seedArgs, { cwd: apiDir, env, stdio: 'inherit' });
 }
 seed();
 const first = await count();
@@ -107,6 +111,13 @@ try {
   assert.equal(login.status, 201);
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
+  await verifyDemo({
+    prisma,
+    request,
+    token,
+    shared,
+    seed: () => promisify(execFile)(process.execPath, seedArgs, { cwd: apiDir, env }),
+  });
   assert.equal((await request('/rooms')).status, 401);
   assert.equal(
     (
