@@ -49,15 +49,15 @@ roadmapy neposouvá.
 
 **Regrese CI je opravená:** po původním selhání na náhodné kolizi katalogového testu byl #92 obsahově zkontrolován kolegou a jeho podmínka celého checku ověřena i novým CI. Opravovaný soubor zůstal shodný s kontrolovaným; po výslovné jednorázové výjimce vedoucího byl přijat jako `e8e1151`. Záměrně kolidující fixture nyní ověřuje správnou OR sémantiku. Produkční hledání se nezměnilo. Při nácviku znovu ověřit poslední CI masteru.
 
-| Priorita | Co chybí                                  | Odpovědnost / další krok                                                                                                                                   |
-| -------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | B-12 / #80: akce                          | Autor tobiashocevar musí opravit znovuotevření registrací při blokaci, přetečení integeru a zastaralé integrační očekávání; od 22. 10. není opravný commit |
-| 1        | B-13 / #25: vytvoření a zrušení rezervace | RealProfMichael převzal #25; draft #94 má implementované zápisy, lokální check a skutečnou integraci. Dokončení čeká na B-12, finální propojení a review   |
-| 1        | B-14 / #26: přihlášky a čekací listina    | Bez řešitele a bez implementačního PR; navázat na přijaté akce/rezervace                                                                                   |
-| 1        | FE-11 / #29 a FE-13 / #31                 | Bez řešitelů; dopracovat skutečné vytvoření a přihlášku, nynější placeholder není hotový UC                                                                |
-| 2        | Přijetí STAG a čtecí AI řetězce           | RealProfMichael: #77–#79; Ev3r3st: #85/#86; kolegové: review konkrétních nových headů                                                                      |
-| 2        | Slidy a nácvik                            | brandto3 / #57: krátký příběh, architektura, funkční demo, přiznaná omezení; prezentace zatím není v repozitáři                                            |
-| 3        | A-20/A-21: návrh a potvrzení zápisu       | Bez řešitelů; nejprve funkční ruční zápis a jeho testy, potom stejné služby přes AI                                                                        |
+| Priorita | Co chybí                                  | Odpovědnost / další krok                                                                                                                                                                                     |
+| -------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1        | B-12 / #24, PR #80: akce                  | Issue nově převzal mojza01; PR autora tobiashocevar stále potřebuje opravit znovuotevření registrací při blokaci, přetečení integeru a integrační očekávání. Sjednotit práci, od 22. 10. není opravný commit |
+| 1        | B-13 / #25: vytvoření a zrušení rezervace | RealProfMichael převzal #25; draft #94 má implementované zápisy, lokální check a skutečnou integraci. Dokončení čeká na B-12, finální propojení a review                                                     |
+| 1        | B-14 / #26: přihlášky a čekací listina    | Nově přiřazené mojza01, zatím bez implementačního PR; navázat na přijaté akce/rezervace                                                                                                                      |
+| 1        | FE-11 / #29 a FE-13 / #31                 | #29 nově převzal mojza01, #31 zůstává bez řešitele; dopracovat skutečné vytvoření a přihlášku, nynější placeholder není hotový UC                                                                            |
+| 2        | Přijetí STAG a čtecí AI řetězce           | RealProfMichael: #77–#79; Ev3r3st: #85/#86; kolegové: review konkrétních nových headů                                                                                                                        |
+| 2        | Slidy a nácvik                            | brandto3 / #57: krátký příběh, architektura, funkční demo, přiznaná omezení; prezentace zatím není v repozitáři                                                                                              |
+| 3        | A-20/A-21: návrh a potvrzení zápisu       | Bez řešitelů; nejprve funkční ruční zápis a jeho testy, potom stejné služby přes AI                                                                                                                          |
 
 Přísná Q-02 HTTP sada dnes správně selže na chybějícím B-13 s HTTP 501. Zelená
 běžná integrace ověřuje stávající čtení a DB ochrany, nikoli hotové rezervování.
