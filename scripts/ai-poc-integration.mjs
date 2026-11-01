@@ -56,6 +56,7 @@ export async function verifyAiPoc({ root, base, token, prisma, request }) {
       for await (const chunk of req) raw += chunk.toString();
       assert(!raw.includes(token));
       const data = JSON.parse(raw);
+      assert(data.systemInstruction.parts[0].text.includes('zdroj není ve výsledku uveden'));
       modelInputs.push(data);
       assert.equal(data.tools[0].functionDeclarations.length, 6);
       const first = data.contents[0].parts[0].text;
@@ -161,6 +162,18 @@ export async function verifyAiPoc({ root, base, token, prisma, request }) {
     assert.equal(invalidRead.status, 'rejected');
     assert.equal(invalidRead.reason.code, 'MCP_TOOL_FAILED', 'No fallback demo identity on bad token');
     assert.equal(modelInputs.length, 7, 'Failed API call must not be followed by an invented model response');
+    const emptyInput = { ...input, minCapacity: 999 };
+    const empty = await run(client.tools, 'find_available_rooms', emptyInput);
+    const emptyManual = await request('/availability/search', { method: 'POST', token, body: emptyInput });
+    assert.equal(emptyManual.status, 200);
+    assert.deepEqual(empty.reads[0].result, emptyManual.data);
+    assert.deepEqual(JSON.parse(empty.text), emptyManual.data);
+    assert.deepEqual(emptyManual.data.items, []);
+    assert.equal(emptyManual.data.summary.availableRooms, 0);
+    assert(
+      !JSON.stringify(emptyManual.data).includes('source'),
+      'A summary-only empty result has no schedule source to infer.',
+    );
     await assert.rejects(client.tools.call({ name: 'create_event', args: {} }, AbortSignal.timeout(1000)), {
       code: 'TOOL_NOT_ALLOWED',
     });
