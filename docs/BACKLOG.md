@@ -422,7 +422,7 @@ POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIV
 
 ## WP-B-12
 
-**Akce (events) – CRUD a stavy** · be · M · review
+**Akce (events) – CRUD a stavy** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
@@ -446,7 +446,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.
 
-**Rozsah:** `apps/api/src/modules/reservations/`, `apps/web/src/mocks/reservations.ts`, `apps/web/src/mocks/reservation-data.ts`, `apps/web/src/mocks/occupancy.ts`, `packages/shared/src/contracts.ts`, `scripts/reservations-integration.mjs`, `docs/RESERVATIONS.md`.
+**Rozsah:** `apps/api/src/modules/reservations/`, `apps/web/src/mocks/reservations.ts`, `apps/web/src/mocks/event-data.ts`, `apps/web/src/mocks/occupancy.ts`, `packages/shared/src/contracts.ts`, `scripts/reservations-integration.mjs`, `docs/RESERVATIONS.md`.
 
 **Dokončit po:** [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12).
 

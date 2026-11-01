@@ -392,20 +392,25 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       'CANCELLED',
     );
 
-    // This optional acceptance gate must NOT pass while B-12 still returns 501.
-    if (process.argv.includes('--reservation-event-flow')) {
-      const createEvent = await call('/events', { title: 'B13 real event flow', expectedAttendees: 10 });
-      assert.notEqual(
-        createEvent.status,
-        501,
-        'Final B-13 acceptance requires the actual B-12 event creation endpoint.',
-      );
-      assert.equal(createEvent.status, 201);
-      const actualEvent = shared.EventSchema.parse(createEvent.data);
-      parse(await post(actualEvent, await makeRoom()));
-    }
+    // B-12 is accepted: every CI integration must prove this HTTP flow, not just SQL prerequisites.
+    const createEvent = await call('/events', { title: 'B13 real event flow', expectedAttendees: 10 });
+    assert.equal(createEvent.status, 201, 'B-13 acceptance requires actual B-12 event creation.');
+    const actualEvent = shared.EventSchema.parse(createEvent.data);
+    const actualBooking = parse(await post(actualEvent, await makeRoom()));
+    const actualDetail = await call(`/events/${actualEvent.id}`);
+    assert.equal(actualDetail.status, 200);
+    assert.deepEqual(shared.EventDetailSchema.parse(actualDetail.data).reservations, [actualBooking]);
+    assert.equal((await call(`/events/${actualEvent.id}/publish`, {})).status, 201);
+    assert.equal(
+      (await call(`/events/${actualEvent.id}`, { registrationOpen: true }, actors.owner, 'PATCH')).status,
+      200,
+    );
+    assert.equal(parse(await call(`/reservations/${actualBooking.id}/cancel`, {})).status, 'CANCELLED');
+    const afterCancel = shared.EventDetailSchema.parse((await call(`/events/${actualEvent.id}`)).data);
+    assert.equal(afterCancel.registrationOpen, false);
+    assert.equal(afterCancel.reservations[0].status, 'CANCELLED');
     console.log(
-      'Rezervace B-13 OK: actual HTTP writes, PENDING/CONFIRMED races, same-event locking, cancellation/replay, privacy/roles, coverage/capacity and atomic audit rollback. Event creation dependency is separate.',
+      'Rezervace B-13 OK: actual HTTP event→reservation→publish→open→cancel, PENDING/CONFIRMED races, same-event locking, cancellation/replay, privacy/roles, coverage/capacity and atomic audit rollback.',
     );
   } finally {
     if (auditGuard) {

@@ -1,9 +1,9 @@
 # Rezervace přes skutečné API (WP-B-13)
 
-Implementace je připravená jako závislý draft. Základ větve obsahuje opravu testů
-[#92](https://github.com/RealProfMichael/eventos/pull/92); dokončení celého toku
-čeká na přijetí B-12 / [#80](https://github.com/RealProfMichael/eventos/pull/80)
-a novou kontrolu propojení. Není to dokončený průvodce FE-11 ani celé ruční demo.
+Implementace navazuje na přijaté B-12 / [#80](https://github.com/RealProfMichael/eventos/pull/80).
+Skutečný HTTP tok vytvoření akce → rezervace → publikace → otevření přihlášek →
+zrušení rezervace je součástí povinné integrace. Přijetí B-13 ještě vyžaduje
+nezávislé review aktuální revize. Není to dokončený průvodce FE-11 ani přihláška B-14.
 
 ## Co funguje
 
@@ -55,7 +55,7 @@ Chyba posluchače nezmění úspěch DB zápisu. Samotný paměťový bus nemá 
 doručení po pádu; perzistentní notifikace/retry zůstávají B-23. Čtení historie
 přes endpoint zůstává B-24; AI potvrzení a audit AI zůstávají A-21.
 
-## Ověření a skutečná zbývající závislost
+## Ověření a návaznosti
 
 ```sh
 pnpm check
@@ -68,15 +68,19 @@ Použij pouze vlastní `TEST_DATABASE_URL` končící `_test`, viz
 spouští i skutečné rezervační HTTP scénáře: role, vlastnictví, obě podoby souběhu,
 schvalované prostory, kapacity, pokrytí, blokace/výuka, sousedící termíny,
 opakované rušení a pozdní SQL selhání auditu při vytvoření i zrušení. DB setup
-připravuje existující akce; **nevydává se za funkční POST /events**.
+záměrně připravuje předpoklady jednotlivých okrajových scénářů v SQL.
 
-Poslední příkaz navíc vyžaduje skutečné HTTP vytvoření akce z B-12 a její rezervaci.
-Dokud B-12 vrací 501, musí tato přísná kontrola selhat; nesmí se nahradit SQL
-nebo prázdným přeskočením. Po přijetí B-12 je to jedna z podmínek dokončení B-13.
-Zelená běžná integrace sama nedokládá dokončení závislosti.
+Samostatný akceptační scénář vždy používá skutečné POST /events a POST /reservations,
+ověří rezervaci v detailu akce, publikaci, otevření přihlašování a jeho opětovné zavření
+při zrušení rezervace. Běží i v běžném CI; název `test:integration:reservation-flow`
+zůstává pro cílené spuštění celé přísné sady. Chybějící B-12 se nesmí schovat SQL setupem.
+Před integrací musí být dokončený `pnpm check` nebo alespoň aktuální build; runner
+spouští sestavené API a sám aplikace nesestavuje.
 
-Mock má stejný kontrakt a pravidla nad dočasnými ukázkovými koncepty
-`reservation-demo-organizer`, `reservation-demo-manager` a `reservation-demo-member`.
-Jeho rezervace sdílí obsazenost s mockovým hledáním a kontrolou konfliktů.
-POST /events, formulář, rozhodování, přesun a notifikace se tímto neimplementují.
+Mock používá společné `event-data.ts` s přijatými event handlery. Akce vytvořená přes
+POST /events je vidět rezervacím; rezervace je vidět v detailu akce, publikaci,
+obsazenosti, hledání i kontrole konfliktů. Zrušení celé akce mění stejný rezervační záznam.
+Ověřený HTTP mockový tok zahrnuje i blokaci a odmítnuté obnovení přihlášek.
+Oddělené rezervační úložiště bylo nahrazeno tímto společným zdrojem.
+Formulář, rozhodování, přesun a notifikace zůstávají navazujícím balíčkům.
 Mock nevolá skutečné API a jeho paměť není produkční databáze.
