@@ -38,6 +38,8 @@ ověřením. Živá ověření autora z 30. 10. jsou zdokumentovaná v AI PR. Ú
 volání samo neprokazuje bezplatný tarif. Klíče nepatří do chatu, PR ani slidů.
 FIXTURE a LIVE se rozlišují podle skutečného coverage, nikoli podle vzhledu UI.
 
+Dodatečný pokrok 1. 11.: [#94](https://github.com/RealProfMichael/eventos/pull/94) přidává skutečné vytvoření, seznam a idempotentní zrušení rezervací. Jde o závislý draft, nikoli přijatý master. Lokálně prošlo 223 testů a skutečná PostgreSQL integrace; přísná kontrola HTTP vytvoření akce → rezervace správně selže na dosud chybějícím B-12 (501). Tím se ruční jádro posunulo, ale celý prezentační tok ještě dokončený není.
+
 ## Vůči roadmapě máme skluz v ručním jádru
 
 Původní cíl [fáze 2](../ROADMAP.md) na 4. 11. je **hledání → akce → rezervace →
@@ -56,7 +58,7 @@ zelené CI a review kolegou. Dokud není přijatá a ověřená na masteru, netv
 | Priorita | Co chybí                                  | Odpovědnost / další krok                                                                                                                                   |
 | -------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1        | B-12 / #80: akce                          | Autor tobiashocevar musí opravit znovuotevření registrací při blokaci, přetečení integeru a zastaralé integrační očekávání; od 22. 10. není opravný commit |
-| 1        | B-13 / #25: vytvoření a zrušení rezervace | Issue je bez řešitele a bez otevřeného implementačního PR; převzít a dokončit skutečný zápis, konflikty a souběh                                           |
+| 1        | B-13 / #25: vytvoření a zrušení rezervace | RealProfMichael převzal #25; draft #94 má implementované zápisy, lokální check a skutečnou integraci. Dokončení čeká na B-12, finální propojení a review   |
 | 1        | B-14 / #26: přihlášky a čekací listina    | Bez řešitele a bez implementačního PR; navázat na přijaté akce/rezervace                                                                                   |
 | 1        | FE-11 / #29 a FE-13 / #31                 | Bez řešitelů; dopracovat skutečné vytvoření a přihlášku, nynější placeholder není hotový UC                                                                |
 | 2        | Přijetí STAG a čtecí AI řetězce           | RealProfMichael: #76–#79; Ev3r3st: #85/#86; kolegové: review konkrétních nových headů                                                                      |
