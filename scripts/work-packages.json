@@ -159,7 +159,7 @@
       "title": "STAG klient (typované volání, retry, limit souběhu, cache)",
       "depends": [],
       "desc": "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
-      "state": "review",
+      "state": "done",
       "paths": ["apps/api/src/modules/stag-sync/", "scripts/stag-probe.mjs", "docs/STAG-CLIENT.md"],
       "acceptance": [
         "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
@@ -175,7 +175,7 @@
       "title": "Import budov a místností ze STAG",
       "depends": ["I-01"],
       "desc": "Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/src/modules/stag-sync/",
         "scripts/stag-catalog.mjs",

@@ -150,7 +150,7 @@ docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
 
 ## WP-I-01
 
-**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · review
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -168,7 +168,7 @@ apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí
 
 ## WP-I-02
 
-**Import budov a místností ze STAG** · int · M · review
+**Import budov a místností ze STAG** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
