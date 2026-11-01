@@ -1,9 +1,37 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupServer } from 'msw/node';
-import { ConflictCheckResultSchema, ReservationSchema } from '@eventos/shared';
+import {
+  ConflictCheckResultSchema,
+  EventDetailSchema,
+  EventSchema,
+  ReservationSchema,
+} from '@eventos/shared';
 import { handlers } from './handlers';
 import { rooms } from './data';
-import { mockReservationEvents, mockReservations, resetMockReservations } from './reservation-data';
+import { mockEvents, mockEventRoomBlocks } from './event-data';
+import { resetMockEvents } from './events';
+
+function resetMockReservations() {
+  resetMockEvents();
+  mockEvents.push(
+    ...['organizer', 'manager', 'member'].map((organizerId) => ({
+      id: `reservation-demo-${organizerId}`,
+      title: 'Ukázkový koncept pro rezervaci',
+      description: null,
+      organizerId,
+      status: 'DRAFT' as const,
+      visibility: 'INTERNAL' as const,
+      expectedAttendees: 10,
+      capacityLimit: null,
+      registrationOpen: false,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-01T00:00:00.000Z',
+      reservations: [],
+      registrations: [],
+    })),
+  );
+}
+const reservations = () => mockEvents.flatMap((event) => event.reservations);
 
 const server = setupServer(...handlers);
 const base = 'http://localhost/api';
@@ -67,7 +95,7 @@ describe('reservation mock and shared availability', () => {
     expect((await request(`/reservations/${row.id}/cancel`, {}, 'manager')).status).toBe(404);
     for (let n = 0; n < 2; n++)
       expect((await request(`/reservations/${row.id}/cancel`, {})).status).toBe(201);
-    expect(mockReservations).toHaveLength(1);
+    expect(reservations()).toHaveLength(1);
     expect((await check()).ok).toBe(true);
   });
 
@@ -75,19 +103,19 @@ describe('reservation mock and shared availability', () => {
     const responses = await Promise.all([request('/reservations', body), request('/reservations', body)]);
     expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
     expect((await request('/reservations', { ...body, roomId: 'r2' })).status).toBe(409);
-    expect(mockReservations).toHaveLength(1);
+    expect(reservations()).toHaveLength(1);
   });
 
   it('derives PENDING from the room and closes registrations', async () => {
     const room = rooms.find((row) => row.id === 'r3')!;
     const previous = room.requiresApproval;
     room.requiresApproval = true;
-    mockReservationEvents[0].registrationOpen = true;
+    mockEvents[0].registrationOpen = true;
     try {
       const response = await request('/reservations', body);
       expect(response.status).toBe(201);
       expect(ReservationSchema.parse(await response.json()).status).toBe('PENDING');
-      expect(mockReservationEvents[0].registrationOpen).toBe(false);
+      expect(mockEvents[0].registrationOpen).toBe(false);
     } finally {
       room.requiresApproval = previous;
     }
@@ -102,16 +130,63 @@ describe('reservation mock and shared availability', () => {
     expect((await request('/reservations?eventId=reservation-demo-manager')).status).toBe(404);
     expect((await request('/reservations?mine=invalid')).status).toBe(400);
     expect((await request('/reservations', { ...body, endsAt: body.startsAt })).status).toBe(400);
-    mockReservationEvents[0].capacityLimit = 70;
+    mockEvents[0].capacityLimit = 70;
     const capacity = await request('/reservations', body);
     expect(capacity.status).toBe(409);
     expect(JSON.stringify(await capacity.json())).toContain('CAPACITY');
-    mockReservationEvents[0].capacityLimit = null;
+    mockEvents[0].capacityLimit = null;
     const uncovered = await request('/reservations', { ...body, roomId: 'r1' });
     expect(uncovered.status).toBe(409);
     expect(JSON.stringify(await uncovered.json())).toContain('UNVERIFIED_SCHEDULE');
-    mockReservationEvents[0].status = 'CANCELLED';
+    mockEvents[0].status = 'CANCELLED';
     expect((await request('/reservations', body)).status).toBe(409);
-    expect(mockReservations).toHaveLength(0);
+    expect(reservations()).toHaveLength(0);
+  });
+
+  it('shares actual event writes, reservations, publish, blocks and event cancellation through handlers', async () => {
+    const eventResponse = await request('/events', {
+      title: 'Společný mockový tok',
+      expectedAttendees: 10,
+    });
+    expect(eventResponse.status).toBe(201);
+    const event = EventSchema.parse(await eventResponse.json());
+    const created = await request('/reservations', { ...body, eventId: event.id });
+    expect(created.status).toBe(201);
+    const booking = ReservationSchema.parse(await created.json());
+    const detail = EventDetailSchema.parse(await (await request(`/events/${event.id}`)).json());
+    expect(detail.reservations).toEqual([booking]);
+    expect(
+      ReservationSchema.array().parse(await (await request(`/reservations?eventId=${event.id}`)).json()),
+    ).toEqual([booking]);
+    expect((await request(`/events/${event.id}/publish`, {})).status).toBe(201);
+    expect(
+      (await request(`/events/${event.id}`, { registrationOpen: true }, 'organizer', 'PATCH')).status,
+    ).toBe(200);
+    mockEventRoomBlocks.push({
+      id: 'shared-outage',
+      roomId: body.roomId,
+      startsAt: body.startsAt,
+      endsAt: body.endsAt,
+      reason: 'Výpadek',
+      createdById: 'manager',
+      createdAt: body.startsAt,
+    });
+    expect(
+      (await request(`/events/${event.id}`, { registrationOpen: false }, 'organizer', 'PATCH')).status,
+    ).toBe(200);
+    expect(
+      (await request(`/events/${event.id}`, { registrationOpen: true }, 'organizer', 'PATCH')).status,
+    ).toBe(409);
+    mockEventRoomBlocks.length = 0;
+    expect((await request(`/events/${event.id}/cancel`, {})).status).toBe(201);
+    const cancelled = ReservationSchema.array().parse(
+      await (await request(`/reservations?eventId=${event.id}`)).json(),
+    );
+    expect(cancelled).toEqual([{ ...booking, status: 'CANCELLED' }]);
+    expect(
+      ConflictCheckResultSchema.parse(
+        await (await request('/availability/check', { ...body, expectedAttendees: 10 }, 'member')).json(),
+      ).ok,
+    ).toBe(true);
   });
 });

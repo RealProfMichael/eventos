@@ -36,3 +36,16 @@ zůstávají 501.
 `summary` obsahuje počty před aplikací `limit`: `matchingRooms` odpovídá tvrdým filtrům, `verifiedRooms` má úplné ověřené pokrytí okna, `unverifiedRooms` je rozdíl a `availableRooms` počet skutečně vhodných místností. Položka zahrnuje místnost, celé volné úseky `freeSlots`, zdroj/pokrytí, obsazenost, skóre a důvody. Chybějící `durationMinutes` požaduje celé okno; uvedená délka musí být alespoň 15 minut a vejít se do okna. Pravidla řazení popisuje [návod](ROOM-SEARCH.md).
 
 Check vrací `{ok, conflicts}`; business konflikt má HTTP 200 s `ok=false`, ne transportní chybu. `ignoreReservationId` lze použít jen pro rezervaci spravovanou volajícím; cizí i neexistující ID vrátí 404. Výsledek kontroly není rezervace ani záruka budoucího zápisu. B-13/B-20 musí pod společnými zámky znovu ověřit současná data přes `AvailabilityService.check(input, actor, tx)`; předat sloučený výsledný interval při PATCH. Žádná druhá kontrola konfliktů pro AI.
+
+## Akce (WP-B-12)
+
+`GET /events`, `GET /events/:id`, `POST /events`, `PATCH /events/:id`,
+`POST /events/:id/publish`, `POST /events/:id/cancel` a `GET /me/dashboard`
+používají stávající shared kontrakty. Podrobnosti stavů, práv, auditu a regresí:
+[EVENTS.md](EVENTS.md).
+
+`expectedAttendees` a volitelný `capacityLimit` jsou celá čísla v rozsahu
+1 až 2 147 483 647 pro POST i PATCH. Neplatná hodnota vrací 400 bez zápisu.
+Znovuotevření přihlašování zveřejněné akce vyžaduje právě jednu CONFIRMED
+rezervaci, kapacitu a dostupnost ověřenou ve stejné transakci pod event/room
+zámky. Blokace nebo neověřený rozvrh vrací 409 bez změny a auditu.

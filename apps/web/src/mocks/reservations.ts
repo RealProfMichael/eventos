@@ -8,7 +8,10 @@ import {
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
-import { mockReservationEvents, mockReservationParticipants, mockReservations } from './reservation-data';
+import { mockEvents } from './event-data';
+
+// Event, reservation, publish and availability handlers all read the same records.
+const reservations = () => mockEvents.flatMap((event) => event.reservations);
 
 const error = (status: number, message: string, details?: unknown) =>
   HttpResponse.json({ statusCode: status, message, ...(details ? { details } : {}) }, { status });
@@ -20,17 +23,16 @@ export const reservationHandlers = [
     if (!user) return unauthorized();
     const query = ReservationQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!query.success) return error(400, 'Neplatný vstup');
-    const event = mockReservationEvents.find((item) => item.id === query.data.eventId);
+    const event = mockEvents.find((item) => item.id === query.data.eventId);
     if (query.data.eventId && (!event || (user.role !== 'ADMIN' && event.organizerId !== user.id)))
       return error(404, 'Akce nenalezena.');
     const own = user.role !== 'ADMIN' || query.data.mine;
-    const result = mockReservations
+    const result = reservations()
       .filter(
         (row) =>
           (!query.data.eventId || row.eventId === query.data.eventId) &&
           (!query.data.status || row.status === query.data.status) &&
-          (!own ||
-            mockReservationEvents.some((item) => item.id === row.eventId && item.organizerId === user.id)),
+          (!own || mockEvents.some((item) => item.id === row.eventId && item.organizerId === user.id)),
       )
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
     return HttpResponse.json(ReservationSchema.array().parse(result));
@@ -42,21 +44,15 @@ export const reservationHandlers = [
     const parsed = CreateReservationSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return error(400, 'Neplatný vstup');
     const body = parsed.data;
-    const event = mockReservationEvents.find((item) => item.id === body.eventId);
+    const event = mockEvents.find((item) => item.id === body.eventId);
     if (!event || (user.role !== 'ADMIN' && event.organizerId !== user.id))
       return error(404, 'Akce nenalezena.');
     if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
     if (Date.parse(body.startsAt) <= Date.now())
       return error(409, 'Rezervaci lze vytvořit jen pro budoucí termín.');
-    if (
-      mockReservations.some(
-        (row) => row.eventId === event.id && ['PENDING', 'CONFIRMED'].includes(row.status),
-      )
-    )
+    if (event.reservations.some((row) => ['PENDING', 'CONFIRMED'].includes(row.status)))
       return error(409, 'Akce už má aktivní rezervaci. Použijte změnu rezervace.');
-    const registered = mockReservationParticipants.filter(
-      (row) => row.eventId === event.id && row.status === 'REGISTERED',
-    ).length;
+    const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
     if (registered > (event.capacityLimit ?? event.expectedAttendees))
       return error(409, 'Limit akce musí pojmout všechny již přihlášené účastníky.');
     const room = rooms.find((item) => item.id === body.roomId);
@@ -80,16 +76,19 @@ export const reservationHandlers = [
       decidedAt: null,
       note: body.note ?? null,
     });
-    event.registrationOpen = false;
-    mockReservations.push(reservation);
+    if (event.registrationOpen) {
+      event.registrationOpen = false;
+      event.updatedAt = new Date().toISOString();
+    }
+    event.reservations.push(reservation);
     return HttpResponse.json(reservation, { status: 201 });
   }),
   http.post('*/api/reservations/:id/cancel', ({ request, params }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();
     if (!canOrganize(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
-    const reservation = mockReservations.find((row) => row.id === params.id);
-    const event = mockReservationEvents.find((item) => item.id === reservation?.eventId);
+    const reservation = reservations().find((row) => row.id === params.id);
+    const event = mockEvents.find((item) => item.id === reservation?.eventId);
     if (!reservation || !event || (user.role !== 'ADMIN' && event.organizerId !== user.id))
       return error(404, 'Rezervace nenalezena.');
     if (reservation.status === 'CANCELLED')
@@ -98,7 +97,10 @@ export const reservationHandlers = [
     if (reservation.status === 'REJECTED' || Date.parse(reservation.endsAt) <= Date.now())
       return error(409, 'Historickou nebo zamítnutou rezervaci nelze zrušit.');
     reservation.status = 'CANCELLED';
-    event.registrationOpen = false;
+    if (event.registrationOpen) {
+      event.registrationOpen = false;
+      event.updatedAt = new Date().toISOString();
+    }
     return HttpResponse.json(ReservationSchema.parse(reservation), { status: 201 });
   }),
 ];
