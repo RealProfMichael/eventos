@@ -13,6 +13,8 @@ Každý z šesti členů si může vzít libovolný balíček. Patron oblasti po
 
 Při prvním PR přidej vlastní soubor `docs/team/<github-login>.md` podle [šablony](docs/team/PROFILE-TEMPLATE.md). Identitu a patrony doplníme podle skutečných členů, nevymýšlíme účty.
 
+Praktický postup kontroly, checklist a zápis nálezů jsou v [návodu pro code review](docs/CODE-REVIEW.md).
+
 ## Jak omezit čekání a konflikty
 
 Sdílený kontrakt je v `packages/shared/src/contracts.ts` a připojených Zod schématech. Nejprve sjednej request/response a pošli malý integrační PR. Potom frontend, backend a MCP mohou pokračovat nezávisle. Mock musí odpovídat smlouvě, jinak odložený problém objevíme až při propojení.

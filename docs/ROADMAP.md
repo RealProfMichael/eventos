@@ -23,10 +23,10 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | ------------------------------- | ------ | ------------------------------------------------------------------- | ------------------------------------------------------------ |
 | [WP-D-01](BACKLOG.md#wp-d-01)   | doc    | Business popis problému, cílové skupiny, persony                    | —                                                            |
 | [WP-D-02](BACKLOG.md#wp-d-02)   | doc    | Big Picture modulu                                                  | [WP-D-01](BACKLOG.md#wp-d-01)                                |
-| [WP-D-03](BACKLOG.md#wp-d-03)   | doc    | Use casy – seznam a detailní design (scénáře, wireframy)            | [WP-D-01](BACKLOG.md#wp-d-01)                                |
-| [WP-D-04](BACKLOG.md#wp-d-04)   | doc    | Popis architektury (C4) a ADR                                       | —                                                            |
-| [WP-D-05](BACKLOG.md#wp-d-05)   | doc    | Datový model (ERD + popis entit)                                    | —                                                            |
-| [WP-D-06](BACKLOG.md#wp-d-06)   | doc    | Návrh infrastruktury                                                | —                                                            |
+| [WP-D-03](BACKLOG.md#wp-d-03)   | doc    | ✓ Use casy – seznam a detailní design (scénáře, wireframy)          | [WP-D-01](BACKLOG.md#wp-d-01)                                |
+| [WP-D-04](BACKLOG.md#wp-d-04)   | doc    | ✓ Popis architektury (C4) a ADR                                     | —                                                            |
+| [WP-D-05](BACKLOG.md#wp-d-05)   | doc    | ✓ Datový model (ERD + popis entit)                                  | —                                                            |
+| [WP-D-06](BACKLOG.md#wp-d-06)   | doc    | ✓ Návrh infrastruktury                                              | —                                                            |
 | [WP-I-01](BACKLOG.md#wp-i-01)   | int    | Review: STAG klient (typované volání, retry, limit souběhu, cache)  | —                                                            |
 | [WP-I-02](BACKLOG.md#wp-i-02)   | int    | Review: Import budov a místností ze STAG                            | [WP-I-01](BACKLOG.md#wp-i-01)                                |
 | [WP-I-03](BACKLOG.md#wp-i-03)   | int    | Review: Import rozvrhů a materializace výskytů (ScheduleOccurrence) | [WP-I-02](BACKLOG.md#wp-i-02)                                |
@@ -43,9 +43,9 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-B-10](BACKLOG.md#wp-b-10)   | be     | Review: Availability engine – vyhledání volných místností           | [WP-B-04](BACKLOG.md#wp-b-04)                                |
 | [WP-B-11](BACKLOG.md#wp-b-11)   | be     | Review: Kontrola konfliktů se srozumitelnými důvody                 | [WP-B-04](BACKLOG.md#wp-b-04)                                |
 | [WP-FE-10](BACKLOG.md#wp-fe-10) | fe     | Review: Vyhledávání volných místností (UC1)                         | —                                                            |
-| [WP-A-22](BACKLOG.md#wp-a-22)   | ai     | MCP Streamable HTTP s izolací tokenů a návodem                      | —                                                            |
+| [WP-A-22](BACKLOG.md#wp-a-22)   | ai     | ✓ MCP Streamable HTTP s izolací tokenů a návodem                    | —                                                            |
 | [WP-Q-01](BACKLOG.md#wp-q-01)   | qa     | Review: Unit testy availability engine a konfliktů                  | [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11) |
-| [WP-Q-04](BACKLOG.md#wp-q-04)   | qa     | Demo data a skript ukázkového scénáře                               | —                                                            |
+| [WP-Q-04](BACKLOG.md#wp-q-04)   | qa     | Review: Demo data a skript ukázkového scénáře                       | —                                                            |
 
 B-10, B-11, FE-10 a Q-01 jsme předsunuli z fáze 2 do fáze 1, aby vznikla rezerva na integraci a opravy. `review` znamená implementováno a čeká na kolegu/CI; `done` až po přijetí PR. Termíny ostatních fází a jejich cíle se nemění. FE-04/FE-10 používají existující UI komponenty a nečekají na celé rozšíření FE-01.
 

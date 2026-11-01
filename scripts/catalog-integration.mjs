@@ -11,7 +11,8 @@ export async function verifyCatalog({ prisma, request, token, shared, requireApi
   const { StagRoomsSchema } = requireApi('./dist/modules/stag-sync/stag.schemas.js');
   const suffix = randomUUID();
   const a = `CAT-A-${suffix}`,
-    b = `CAT-B-${suffix}`;
+    b = `CAT-B-${suffix}`,
+    empty = `CAT-EMPTY-${suffix}`;
   const base = JSON.parse(readFileSync(new URL('../fixtures/stag/rooms/J.json', import.meta.url), 'utf8'))
     .mistnostInfo[0];
   const makeRoom = (code, extra = {}) => ({
@@ -93,6 +94,46 @@ export async function verifyCatalog({ prisma, request, token, shared, requireApi
     return shared.ConflictCheckResultSchema.parse(response.data);
   };
   try {
+    // A first empty import must fence older snapshots even though no Room timestamp exists.
+    const acceptedAt = new Date(Date.now() - 1000);
+    const datedReader = (fetchedAt, rooms) => ({
+      getBuildings: async () => ({
+        items: [{ domena: 'BUDOVA', key: empty, nazev: 'Empty catalog' }],
+        fetchedAt,
+      }),
+      getRooms: async () => ({
+        items: StagRoomsSchema.parse({ mistnostInfo: rooms }).mistnostInfo,
+        fetchedAt,
+      }),
+    });
+    const emptyImporter = new StagCatalogImporter(prisma, datedReader(acceptedAt, []));
+    await emptyImporter.sync([empty]);
+    const emptyBefore = await prisma.building.findUniqueOrThrow({
+      where: { code: empty },
+      include: { rooms: true },
+    });
+    assert.deepEqual(emptyBefore.catalogSyncedAt, acceptedAt);
+    const lateReader = datedReader(new Date(acceptedAt.getTime() - 60_000), [
+      makeRoom('LATE', { zkrBudovy: empty }),
+    ]);
+    await assert.rejects(() => new StagCatalogImporter(prisma, lateReader).sync([empty]), {
+      code: 'STALE_SNAPSHOT',
+    });
+    assert.deepEqual(
+      await prisma.building.findUniqueOrThrow({ where: { code: empty }, include: { rooms: true } }),
+      emptyBefore,
+      'Rejected older snapshot must not change metadata, watermark or rooms.',
+    );
+    // An equal snapshot is an idempotent replay; a genuinely newer snapshot can add rooms.
+    await emptyImporter.sync([empty]);
+    const freshReader = datedReader(new Date(acceptedAt.getTime() + 500), [
+      makeRoom('FRESH', { zkrBudovy: empty }),
+    ]);
+    await new StagCatalogImporter(prisma, freshReader).sync([empty]);
+    assert.equal(await prisma.room.count({ where: { building: { code: empty } } }), 1);
+    await prisma.room.deleteMany({ where: { building: { code: empty } } });
+    await prisma.building.delete({ where: { code: empty } });
+
     const first = await importer.sync([a]);
     assert.deepEqual(first, {
       buildings: 1,
@@ -362,11 +403,14 @@ export async function verifyCatalog({ prisma, request, token, shared, requireApi
     }
     if (eventId) await prisma.event.delete({ where: { id: eventId } });
     const ids = (
-      await prisma.room.findMany({ where: { building: { code: { in: [a, b] } } }, select: { id: true } })
+      await prisma.room.findMany({
+        where: { building: { code: { in: [a, b, empty] } } },
+        select: { id: true },
+      })
     ).map((room) => room.id);
     await prisma.roomBlock.deleteMany({ where: { roomId: { in: ids } } });
     await prisma.room.deleteMany({ where: { id: { in: ids } } });
-    await prisma.building.deleteMany({ where: { code: { in: [a, b] } } });
+    await prisma.building.deleteMany({ where: { code: { in: [a, b, empty] } } });
     server.closeAllConnections();
     await new Promise((done) => server.close(done));
   }

@@ -78,7 +78,7 @@ Kontextový diagram, hlavní toky (STAG → EventOS → uživatelé, AI).
 
 ## WP-D-03
 
-**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · planned
+**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -96,7 +96,7 @@ docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wire
 
 ## WP-D-04
 
-**Popis architektury (C4) a ADR** · doc · M · planned
+**Popis architektury (C4) a ADR** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -114,7 +114,7 @@ docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, 
 
 ## WP-D-05
 
-**Datový model (ERD + popis entit)** · doc · S · planned
+**Datový model (ERD + popis entit)** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -132,7 +132,7 @@ docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.
 
 ## WP-D-06
 
-**Návrh infrastruktury** · doc · S · planned
+**Návrh infrastruktury** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -910,11 +910,11 @@ Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav,
 
 ## WP-A-22
 
-**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · planned
+**MCP Streamable HTTP s izolací tokenů a návodem** · ai · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -922,7 +922,7 @@ Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token,
 
 **Přijetí:**
 
-- Implementovat dosud nehotový --http režim před A-11: ověřený Bearer token, samostatná MCP instance pro klienta, bez sdíleného tokenu nebo fallback demo přihlášení. Testovat uživatele A/B souběžně. Stdio a Inspector již mají spouštěcí základ; externí klient nesmí obejít potvrzení zápisu.
+- HTTP režim ověřuje Bearer token přes GET /auth/me, pro každý požadavek zakládá samostatného klienta a nepřebírá demo přihlášení. Souběžné požadavky A/B zůstávají oddělené. Stdio a Inspector zůstávají. Zápisové nástroje HTTP režim nepřidává.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -982,13 +982,13 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · planned
+**Demo data a skript ukázkového scénáře** · qa · S · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `apps/api/prisma/seed.ts`, `fixtures/demo/scenario.json`, `docs/DEMO.md`, `scripts/test-api-integration.mjs`, `scripts/demo-integration.mjs`, `tests/offline-seed.mjs`.
 
 **Dokončit po:** bez závislostí.
 
