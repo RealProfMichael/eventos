@@ -68,6 +68,43 @@ Očekávané vstupní okno je `2026-11-18T12:00:00Z` až `2026-11-18T15:00:00Z`.
 
 ## Chyby a dokončení ověření
 
+### Oprava chybějícího zdroje — živé ověření 1. 11. 2026
+
+Kolegiální review přesně reprodukovalo chybu původního promptu: u prázdných
+`items` model odhadl LIVE, přestože nástroj poskytl pouze souhrn a DB měla jen
+FIXTURE rozvrhy. Prompt nyní dovoluje tvrdit LIVE/FIXTURE pouze z explicitního
+`coverage.source`; chybějící údaj označí „zdroj není ve výsledku uveden“.
+Zdroj se nesmí odvozovat z katalogu, úspěchu API ani počtu `verifiedRooms`.
+
+Po výslovném souhlasu vlastníka proběhla jedna omezená živá CLI zkouška přes
+`gemini-3.5-flash-lite`, skutečné MCP stdio, REST a vlastní novou PostgreSQL.
+Dotaz: místnost v J pro 50 lidí dne 18. 11. 2026, 13:00–16:00 Europe/Prague,
+na celé tři hodiny. Model zadal správný UTC interval 12:00–15:00. Výsledek
+nástroje se přesně shodoval s přímým přihlášeným REST:
+
+```json
+{
+  "items": [],
+  "summary": {
+    "matchingRooms": 5,
+    "verifiedRooms": 2,
+    "unverifiedRooms": 3,
+    "availableRooms": 0
+  }
+}
+```
+
+SQL doložilo osm FIXTURE rozvrhů a žádný LIVE. Model správně odpověděl, že
+nenalezl ověřené volno, uvedl tři neověřené místnosti a výslovně napsal
+„Zdroj rozvrhu: zdroj není ve výsledku uveden“. Počty business entit se nezměnily.
+Klíč ani uživatelský token se neukládaly do záznamu. Nová automatická integrace
+také kontroluje prázdný výsledek bez doplnění zdroje; její provider je řízený.
+
+Jeden živý běh není zárukou všech budoucích formulací ani potvrzením tarifu
+nebo kvóty účtu. `hasToolEvidence` znamená přítomnost dohledatelných čtení,
+nikoli automatický důkaz správnosti každé věty modelu. Rozhodující zůstávají
+validované výsledky nástrojů; po opravě je potřeba nové kolegiální review.
+
 | Kód                                            | Co udělat                                                                                           |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `MISSING_AI_KEY`                               | Doplnit klíč do lokálního backend `.env`.                                                           |
