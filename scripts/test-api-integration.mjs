@@ -6,6 +6,7 @@ import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
@@ -112,6 +113,7 @@ try {
   assert.equal(login.status, 201);
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
+  await verifyCatalogSearch({ prisma, request, token, shared });
   await verifyDemo({
     prisma,
     request,

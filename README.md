@@ -34,6 +34,8 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 
 Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
 
+Pravidla textového hledání a kombinování filtrů popisuje [návod ke katalogu](docs/CATALOG.md).
+
 ## Plný lokální režim: skutečné API a databáze
 
 Navíc potřebuješ běžící Docker Desktop. Používají se porty 5432, 1025, 8025 a 8080; případné kolize vyřeš podle [infrastruktury](docs/05-infrastructure/README.md).
