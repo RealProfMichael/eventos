@@ -272,6 +272,7 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
     await deniedCase({ expectedAttendees: 81 }, {}, 'CAPACITY');
     await deniedCase({ expectedAttendees: 10, capacityLimit: 81 }, {}, 'CAPACITY');
     await deniedCase({}, { isActive: false }, 'INACTIVE_ROOM');
+    await deniedCase({}, { validTo: new Date(startsAt.getTime() - 1) }, 'UNVERIFIED_SCHEDULE');
     await deniedCase(
       {},
       { scheduleSource: null, scheduleSyncedAt: null, scheduleCoveredFrom: null, scheduleCoveredTo: null },
