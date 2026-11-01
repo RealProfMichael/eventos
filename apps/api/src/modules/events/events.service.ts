@@ -1,9 +1,537 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  Prisma,
+  type Event as EventRow,
+  type Registration as RegistrationRow,
+  type Reservation as ReservationRow,
+} from '@prisma/client';
+import {
+  DomainEvents,
+  type ActorContext,
+  type ConflictCheckResult,
+  type CreateEvent,
+  type Dashboard,
+  type DomainEventName,
+  type DomainEventPayloads,
+  type Event,
+  type EventDetail,
+  type EventQuery,
+  type Registration,
+  type Reservation,
+  type UpdateEvent,
+} from '@eventos/shared';
+import { randomUUID } from 'node:crypto';
+import { canManageEvent, canOrganize, canReadEvent } from '../../common/auth/policies';
+import type { AuthUser } from '../../common/auth/decorators';
+import { lockResources, withResourceLocks } from '../../common/prisma/resource-locks';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { AvailabilityService } from '../availability/availability.service';
 
-/**
- * Akce (eventy).
- * TODO(WP-B-12): CRUD, stavy DRAFT → PUBLISHED → CANCELLED/COMPLETED, emit DomainEvents.EventUpdated/EventCancelled
- * TODO(WP-B-15): kalendářový feed GET /calendar
- */
+const eventInclude = {
+  reservations: true,
+  registrations: true,
+} satisfies Prisma.EventInclude;
+
+type LoadedEvent = EventRow & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
+
+type PendingDomainEvent = {
+  [Name in DomainEventName]: { name: Name; payload: DomainEventPayloads[Name] };
+}[DomainEventName];
+
+/** List filter kept aligned with canReadEvent: drafts stay with the owner, internal stays off the public list. */
+export function eventVisibilityWhere(user: AuthUser): Prisma.EventWhereInput {
+  if (user.role === 'ADMIN') return {};
+  const visible: Prisma.EventWhereInput[] = [
+    { organizerId: user.id },
+    { status: { in: ['PUBLISHED', 'COMPLETED'] }, visibility: 'PUBLIC' },
+    {
+      status: { in: ['PUBLISHED', 'COMPLETED', 'CANCELLED'] },
+      registrations: { some: { userId: user.id } },
+    },
+  ];
+  if (user.role === 'SPACE_MANAGER') {
+    visible.push({ status: { in: ['PUBLISHED', 'COMPLETED'] }, visibility: 'INTERNAL' });
+  }
+  return { OR: visible };
+}
+
 @Injectable()
-export class EventsService {}
+export class EventsService {
+  private readonly logger = new Logger(EventsService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly availability: AvailabilityService,
+    private readonly bus: EventEmitter2,
+  ) {}
+
+  async list(query: EventQuery, user: AuthUser) {
+    const term = query.q?.trim();
+    const where: Prisma.EventWhereInput = {
+      AND: [
+        eventVisibilityWhere(user),
+        query.status ? { status: query.status } : {},
+        query.mine ? { organizerId: user.id } : {},
+        term
+          ? {
+              OR: [
+                { title: { contains: term, mode: 'insensitive' } },
+                { description: { contains: term, mode: 'insensitive' } },
+              ],
+            }
+          : {},
+      ],
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.event.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+    return { items: rows.map(toEventDto), total, page: query.page, pageSize: query.pageSize };
+  }
+
+  async get(id: string, user: AuthUser): Promise<EventDetail> {
+    const event = this.ensureReadable(await this.load(this.prisma, id), user);
+    return toEventDetail(event, user);
+  }
+
+  async create(input: CreateEvent, user: AuthUser): Promise<Event> {
+    if (!canOrganize(user)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+    return this.prisma.$transaction(async (tx) => {
+      const event = await tx.event.create({
+        data: {
+          title: input.title,
+          description: input.description ?? null,
+          organizerId: user.id,
+          status: 'DRAFT',
+          visibility: input.visibility,
+          expectedAttendees: input.expectedAttendees,
+          capacityLimit: input.capacityLimit ?? null,
+          registrationOpen: input.registrationOpen,
+        },
+      });
+      const dto = toEventDto(event);
+      await this.audit.record(tx, {
+        actorId: user.id,
+        actorType: 'USER',
+        entityType: 'Event',
+        entityId: event.id,
+        action: 'created',
+        changes: jsonChanges({ after: dto }),
+      });
+      return dto;
+    });
+  }
+
+  async update(id: string, input: UpdateEvent, user: AuthUser): Promise<Event> {
+    return this.withEventLock(id, user, async (tx, event) => {
+      this.assertMutable(event);
+      const expected = input.expectedAttendees ?? event.expectedAttendees;
+      const limit = input.capacityLimit === undefined ? event.capacityLimit : input.capacityLimit;
+      const reopening =
+        event.status === 'PUBLISHED' && !event.registrationOpen && input.registrationOpen === true;
+      if (reopening) this.assertConfirmedReservation(event);
+      if (input.expectedAttendees !== undefined || input.capacityLimit !== undefined || reopening) {
+        this.assertRegistrationLimit(event, expected, limit);
+        await this.assertRoomsFit(tx, event, user, expected, limit);
+      }
+      const data: Prisma.EventUpdateInput = {};
+      if (input.title !== undefined && input.title !== event.title) data.title = input.title;
+      if (input.description !== undefined && input.description !== event.description)
+        data.description = input.description;
+      if (input.visibility !== undefined && input.visibility !== event.visibility)
+        data.visibility = input.visibility;
+      if (input.expectedAttendees !== undefined && input.expectedAttendees !== event.expectedAttendees) {
+        data.expectedAttendees = input.expectedAttendees;
+      }
+      if (input.capacityLimit !== undefined && input.capacityLimit !== event.capacityLimit) {
+        data.capacityLimit = input.capacityLimit;
+      }
+      if (input.registrationOpen !== undefined && input.registrationOpen !== event.registrationOpen) {
+        data.registrationOpen = input.registrationOpen;
+      }
+      if (Object.keys(data).length === 0) return { event: toEventDto(event), messages: [] };
+      const saved = await tx.event.update({ where: { id: event.id }, data });
+      const before = toEventDto(event);
+      const after = toEventDto(saved);
+      await this.audit.record(tx, {
+        actorId: user.id,
+        actorType: 'USER',
+        entityType: 'Event',
+        entityId: event.id,
+        action: 'updated',
+        changes: jsonChanges(fieldChanges(before, after)),
+      });
+      return {
+        event: after,
+        messages: [this.eventMessage(user, DomainEvents.EventUpdated, event.id, fieldChanges(before, after))],
+      };
+    });
+  }
+
+  async publish(id: string, user: AuthUser): Promise<Event> {
+    return this.withEventLock(id, user, async (tx, event) => {
+      if (event.status !== 'DRAFT') throw conflict('Zveřejnit lze jen koncept.');
+      this.assertConfirmedReservation(event);
+      this.assertRegistrationLimit(event, event.expectedAttendees, event.capacityLimit);
+      await this.assertRoomsFit(tx, event, user, event.expectedAttendees, event.capacityLimit);
+      const saved = await tx.event.update({ where: { id: event.id }, data: { status: 'PUBLISHED' } });
+      const before = toEventDto(event);
+      const after = toEventDto(saved);
+      const changes = fieldChanges(before, after);
+      await this.audit.record(tx, {
+        actorId: user.id,
+        actorType: 'USER',
+        entityType: 'Event',
+        entityId: event.id,
+        action: 'published',
+        changes: jsonChanges(changes),
+      });
+      return {
+        event: after,
+        messages: [this.eventMessage(user, DomainEvents.EventUpdated, event.id, changes)],
+      };
+    });
+  }
+
+  async cancel(id: string, user: AuthUser): Promise<Event> {
+    return this.withEventLock(id, user, async (tx, event) => {
+      if (event.status === 'COMPLETED') throw conflict('Dokončenou akci nelze zrušit.');
+      if (event.status === 'CANCELLED') throw conflict('Akce už je zrušená.');
+      const reservations = activeReservations(event);
+      const registrations = event.registrations.filter(
+        (registration) => registration.status === 'REGISTERED' || registration.status === 'WAITLISTED',
+      );
+      if (reservations.length) {
+        await tx.reservation.updateMany({
+          where: { id: { in: reservations.map((reservation) => reservation.id) } },
+          data: { status: 'CANCELLED' },
+        });
+      }
+      if (registrations.length) {
+        await tx.registration.updateMany({
+          where: { id: { in: registrations.map((registration) => registration.id) } },
+          data: { status: 'CANCELLED' },
+        });
+      }
+      const saved = await tx.event.update({
+        where: { id: event.id },
+        data: { status: 'CANCELLED', registrationOpen: false },
+      });
+      const actor = this.actor(user);
+      const before = toEventDto(event);
+      const after = toEventDto(saved);
+      const changes = {
+        ...fieldChanges(before, after),
+        cancelledReservationIds: { before: [], after: reservations.map((reservation) => reservation.id) },
+        cancelledRegistrationIds: { before: [], after: registrations.map((registration) => registration.id) },
+      };
+      await this.audit.record(tx, {
+        actorId: user.id,
+        actorType: 'USER',
+        entityType: 'Event',
+        entityId: event.id,
+        action: 'cancelled',
+        changes: jsonChanges(changes),
+      });
+      for (const reservation of reservations) {
+        await this.audit.record(tx, {
+          actorId: user.id,
+          actorType: 'USER',
+          entityType: 'Reservation',
+          entityId: reservation.id,
+          action: 'cancelled',
+          changes: jsonChanges({ status: { before: reservation.status, after: 'CANCELLED' } }),
+        });
+      }
+      for (const registration of registrations) {
+        await this.audit.record(tx, {
+          actorId: user.id,
+          actorType: 'USER',
+          entityType: 'Registration',
+          entityId: registration.id,
+          action: 'cancelled',
+          changes: jsonChanges({ status: { before: registration.status, after: 'CANCELLED' } }),
+        });
+      }
+      const messages: PendingDomainEvent[] = [
+        { name: DomainEvents.EventCancelled, payload: { actor, eventId: event.id, changes } },
+        ...reservations.map((reservation): PendingDomainEvent => ({
+          name: DomainEvents.ReservationCancelled,
+          payload: {
+            actor,
+            reservationId: reservation.id,
+            eventId: event.id,
+            roomId: reservation.roomId,
+            startsAt: reservation.startsAt.toISOString(),
+            endsAt: reservation.endsAt.toISOString(),
+            changes: { status: { before: reservation.status, after: 'CANCELLED' } },
+          },
+        })),
+        ...registrations.map((registration): PendingDomainEvent => ({
+          name: DomainEvents.RegistrationCancelled,
+          payload: {
+            actor,
+            eventId: event.id,
+            registrationId: registration.id,
+            userId: registration.userId,
+          },
+        })),
+      ];
+      return { event: after, messages };
+    });
+  }
+
+  async dashboard(user: AuthUser): Promise<Dashboard> {
+    const now = new Date();
+    const [events, reservations, registrations, unreadNotifications] = await Promise.all([
+      this.prisma.event.findMany({
+        where: {
+          organizerId: user.id,
+          status: { in: ['DRAFT', 'PUBLISHED'] },
+          OR: [
+            { reservations: { none: { status: { in: ['PENDING', 'CONFIRMED'] } } } },
+            {
+              reservations: { some: { status: { in: ['PENDING', 'CONFIRMED'] }, endsAt: { gt: now } } },
+            },
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 50,
+      }),
+      this.prisma.reservation.findMany({
+        where: { requestedById: user.id, status: { in: ['PENDING', 'CONFIRMED'] }, endsAt: { gt: now } },
+        orderBy: { startsAt: 'asc' },
+        take: 50,
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          userId: user.id,
+          status: { in: ['REGISTERED', 'WAITLISTED'] },
+          event: {
+            status: 'PUBLISHED',
+            reservations: { some: { status: 'CONFIRMED', endsAt: { gt: now } } },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      this.prisma.notification.count({ where: { userId: user.id, readAt: null } }),
+    ]);
+    return {
+      events: events.map(toEventDto),
+      reservations: reservations.map((reservation) => toReservationDto(reservation)),
+      registrations: registrations.map(toRegistrationDto),
+      unreadNotifications,
+    };
+  }
+
+  private async withEventLock(
+    id: string,
+    user: AuthUser,
+    run: (
+      tx: Prisma.TransactionClient,
+      event: LoadedEvent,
+    ) => Promise<{ event: Event; messages: PendingDomainEvent[] }>,
+  ) {
+    this.ensureManageable(this.ensureReadable(await this.load(this.prisma, id), user), user);
+    const outcome = await withResourceLocks(this.prisma, [`event:${id}`], async (tx) => {
+      const locked = this.ensureManageable(this.ensureReadable(await this.load(tx, id), user), user);
+      await lockResources(
+        tx,
+        activeReservations(locked).map((reservation) => `room:${reservation.roomId}`),
+      );
+      const event = this.ensureManageable(this.ensureReadable(await this.load(tx, id), user), user);
+      return run(tx, event);
+    });
+    for (const message of outcome.messages) this.emit(message);
+    return outcome.event;
+  }
+
+  private async load(client: PrismaService | Prisma.TransactionClient, id: string) {
+    return client.event.findUnique({ where: { id }, include: eventInclude });
+  }
+
+  private ensureReadable(event: LoadedEvent | null, user: AuthUser): LoadedEvent {
+    if (!event || !canReadEvent(user, event, isParticipant(event, user.id))) {
+      throw new NotFoundException('Akce nenalezena');
+    }
+    return event;
+  }
+
+  private ensureManageable(event: LoadedEvent, user: AuthUser) {
+    if (!canManageEvent(user, event.organizerId))
+      throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+    return event;
+  }
+
+  private assertMutable(event: LoadedEvent) {
+    if (event.status === 'CANCELLED' || event.status === 'COMPLETED') {
+      throw conflict('Zrušenou nebo dokončenou akci nelze měnit.');
+    }
+  }
+
+  private assertConfirmedReservation(event: LoadedEvent) {
+    const active = activeReservations(event);
+    if (active.length !== 1 || active[0].status !== 'CONFIRMED')
+      throw conflict('Publikace a otevření přihlašování vyžadují právě jednu potvrzenou rezervaci.');
+  }
+
+  private assertRegistrationLimit(event: LoadedEvent, expected: number, limit: number | null) {
+    const seats = event.registrations.filter(
+      (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
+    ).length;
+    if (seats > (limit ?? expected)) throw conflict('Nový limit nepojme již přihlášené účastníky.');
+  }
+
+  private async assertRoomsFit(
+    tx: Prisma.TransactionClient,
+    event: LoadedEvent,
+    user: AuthUser,
+    expected: number,
+    limit: number | null,
+  ) {
+    for (const reservation of activeReservations(event)) {
+      const result = await this.availability.check(
+        {
+          roomId: reservation.roomId,
+          startsAt: reservation.startsAt.toISOString(),
+          endsAt: reservation.endsAt.toISOString(),
+          expectedAttendees: Math.max(expected, limit ?? expected),
+          ignoreReservationId: reservation.id,
+        },
+        user,
+        tx,
+      );
+      rejectConflicts(result);
+    }
+  }
+
+  private actor(user: AuthUser): ActorContext {
+    return { userId: user.id, type: 'USER', correlationId: randomUUID() };
+  }
+
+  private eventMessage(
+    user: AuthUser,
+    name: typeof DomainEvents.EventUpdated,
+    eventId: string,
+    changes: DomainEventPayloads['event.updated']['changes'],
+  ): PendingDomainEvent {
+    return { name, payload: { actor: this.actor(user), eventId, changes } };
+  }
+
+  private emit(message: PendingDomainEvent) {
+    const event = {
+      id: randomUUID(),
+      name: message.name,
+      occurredAt: new Date().toISOString(),
+      payload: message.payload,
+    };
+    // The transaction is committed. Listener failures must not turn a successful write into HTTP 500.
+    try {
+      void this.bus.emitAsync(message.name, event).catch(() => {
+        this.logger.warn('Odběratel události akce selhal po commitu.');
+      });
+    } catch {
+      this.logger.warn('Odběratel události akce selhal po commitu.');
+    }
+  }
+}
+
+function activeReservations(event: LoadedEvent) {
+  return event.reservations.filter(
+    (reservation) => reservation.status === 'PENDING' || reservation.status === 'CONFIRMED',
+  );
+}
+
+function isParticipant(event: LoadedEvent, userId: string) {
+  return event.registrations.some((registration) => registration.userId === userId);
+}
+
+function conflict(message: string, details?: unknown): never {
+  throw new ConflictException({ statusCode: 409, message, ...(details === undefined ? {} : { details }) });
+}
+
+function rejectConflicts(result: ConflictCheckResult) {
+  if (!result.ok)
+    conflict(result.conflicts.map((item) => item.message).join(' '), { conflicts: result.conflicts });
+}
+
+function jsonChanges(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+function fieldChanges(before: Event, after: Event) {
+  const changes: Record<string, { before: unknown; after: unknown }> = {};
+  for (const key of Object.keys(after) as (keyof Event)[]) {
+    if (key === 'id' || key === 'createdAt' || key === 'updatedAt') continue;
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      changes[key] = { before: before[key], after: after[key] };
+    }
+  }
+  return changes;
+}
+
+function toEventDto(event: EventRow): Event {
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    organizerId: event.organizerId,
+    status: event.status,
+    visibility: event.visibility,
+    expectedAttendees: event.expectedAttendees,
+    capacityLimit: event.capacityLimit,
+    registrationOpen: event.registrationOpen,
+    createdAt: event.createdAt.toISOString(),
+    updatedAt: event.updatedAt.toISOString(),
+  };
+}
+
+function toReservationDto(reservation: ReservationRow, hideNote = false): Reservation {
+  return {
+    id: reservation.id,
+    eventId: reservation.eventId,
+    roomId: reservation.roomId,
+    startsAt: reservation.startsAt.toISOString(),
+    endsAt: reservation.endsAt.toISOString(),
+    status: reservation.status,
+    requestedById: reservation.requestedById,
+    decidedById: reservation.decidedById,
+    decidedAt: reservation.decidedAt?.toISOString() ?? null,
+    note: hideNote ? null : reservation.note,
+  };
+}
+
+function toRegistrationDto(registration: RegistrationRow): Registration {
+  return {
+    id: registration.id,
+    eventId: registration.eventId,
+    userId: registration.userId,
+    status: registration.status,
+    createdAt: registration.createdAt.toISOString(),
+  };
+}
+
+function toEventDetail(event: LoadedEvent, user: AuthUser): EventDetail {
+  const hideNote = !canManageEvent(user, event.organizerId);
+  const mine = event.registrations.find((registration) => registration.userId === user.id) ?? null;
+  return {
+    ...toEventDto(event),
+    reservations: [...event.reservations]
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id))
+      .map((reservation) => toReservationDto(reservation, hideNote)),
+    registeredCount: event.registrations.filter(
+      (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
+    ).length,
+    waitlistedCount: event.registrations.filter((registration) => registration.status === 'WAITLISTED')
+      .length,
+    myRegistration: mine ? toRegistrationDto(mine) : null,
+  };
+}
