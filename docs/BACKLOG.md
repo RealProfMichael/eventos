@@ -78,7 +78,7 @@ Kontextový diagram, hlavní toky (STAG → EventOS → uživatelé, AI).
 
 ## WP-D-03
 
-**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · planned
+**Use casy – seznam a detailní design (scénáře, wireframy)** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -96,7 +96,7 @@ docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wire
 
 ## WP-D-04
 
-**Popis architektury (C4) a ADR** · doc · M · planned
+**Popis architektury (C4) a ADR** · doc · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -114,7 +114,7 @@ docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, 
 
 ## WP-D-05
 
-**Datový model (ERD + popis entit)** · doc · S · planned
+**Datový model (ERD + popis entit)** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -132,7 +132,7 @@ docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.
 
 ## WP-D-06
 
-**Návrh infrastruktury** · doc · S · planned
+**Návrh infrastruktury** · doc · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 

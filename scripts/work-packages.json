@@ -95,7 +95,7 @@
       "title": "Use casy – seznam a detailní design (scénáře, wireframy)",
       "depends": ["D-01"],
       "desc": "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/02-use-cases"],
       "acceptance": [
         "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
@@ -111,7 +111,7 @@
       "title": "Popis architektury (C4) a ADR",
       "depends": [],
       "desc": "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/03-architecture"],
       "acceptance": [
         "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
@@ -127,7 +127,7 @@
       "title": "Datový model (ERD + popis entit)",
       "depends": [],
       "desc": "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/04-data-model"],
       "acceptance": [
         "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
@@ -143,7 +143,7 @@
       "title": "Návrh infrastruktury",
       "depends": [],
       "desc": "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/05-infrastructure"],
       "acceptance": [
         "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
