@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
+import { verifyReservations } from './reservations-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -112,6 +113,7 @@ try {
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
   await verifyCatalogSearch({ prisma, request, token, shared });
+  await verifyReservations({ prisma, request, shared, requireApi });
   await verifyDemo({
     prisma,
     request,

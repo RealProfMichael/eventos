@@ -141,14 +141,14 @@ export const ApiContracts: readonly Contract[] = [
     path: '/reservations',
     query: ReservationQuerySchema,
     response: z.array(ReservationSchema),
-    workPackage: 'B-13',
+    status: 200,
   },
   {
     method: 'post',
     path: '/reservations',
     request: CreateReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-13',
+    status: 201,
   },
   {
     method: 'patch',
@@ -157,7 +157,7 @@ export const ApiContracts: readonly Contract[] = [
     response: ReservationSchema,
     workPackage: 'B-21',
   },
-  { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, workPackage: 'B-13' },
+  { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
   ...['approve', 'reject'].map((action) => ({
     method: 'post' as const,
     path: `/reservations/{id}/${action}`,

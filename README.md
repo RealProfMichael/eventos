@@ -6,6 +6,11 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 ## Začni tady
 
+Backend rezervací má připravené vytvoření, seznam a zrušení pro existující akce,
+včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13](docs/RESERVATIONS.md)
+výslovně oddělují tento závislý přírůstek od dosud chybějícího vytvoření akce
+a webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
+
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
 3. Vyber [pracovní balíček](docs/BACKLOG.md) a jeho [GitHub Issue](https://github.com/RealProfMichael/eventos/issues).

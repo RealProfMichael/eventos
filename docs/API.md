@@ -24,6 +24,13 @@ Nový endpoint: nejprve malý PR se schématem a položkou `ApiContracts`, potom
 
 ## Dostupnost a konflikty
 
+Rezervační zápisy a seznam (`GET/POST /reservations`, `POST /reservations/{id}/cancel`)
+jsou implementované jako závislý přírůstek B-13. Formát request/response se nemění;
+platí HTTP 200 pro seznam a 201 pro create/cancel, 409 pro business konflikt.
+Oprávnění, viditelnost poznámek, atomický audit a zbývající integraci s B-12
+popisuje [návod rezervací](RESERVATIONS.md). Ostatní rezervační operace B-20/B-21/B-22
+zůstávají 501.
+
 `POST /availability/search` i `POST /availability/check` jsou implementované čtecí operace s HTTP 200. Vyžadují přihlášení. Search přijímá `AvailabilitySearchSchema` a vrací `AvailabilityResponseSchema`, tedy objekt místo původně plánovaného pole. Současně jsou upraveny Swagger, mock i web; budoucí MCP tool musí parsovat tento objekt.
 
 `summary` obsahuje počty před aplikací `limit`: `matchingRooms` odpovídá tvrdým filtrům, `verifiedRooms` má úplné ověřené pokrytí okna, `unverifiedRooms` je rozdíl a `availableRooms` počet skutečně vhodných místností. Položka zahrnuje místnost, celé volné úseky `freeSlots`, zdroj/pokrytí, obsazenost, skóre a důvody. Chybějící `durationMinutes` požaduje celé okno; uvedená délka musí být alespoň 15 minut a vejít se do okna. Pravidla řazení popisuje [návod](ROOM-SEARCH.md).

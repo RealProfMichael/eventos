@@ -28,6 +28,7 @@
     "mcp:stdio": "pnpm --filter @eventos/mcp start:stdio",
     "mcp:http": "pnpm --filter @eventos/mcp start:http",
     "test:integration": "pnpm --filter @eventos/api test:integration",
+    "test:integration:reservation-flow": "pnpm --filter @eventos/api test:integration -- --reservation-event-flow",
     "stag:probe": "pnpm --filter @eventos/api stag:probe",
     "plan:check": "node scripts/project-plan.mjs --check",
     "plan:generate": "node scripts/project-plan.mjs --write",
