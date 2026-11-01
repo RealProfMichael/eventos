@@ -4,7 +4,7 @@
 
 ## Kontext
 
-A-01 požaduje skutečný čtecí LLM/MCP PoC před první konzultací. A-22 HTTP (#70) čeká na bezpečnostní opravu. Funkční stdio a REST dostupnost umožňují samostatně ověřit dílčí propojení. Živé ověření vlastním klíčem proběhlo 21. 10. 2026: výpis budov i hledání J3 se správným časem, FIXTURE zdrojem a neověřenými kandidáty; viz [záznam](../AI-POC.md#živé-ověření-21-10-2026).
+A-01 požaduje skutečný čtecí LLM/MCP PoC před první konzultací. V době návrhu čekal A-22 HTTP (#70) na bezpečnostní opravu; od 22. 10. je opravený a přijatý v masteru. Funkční stdio a REST dostupnost umožnily samostatně ověřit dílčí propojení. Živé ověření vlastním klíčem proběhlo 21. 10. 2026: výpis budov i hledání J3 se správným časem, FIXTURE zdrojem a neověřenými kandidáty; viz [záznam](../AI-POC.md#živé-ověření-21-10-2026).
 
 ## Rozhodnutí k ověření
 

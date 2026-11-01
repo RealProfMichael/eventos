@@ -83,6 +83,6 @@ Před uzavřením A-01 zapsat do PR: datum, model, Free/placený tarif bez klí�
 
 ## Závislosti a další práce
 
-Tento PoC vychází z `master` a neobsahuje HTTP implementaci z [#70](https://github.com/RealProfMichael/eventos/pull/70), která čeká na opravu kontroly Origin. Pro běh PoC není #70 potřebný. **A-11 smí dokončit finální HTTP integraci až po opravě a přijetí #70**, s novými integračními testy skutečné HTTP cesty, tokenů a oprávnění. Připravit se musí rovněž UI/SSE, řízení souběhu a životního cyklu; změna transportu není sama o sobě hotový A-11.
+HTTP MCP z [#70](https://github.com/RealProfMichael/eventos/pull/70) je již přijatý v `master` a je součástí aktualizovaného základu tohoto PoC. CLI PoC nadále používá stdio. Navazující [#85](https://github.com/RealProfMichael/eventos/pull/85) znovu používá provider a čtecí smyčku ve sdíleném `@eventos/ai-core` a přidává backendovou HTTP/SSE cestu, tokeny, souběh a životní cyklus; webový panel je samostatný [#86](https://github.com/RealProfMichael/eventos/pull/86). Tyto drafty vyžadují vlastní integrační ověření a review. Tento PoC jejich přijetí ani dokončení celého A-10 nepředstírá.
 
 `LlmProvider` odděluje model, `ReadTools` propojení MCP a `runReadAssistant` smyčku. Budoucí HTTP adapter využije stejné rozhraní bez přepisování provideru. Práce na A-10 pokračuje nástroji pro akce a vlastní rezervace až po jejich skutečném backendu. A-13 doplní širší testy časových výrazů; tento PoC neřeší kompletní konverzaci. Zápisy A-20/A-21 budou vyžadovat serverové potvrzování; zde je pevně povolené pouze čtení.
