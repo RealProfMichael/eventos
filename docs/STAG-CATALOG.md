@@ -36,7 +36,7 @@ Místnost zmizelá z načteného katalogu zůstane v DB se stejným ID, ale bude
 
 Všechny HTTP odpovědi se načtou a ověří před začátkem transakce. Neznámá budova, duplicitní kódy, neplatné období nebo souřadnice vedou k chybě. Import nejprve zamkne `catalog:stag`, potom existující STAG místnosti přes společný `room:<id>` helper; pod zámky znovu načte stav. Vybrané budovy se zapíší atomicky, při HTTP/DB chybě se nepublikuje částečná změna. Stejné zámky musejí používat další autoři zápisů a změn identit. Seed se současně s importem nepouští.
 
-Starší snapshot nepřepíše novější katalog (`STALE_SNAPSHOT`). Čas `lastSyncedAt` pochází ze skutečného stažení klienta, ne z načtení cache. Kolize s budovou LOCAL nebo se stejně pojmenovanou místností LOCAL se odmítne (`LOCAL_COLLISION`).
+Starší snapshot nepřepíše novější katalog (`STALE_SNAPSHOT`). `Building.catalogSyncedAt` eviduje poslední přijatý snapshot i u budovy bez místností; uloží se ve stejné transakci jako katalog a při chybě se také vrátí zpět. Nová aditivní migrace ho u existujících STAG budov doplní z nejnovějšího známého `Room.lastSyncedAt`. Kontrola časů místností zůstává také zachovaná. Oba časy pocházejí ze skutečného stažení klienta, ne z načtení cache. Kolize s budovou LOCAL nebo se stejně pojmenovanou místností LOCAL se odmítne (`LOCAL_COLLISION`).
 
 Import nemaže rezervace, akce, přihlášky, lokální blokace, rozvrhové položky ani výskyty. Stávající jednoznačné aktivní místnosti zachovají své pokrytí; změna identity či deaktivace je zneplatní. **Živý katalog nevytváří LIVE pokrytí rozvrhu.** Dostupnost dál vyžaduje I-03 a společná pravidla [DOMAIN](DOMAIN.md).
 
