@@ -24,6 +24,8 @@ Synchronizace načte a validuje celý podklad před zápisem. Jednu místnost ak
 
 ## Akce a rezervace
 
+Živý katalog ukládá všechny načtené místnosti, ale pro plánování aktivuje jen platné učebny/laboratoře U/L ze společného fondu, s kladnou kapacitou a známou jednoznačnou externí identitou. Jde o konzervativní pravidlo EventOS, nikoli oficiální rezervovatelnost na UHK. Aliasy stejné identity jsou neaktivní a bez ověřeného pokrytí, včetně vazby na zmizelý kód s dosavadní rezervací. Místnosti LOCAL import nepřepisuje. Podrobnosti a změny identity řeší [živý katalog](STAG-CATALOG.md).
+
 Akce vzniká jako DRAFT. V základním scénáři má nejvýše jednu aktivní rezervaci; zrušené/zamítnuté záznamy tvoří historii. Vícedenní nebo víceprostorové akce nejsou první implementace. Publikace vyžaduje jednu CONFIRMED rezervaci, aktivní místnost, ověřený rozvrh a bezkonfliktní interval. PUBLISHED může být dokončena po skončení nebo zrušena; CANCELLED/COMPLETED jsou konečné a needitují se jako budoucí akce.
 
 PENDING i CONFIRMED blokují místnost. `requiresApproval=true` vede na PENDING, ostatní bezkonfliktní žádosti na CONFIRMED. Správce při schválení znovu kontroluje rozvrh a konflikty. Zamítnutí či zrušení uvolní prostor. PENDING neexpiruje automaticky; správce musí žádost rozhodnout, organizátor ji může stáhnout. Automatické expirační pravidlo by vyžadovalo samostatný návrh.

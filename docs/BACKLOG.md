@@ -168,13 +168,13 @@ apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí
 
 ## WP-I-02
 
-**Import budov a místností ze STAG** · int · M · planned
+**Import budov a místností ze STAG** · int · M · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-catalog.mjs`, `scripts/catalog-integration.mjs`, `docs/STAG-CATALOG.md`, `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/20261019220000_catalog_validity/`, `apps/api/src/common/prisma/resource-locks.ts`, `packages/shared/src/availability-rules.ts`.
 
 **Dokončit po:** [WP-I-01](BACKLOG.md#wp-i-01).
 
