@@ -255,7 +255,7 @@
       "title": "Katalog API – rozšíření filtrů a detailu",
       "depends": [],
       "desc": "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/catalog/"],
       "acceptance": [
         "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
@@ -903,7 +903,7 @@
       "title": "Demo data a skript ukázkového scénáře",
       "depends": [],
       "desc": "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/prisma/seed.ts",
         "fixtures/demo/scenario.json",

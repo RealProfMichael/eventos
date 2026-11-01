@@ -33,7 +33,7 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-I-04](BACKLOG.md#wp-i-04)   | int    | Plánovaná synchronizace (cron), ruční spuštění, SyncRun log        | [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03) |
 | [WP-B-01](BACKLOG.md#wp-b-01)   | be     | ✓ Auth rozšíření: registrace, změna hesla                          | —                                                            |
 | [WP-B-02](BACKLOG.md#wp-b-02)   | be     | RBAC politiky (vlastník vs. správce vs. admin)                     | —                                                            |
-| [WP-B-03](BACKLOG.md#wp-b-03)   | be     | Katalog API – rozšíření filtrů a detailu                           | —                                                            |
+| [WP-B-03](BACKLOG.md#wp-b-03)   | be     | ✓ Katalog API – rozšíření filtrů a detailu                         | —                                                            |
 | [WP-B-04](BACKLOG.md#wp-b-04)   | be     | ✓ Obsazenost místnosti v čase                                      | —                                                            |
 | [WP-FE-01](BACKLOG.md#wp-fe-01) | fe     | Design systém a layout                                             | —                                                            |
 | [WP-FE-02](BACKLOG.md#wp-fe-02) | fe     | ✓ Login, odhlášení, chráněné routy, menu podle role                | —                                                            |
@@ -45,7 +45,7 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-FE-10](BACKLOG.md#wp-fe-10) | fe     | Review: Vyhledávání volných místností (UC1)                        | —                                                            |
 | [WP-A-22](BACKLOG.md#wp-a-22)   | ai     | ✓ MCP Streamable HTTP s izolací tokenů a návodem                   | —                                                            |
 | [WP-Q-01](BACKLOG.md#wp-q-01)   | qa     | Review: Unit testy availability engine a konfliktů                 | [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-11](BACKLOG.md#wp-b-11) |
-| [WP-Q-04](BACKLOG.md#wp-q-04)   | qa     | Review: Demo data a skript ukázkového scénáře                      | —                                                            |
+| [WP-Q-04](BACKLOG.md#wp-q-04)   | qa     | ✓ Demo data a skript ukázkového scénáře                            | —                                                            |
 
 B-10, B-11, FE-10 a Q-01 jsme předsunuli z fáze 2 do fáze 1, aby vznikla rezerva na integraci a opravy. `review` znamená implementováno a čeká na kolegu/CI; `done` až po přijetí PR. Termíny ostatních fází a jejich cíle se nemění. FE-04/FE-10 používají existující UI komponenty a nečekají na celé rozšíření FE-01.
 

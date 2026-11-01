@@ -258,7 +258,7 @@ Helper/policy služba: organizátor smí měnit jen své akce, správce schvaluj
 
 ## WP-B-03
 
-**Katalog API – rozšíření filtrů a detailu** · be · S · planned
+**Katalog API – rozšíření filtrů a detailu** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -982,7 +982,7 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · review
+**Demo data a skript ukázkového scénáře** · qa · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
