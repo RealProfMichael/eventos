@@ -263,9 +263,9 @@ function serviceFor(db: ReturnType<typeof memory>) {
     check: vi.fn(async (): Promise<ConflictCheckResult> => ({ ok: true, conflicts: [] })),
   };
   const bus = {
-    emit: vi.fn((_name: string, event: { payload: { actor: { correlationId: string } } }) => {
+    emitAsync: vi.fn((_name: string, event: { payload: { actor: { correlationId: string } } }) => {
       db.log.push('emit');
-      return event;
+      return Promise.resolve([event]);
     }),
   };
   const service = new EventsService(
@@ -312,7 +312,7 @@ describe('events service', () => {
       expect.objectContaining({ action: 'created', entityId: created.id, entityType: 'Event' }),
     ]);
     expect(db.log).toEqual(['begin', 'audit', 'commit']);
-    expect(bus.emit).not.toHaveBeenCalled();
+    expect(bus.emitAsync).not.toHaveBeenCalled();
     await expect(
       service.create(
         { title: 'Cizí', visibility: 'PUBLIC', expectedAttendees: 1, registrationOpen: false },
@@ -426,7 +426,7 @@ describe('events service', () => {
     );
     expect(db.locks).toEqual([`event:${event.id}`, 'room:room-1']);
     expect(db.log).toEqual(['begin', 'audit', 'commit', 'emit']);
-    expect(bus.emit).toHaveBeenCalledWith(
+    expect(bus.emitAsync).toHaveBeenCalledWith(
       'event.updated',
       expect.objectContaining({ name: 'event.updated' }),
     );
@@ -500,13 +500,13 @@ describe('events service', () => {
       'emit',
       'emit',
     ]);
-    expect(bus.emit.mock.calls.map((call) => call[0])).toEqual([
+    expect(bus.emitAsync.mock.calls.map((call) => call[0])).toEqual([
       'event.cancelled',
       'reservation.cancelled',
       'registration.cancelled',
       'registration.cancelled',
     ]);
-    const correlationIds = bus.emit.mock.calls.map((call) => call[1].payload.actor.correlationId);
+    const correlationIds = bus.emitAsync.mock.calls.map((call) => call[1].payload.actor.correlationId);
     expect(new Set(correlationIds).size).toBe(1);
     await expect(service.cancel(event.id, organizer)).rejects.toBeInstanceOf(ConflictException);
     await expect(service.update(event.id, { title: 'Pozdě' }, organizer)).rejects.toBeInstanceOf(
@@ -565,5 +565,98 @@ describe('events service', () => {
     expect(dashboard.reservations.map((reservation) => reservation.id).sort()).toEqual(['joined', 'soon']);
     expect(dashboard.registrations.map((registration) => registration.id)).toEqual(['mine']);
     expect(dashboard.unreadNotifications).toBe(1);
+  });
+
+  it.each(['BLOCK', 'UNVERIFIED_SCHEDULE', 'CAPACITY', 'INACTIVE_ROOM'] as const)(
+    'does not reopen registration or append audit when availability reports %s',
+    async (kind) => {
+      const db = memory();
+      const event = seed(db, {
+        title: 'Outage',
+        organizerId: organizer.id,
+        status: 'PUBLISHED',
+        reservations: [reservation('confirmed', 'CONFIRMED', future)],
+      });
+      const { service, availability, bus } = serviceFor(db);
+      availability.check.mockResolvedValueOnce({ ok: false, conflicts: [{ kind, message: 'Unavailable' }] });
+      await expect(service.update(event.id, { registrationOpen: true }, organizer)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(db.events[0].registrationOpen).toBe(false);
+      expect(db.audits).toEqual([]);
+      expect(bus.emitAsync).not.toHaveBeenCalled();
+      expect(db.locks).toEqual([`event:${event.id}`, 'room:room-1']);
+      expect(availability.check).toHaveBeenCalledWith(
+        expect.objectContaining({ ignoreReservationId: 'confirmed', expectedAttendees: 10 }),
+        organizer,
+        expect.anything(),
+      );
+    },
+  );
+
+  it.each(['none', 'pending', 'multiple'])(
+    'requires one CONFIRMED reservation when reopening (%s)',
+    async (state) => {
+      const db = memory();
+      const bookings =
+        state === 'none'
+          ? []
+          : state === 'pending'
+            ? [reservation('pending', 'PENDING', future)]
+            : [
+                reservation('first', 'CONFIRMED', future),
+                reservation('second', 'CONFIRMED', future, 'room-2'),
+              ];
+      const event = seed(db, {
+        title: 'Invalid reservation',
+        organizerId: organizer.id,
+        status: 'PUBLISHED',
+        reservations: bookings,
+      });
+      const { service, availability } = serviceFor(db);
+      await expect(service.update(event.id, { registrationOpen: true }, organizer)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(availability.check).not.toHaveBeenCalled();
+      expect(db.audits).toEqual([]);
+      expect(event.registrationOpen).toBe(false);
+    },
+  );
+
+  it('can close during an outage and reopen after recovery, checking the larger updated limit', async () => {
+    const db = memory();
+    const event = seed(db, {
+      title: 'Recover',
+      organizerId: organizer.id,
+      status: 'PUBLISHED',
+      registrationOpen: true,
+      reservations: [reservation('confirmed', 'CONFIRMED', future)],
+    });
+    const { service, availability } = serviceFor(db);
+    expect((await service.update(event.id, { registrationOpen: false }, organizer)).registrationOpen).toBe(
+      false,
+    );
+    expect(availability.check).not.toHaveBeenCalled();
+    expect(
+      (await service.update(event.id, { registrationOpen: true, capacityLimit: 20 }, organizer))
+        .registrationOpen,
+    ).toBe(true);
+    expect(availability.check).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedAttendees: 20 }),
+      organizer,
+      expect.anything(),
+    );
+    expect(db.log.indexOf('emit')).toBeGreaterThan(db.log.indexOf('commit'));
+  });
+
+  it('does not fail a committed change when an event listener rejects', async () => {
+    const db = memory();
+    const event = seed(db, { title: 'Before', organizerId: organizer.id });
+    const { service, bus } = serviceFor(db);
+    bus.emitAsync.mockRejectedValueOnce(new Error('Listener failed'));
+    expect((await service.update(event.id, { title: 'After' }, organizer)).title).toBe('After');
+    expect(db.events[0].title).toBe('After');
+    expect(db.audits).toHaveLength(1);
+    expect(db.log).not.toContain('rollback');
   });
 });

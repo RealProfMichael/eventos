@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Prisma,
@@ -59,6 +59,7 @@ export function eventVisibilityWhere(user: AuthUser): Prisma.EventWhereInput {
 
 @Injectable()
 export class EventsService {
+  private readonly logger = new Logger(EventsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -133,7 +134,10 @@ export class EventsService {
       this.assertMutable(event);
       const expected = input.expectedAttendees ?? event.expectedAttendees;
       const limit = input.capacityLimit === undefined ? event.capacityLimit : input.capacityLimit;
-      if (input.expectedAttendees !== undefined || input.capacityLimit !== undefined) {
+      const reopening =
+        event.status === 'PUBLISHED' && !event.registrationOpen && input.registrationOpen === true;
+      if (reopening) this.assertConfirmedReservation(event);
+      if (input.expectedAttendees !== undefined || input.capacityLimit !== undefined || reopening) {
         this.assertRegistrationLimit(event, expected, limit);
         await this.assertRoomsFit(tx, event, user, expected, limit);
       }
@@ -174,10 +178,7 @@ export class EventsService {
   async publish(id: string, user: AuthUser): Promise<Event> {
     return this.withEventLock(id, user, async (tx, event) => {
       if (event.status !== 'DRAFT') throw conflict('Zveřejnit lze jen koncept.');
-      const active = activeReservations(event);
-      if (active.length !== 1 || active[0].status !== 'CONFIRMED') {
-        throw conflict('Publikace vyžaduje právě jednu potvrzenou rezervaci.');
-      }
+      this.assertConfirmedReservation(event);
       this.assertRegistrationLimit(event, event.expectedAttendees, event.capacityLimit);
       await this.assertRoomsFit(tx, event, user, event.expectedAttendees, event.capacityLimit);
       const saved = await tx.event.update({ where: { id: event.id }, data: { status: 'PUBLISHED' } });
@@ -376,6 +377,12 @@ export class EventsService {
     }
   }
 
+  private assertConfirmedReservation(event: LoadedEvent) {
+    const active = activeReservations(event);
+    if (active.length !== 1 || active[0].status !== 'CONFIRMED')
+      throw conflict('Publikace a otevření přihlašování vyžadují právě jednu potvrzenou rezervaci.');
+  }
+
   private assertRegistrationLimit(event: LoadedEvent, expected: number, limit: number | null) {
     const seats = event.registrations.filter(
       (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
@@ -420,12 +427,20 @@ export class EventsService {
   }
 
   private emit(message: PendingDomainEvent) {
-    this.bus.emit(message.name, {
+    const event = {
       id: randomUUID(),
       name: message.name,
       occurredAt: new Date().toISOString(),
       payload: message.payload,
-    });
+    };
+    // The transaction is committed. Listener failures must not turn a successful write into HTTP 500.
+    try {
+      void this.bus.emitAsync(message.name, event).catch(() => {
+        this.logger.warn('Odběratel události akce selhal po commitu.');
+      });
+    } catch {
+      this.logger.warn('Odběratel události akce selhal po commitu.');
+    }
   }
 }
 

@@ -29,8 +29,8 @@ export const CreateEventSchema = z.object({
   title: z.string().min(3).max(200),
   description: z.string().max(5000).optional(),
   visibility: z.enum(EventVisibilities).default('PUBLIC'),
-  expectedAttendees: z.number().int().min(1),
-  capacityLimit: z.number().int().min(1).optional(),
+  expectedAttendees: z.number().int().min(1).max(2_147_483_647),
+  capacityLimit: z.number().int().min(1).max(2_147_483_647).optional(),
   registrationOpen: z.boolean().default(false),
 });
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
@@ -59,6 +59,7 @@ export const RoomBlockSchema = z.object({
   createdById: z.string(),
   createdAt: isoDateTime,
 });
+export type RoomBlock = z.infer<typeof RoomBlockSchema>;
 
 // ---------- Reservations ----------
 export const ReservationSchema = z.object({

@@ -5,31 +5,21 @@ import {
   EventQuerySchema,
   EventSchema,
   UpdateEventSchema,
-  type Event,
-  type Reservation,
+  evaluateConflicts,
   type User,
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
 import { unauthorized } from './auth';
-import { mockUser } from './data';
-
-interface StoredEvent extends Event {
-  reservations: Reservation[];
-  registrations: {
-    id: string;
-    eventId: string;
-    userId: string;
-    status: 'REGISTERED' | 'WAITLISTED' | 'CANCELLED' | 'ATTENDED';
-    createdAt: string;
-  }[];
-}
+import { mockUser, rooms } from './data';
+import { mockEvents as events, mockEventRoomBlocks, type StoredEvent } from './event-data';
+import { mockOccupancy } from './occupancy';
 
 let sequence = 1;
-const events: StoredEvent[] = [];
 
 export function resetMockEvents() {
   sequence = 1;
   events.splice(0, events.length);
+  mockEventRoomBlocks.length = 0;
 }
 
 const json = (body: object, status: number) => HttpResponse.json(body, { status });
@@ -51,6 +41,48 @@ function canManage(user: User, event: StoredEvent) {
     user.role === 'ADMIN' ||
     ((user.role === 'ORGANIZER' || user.role === 'SPACE_MANAGER') && user.id === event.organizerId)
   );
+}
+
+function confirmed(event: StoredEvent) {
+  const active = event.reservations.filter(
+    (item) => item.status === 'PENDING' || item.status === 'CONFIRMED',
+  );
+  return active.length === 1 && active[0].status === 'CONFIRMED';
+}
+
+function checkEvent(event: StoredEvent, expected = event.expectedAttendees, limit = event.capacityLimit) {
+  const registered = event.registrations.filter(
+    (item) => item.status === 'REGISTERED' || item.status === 'ATTENDED',
+  ).length;
+  if (registered > (limit ?? expected)) return conflict('Nový limit nepojme již přihlášené účastníky.');
+  for (const booking of event.reservations.filter(
+    (item) => item.status === 'PENDING' || item.status === 'CONFIRMED',
+  )) {
+    const room = rooms.find((item) => item.id === booking.roomId);
+    if (!room) return json({ statusCode: 404, message: 'Místnost nenalezena.' }, 404);
+    const occupancy = mockOccupancy(room.id, booking.startsAt, booking.endsAt);
+    const result = evaluateConflicts(
+      room,
+      occupancy.coverage,
+      occupancy.items.filter((item) => item.refId !== booking.id),
+      {
+        roomId: room.id,
+        startsAt: booking.startsAt,
+        endsAt: booking.endsAt,
+        expectedAttendees: Math.max(expected, limit ?? expected),
+      },
+    );
+    if (!result.ok)
+      return json(
+        {
+          statusCode: 409,
+          message: result.conflicts.map((item) => item.message).join(' '),
+          details: { conflicts: result.conflicts },
+        },
+        409,
+      );
+  }
+  return null;
 }
 
 function detail(event: StoredEvent, user: User) {
@@ -91,6 +123,8 @@ export const eventHandlers = [
             );
             return active.length === 0 || active.some((reservation) => Date.parse(reservation.endsAt) > now);
           })
+          .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+          .slice(0, 50)
           .map((event) => EventSchema.parse(event)),
         reservations: events
           .flatMap((event) => event.reservations)
@@ -99,14 +133,24 @@ export const eventHandlers = [
               reservation.requestedById === user.id &&
               (reservation.status === 'PENDING' || reservation.status === 'CONFIRMED') &&
               Date.parse(reservation.endsAt) > now,
-          ),
-        registrations: events.flatMap((event) =>
-          event.registrations.filter(
-            (registration) =>
-              registration.userId === user.id &&
-              (registration.status === 'REGISTERED' || registration.status === 'WAITLISTED'),
-          ),
-        ),
+          )
+          .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+          .slice(0, 50),
+        registrations: events
+          .filter(
+            (event) =>
+              event.status === 'PUBLISHED' &&
+              event.reservations.some((item) => item.status === 'CONFIRMED' && Date.parse(item.endsAt) > now),
+          )
+          .flatMap((event) =>
+            event.registrations.filter(
+              (registration) =>
+                registration.userId === user.id &&
+                (registration.status === 'REGISTERED' || registration.status === 'WAITLISTED'),
+            ),
+          )
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+          .slice(0, 50),
         unreadNotifications: 0,
       }),
       200,
@@ -128,6 +172,7 @@ export const eventHandlers = [
         (event.description ?? '').toLocaleLowerCase('cs').includes(term)
       );
     });
+    visible.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id));
     const start = (parsed.data.page - 1) * parsed.data.pageSize;
     return json(
       {
@@ -171,15 +216,14 @@ export const eventHandlers = [
     if (!event || !canSee(user, event)) return missing();
     if (!canManage(user, event)) return forbidden();
     if (event.status !== 'DRAFT') return conflict('Zveřejnit lze jen koncept.');
-    const active = event.reservations.filter(
-      (reservation) => reservation.status === 'PENDING' || reservation.status === 'CONFIRMED',
-    );
-    if (active.length !== 1 || active[0].status !== 'CONFIRMED') {
+    if (!confirmed(event)) {
       return conflict('Publikace vyžaduje právě jednu potvrzenou rezervaci.');
     }
-    return conflict(
-      'Pro celý požadovaný interval nemáme ověřený aktuální rozvrh. Dostupnost nelze potvrdit.',
-    );
+    const problem = checkEvent(event);
+    if (problem) return problem;
+    event.status = 'PUBLISHED';
+    event.updatedAt = new Date().toISOString();
+    return json(EventSchema.parse(event), 201);
   }),
   http.post('*/api/events/:id/cancel', ({ request, params }) => {
     const user = requireUser(request);
@@ -219,6 +263,22 @@ export const eventHandlers = [
       return conflict('Zrušenou nebo dokončenou akci nelze měnit.');
     const parsed = UpdateEventSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return invalid(parsed.error.flatten());
+    const reopening =
+      event.status === 'PUBLISHED' && !event.registrationOpen && parsed.data.registrationOpen === true;
+    if (reopening && !confirmed(event))
+      return conflict('Otevření přihlašování vyžaduje právě jednu potvrzenou rezervaci.');
+    if (reopening || parsed.data.expectedAttendees !== undefined || parsed.data.capacityLimit !== undefined) {
+      const problem = checkEvent(
+        event,
+        parsed.data.expectedAttendees ?? event.expectedAttendees,
+        parsed.data.capacityLimit ?? event.capacityLimit,
+      );
+      if (problem) return problem;
+    }
+    const changed = Object.entries(parsed.data).some(
+      ([key, value]) => value !== event[key as keyof StoredEvent],
+    );
+    if (!changed) return json(EventSchema.parse(event), 200);
     Object.assign(event, parsed.data, { updatedAt: new Date().toISOString() });
     return json(EventSchema.parse(event), 200);
   }),

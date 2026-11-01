@@ -10,6 +10,7 @@ import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
+import { verifyEvents } from './events-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -83,6 +84,7 @@ let apiEventId;
 let roomId;
 let registeredUserId;
 const extraUserIds = [];
+const guardEventIds = [];
 let mcp;
 const request = async (path, { token, body, ...options } = {}) => {
   const response = await fetch(base + path, {
@@ -147,20 +149,22 @@ try {
       (await request('/users', { token: session.data.accessToken })).status,
       role === 'ADMIN' ? 501 : 403,
     );
-    // Authorized requests still return 501 until the corresponding business package is implemented.
-    // This checks the real guard chain, not a claim that events/approvals already work.
-    for (const [path, method, body, allowed] of [
-      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER'],
-      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER'],
-      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
-      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
-      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+    // Event writes are implemented; approval/block endpoints still exercise their guarded 501 stubs.
+    for (const [path, method, body, expected] of [
+      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER' ? 201 : 403],
+      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER' ? 404 : 403],
+      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
     ]) {
-      assert.equal(
-        (await request(path, { method, body, token: session.data.accessToken })).status,
-        allowed ? 501 : 403,
-        `${role}: ${method} ${path}`,
-      );
+      const response = await request(path, { method, body, token: session.data.accessToken });
+      if (path === '/events' && response.status === 201) guardEventIds.push(response.data.id);
+      assert.equal(response.status, expected, `${role}: ${method} ${path}`);
+      if (path === '/events' && expected === 201) {
+        const created = shared.EventSchema.parse(response.data);
+        assert.equal(created.organizerId, session.data.user.id);
+        assert.equal(created.status, 'DRAFT');
+      }
     }
   }
   assert.equal((await request('/reservations/missing/approve', { method: 'POST', body: {} })).status, 401);
@@ -487,6 +491,7 @@ try {
   const dashboard = await request('/me/dashboard', { token });
   assert.equal(dashboard.status, 200);
   shared.DashboardSchema.parse(dashboard.data);
+  await verifyEvents({ prisma, request, token, shared, organizer, roomId });
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
@@ -575,6 +580,7 @@ try {
   if (organizer && originalRole)
     await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
   if (apiEventId) await prisma.event.delete({ where: { id: apiEventId } });
+  await prisma.event.deleteMany({ where: { id: { in: guardEventIds } } });
   if (registeredUserId) await prisma.user.delete({ where: { id: registeredUserId } }).catch(() => undefined);
   for (const id of extraUserIds) await prisma.user.delete({ where: { id } }).catch(() => undefined);
   if (eventId) await prisma.event.delete({ where: { id: eventId } });
