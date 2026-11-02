@@ -1,4 +1,5 @@
 import { parsePragueInput, toPragueInput, scheduleCoverage, type OccupancyResponse } from '@eventos/shared';
+import { mockEvents, mockEventRoomBlocks } from './event-data';
 
 /** Illustrative offline data for standalone UI work; deliberately only two rooms are covered. */
 export function mockOccupancy(roomId: string, from: string, to: string): OccupancyResponse {
@@ -10,7 +11,39 @@ export function mockOccupancy(roomId: string, from: string, to: string): Occupan
     scheduleCoveredTo: covered ? new Date('2027-02-01T00:00:00Z') : null,
   };
   const coverage = scheduleCoverage(metadata, new Date(from), new Date(to));
-  const items: OccupancyResponse['items'] = [];
+  const items: OccupancyResponse['items'] = [
+    ...mockEvents.flatMap((event) =>
+      event.reservations
+        .filter(
+          (item) =>
+            item.roomId === roomId &&
+            (item.status === 'PENDING' || item.status === 'CONFIRMED') &&
+            Date.parse(item.startsAt) < Date.parse(to) &&
+            Date.parse(item.endsAt) > Date.parse(from),
+        )
+        .map((item) => ({
+          kind: 'RESERVATION' as const,
+          title: 'Obsazeno',
+          startsAt: item.startsAt,
+          endsAt: item.endsAt,
+          refId: item.id,
+        })),
+    ),
+    ...mockEventRoomBlocks
+      .filter(
+        (item) =>
+          item.roomId === roomId &&
+          Date.parse(item.startsAt) < Date.parse(to) &&
+          Date.parse(item.endsAt) > Date.parse(from),
+      )
+      .map((item) => ({
+        kind: 'BLOCK' as const,
+        title: 'Blokace',
+        startsAt: item.startsAt,
+        endsAt: item.endsAt,
+        refId: item.id,
+      })),
+  ];
   if (!covered) return { coverage, items };
   const first = new Date(Math.max(Date.parse(from) - 86_400_000, Date.parse('2026-09-01T00:00:00Z')));
   const last = Math.min(Date.parse(to) + 86_400_000, Date.parse('2027-02-01T00:00:00Z'));

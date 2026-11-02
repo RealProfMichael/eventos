@@ -159,7 +159,7 @@
       "title": "STAG klient (typované volání, retry, limit souběhu, cache)",
       "depends": [],
       "desc": "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
-      "state": "review",
+      "state": "done",
       "paths": ["apps/api/src/modules/stag-sync/", "scripts/stag-probe.mjs", "docs/STAG-CLIENT.md"],
       "acceptance": [
         "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
@@ -175,7 +175,7 @@
       "title": "Import budov a místností ze STAG",
       "depends": ["I-01"],
       "desc": "Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/src/modules/stag-sync/",
         "scripts/stag-catalog.mjs",
@@ -269,7 +269,7 @@
       "title": "Katalog API – rozšíření filtrů a detailu",
       "depends": [],
       "desc": "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/catalog/"],
       "acceptance": [
         "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
@@ -420,11 +420,11 @@
       "size": "M",
       "title": "Akce (events) – CRUD a stavy",
       "depends": ["B-02"],
-      "desc": "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
-      "state": "planned",
+      "desc": "GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Implementováno, čeká na review.",
+      "state": "review",
       "paths": ["apps/api/src/modules/events/"],
       "acceptance": [
-        "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
+        "API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]
@@ -917,7 +917,7 @@
       "title": "Demo data a skript ukázkového scénáře",
       "depends": [],
       "desc": "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/prisma/seed.ts",
         "fixtures/demo/scenario.json",

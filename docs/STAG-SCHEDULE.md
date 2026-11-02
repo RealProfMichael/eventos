@@ -1,6 +1,8 @@
 # Živé rozvrhy STAG (WP-I-03)
 
-**Navazuje na [#75](https://github.com/RealProfMichael/eventos/pull/75) a [#76](https://github.com/RealProfMichael/eventos/pull/76). Nejprve je musí kolega schválit a přijmout v tomto pořadí.** I-03 zůstává navazující draft; před vlastním přijetím se jeho základ převede na master a zopakují se kontroly. Pro lokální ukázku lze použít otestovanou pracovní větev v samostatné DB bez změn masteru.
+**Závislosti [#75](https://github.com/RealProfMichael/eventos/pull/75) a [#76](https://github.com/RealProfMichael/eventos/pull/76) jsou přijaté.** I-03 / #77 nyní míří přímo do masteru a čeká na nezávislé review aktuální revize a zelené CI. Automatické spouštění a evidence běhů jsou navazující I-04 / #78, které se přijímá až po I-03. Lokální ukázka používá otestovanou pracovní větev a samostatnou DB.
+
+Říjnové intervaly níže jsou historické příklady včetně změny času. Pro tvrzení o současné dostupnosti je nutný čerstvý import požadovaného období; starší úspěšná ukázka je nedokládá.
 
 ## Náhled a zápis
 
