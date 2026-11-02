@@ -61,7 +61,7 @@ Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte 
 | [WP-B-15](BACKLOG.md#wp-b-15)   | be     | Kalendářový feed                                      | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
 | [WP-FE-11](BACKLOG.md#wp-fe-11) | fe     | Průvodce vytvořením akce a rezervace (UC2)            | [WP-FE-10](BACKLOG.md#wp-fe-10)                                                             |
 | [WP-FE-12](BACKLOG.md#wp-fe-12) | fe     | Kalendář (UC3)                                        | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
-| [WP-FE-13](BACKLOG.md#wp-fe-13) | fe     | Seznam a detail akce + přihlášení (UC4)               | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
+| [WP-FE-13](BACKLOG.md#wp-fe-13) | fe     | Review: Seznam a detail akce + přihlášení (UC4)       | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
 | [WP-FE-14](BACKLOG.md#wp-fe-14) | fe     | Dashboard „Moje“                                      | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
 | [WP-A-10](BACKLOG.md#wp-a-10)   | ai     | MCP čtecí nástroje                                    | [WP-B-10](BACKLOG.md#wp-b-10)                                                               |
 | [WP-A-11](BACKLOG.md#wp-a-11)   | ai     | Backend AI modul – agent + MCP klient + streaming     | [WP-A-01](BACKLOG.md#wp-a-01), [WP-A-10](BACKLOG.md#wp-a-10), [WP-A-22](BACKLOG.md#wp-a-22) |

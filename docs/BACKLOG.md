@@ -554,13 +554,13 @@ FullCalendar měsíc/týden, filtry budova/místnost/moje, klik → detail akce.
 
 ## WP-FE-13
 
-**Seznam a detail akce + přihlášení (UC4)** · fe · M · planned
+**Seznam a detail akce + přihlášení (UC4)** · fe · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.
+Seznam a detail nad přijatým B-12: URL filtry, serverové stránkování, rezervace s pražskými časy, vlastní účast a chybové stavy. Klient přihlášení/odhlášení je připravený podle smlouvy; dokud jsou B-14 endpointy stuby, UI výslovně přiznává nedostupné zápisy. Draft mezikroku, celý balíček čeká na B-14, skutečnou integraci zápisů a review.
 
-**Rozsah:** `apps/web/src/features/events`.
+**Rozsah:** `apps/web/src/features/events/EventsPage.tsx`, `apps/web/src/features/events/EventDetailPage.tsx`, `apps/web/src/features/events/EventRegistration.tsx`, `apps/web/src/features/events/event-view.ts`, `docs/FE-13.md`.
 
 **Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
 

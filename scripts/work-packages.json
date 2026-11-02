@@ -530,9 +530,15 @@
       "size": "M",
       "title": "Seznam a detail akce + přihlášení (UC4)",
       "depends": ["FE-01"],
-      "desc": "EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.",
-      "state": "planned",
-      "paths": ["apps/web/src/features/events"],
+      "desc": "Seznam a detail nad přijatým B-12: URL filtry, serverové stránkování, rezervace s pražskými časy, vlastní účast a chybové stavy. Klient přihlášení/odhlášení je připravený podle smlouvy; dokud jsou B-14 endpointy stuby, UI výslovně přiznává nedostupné zápisy. Draft mezikroku, celý balíček čeká na B-14, skutečnou integraci zápisů a review.",
+      "state": "review",
+      "paths": [
+        "apps/web/src/features/events/EventsPage.tsx",
+        "apps/web/src/features/events/EventDetailPage.tsx",
+        "apps/web/src/features/events/EventRegistration.tsx",
+        "apps/web/src/features/events/event-view.ts",
+        "docs/FE-13.md"
+      ],
       "acceptance": [
         "EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
