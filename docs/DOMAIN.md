@@ -22,6 +22,8 @@ Pokrytí se eviduje pro každou místnost (`coveredFrom`, `coveredTo`, `syncedAt
 
 Synchronizace načte a validuje celý podklad před zápisem. Jednu místnost aktualizuje atomicky pod zámkem, odstraní zmizelé položky a až pak potvrdí nové pokrytí. Při chybě se nezveřejní částečná data; poslední úspěšná data mohou být použita pouze do vypršení své čerstvosti. Synchronizace nesmaže lokální rezervace.
 
+Orchestrace I-04 eviduje dlouhý běh odděleně od těchto atomických importů. Pokud jedna místnost selže, její data a čerstvost se nezmění; úspěšné importy jiných místností zůstanou uložené a celý běh je označen failed s výsledkem každé místnosti. Není to globální rollback všech budov. Dokončení a podklad opakovatelné události jsou uložené v SyncRun; starý proces po převzetí prošlé lease nesmí dál zapisovat. Podrobnosti jsou v [I-04](STAG-SYNC-RUNS.md).
+
 ## Akce a rezervace
 
 Živý katalog ukládá všechny načtené místnosti, ale pro plánování aktivuje jen platné učebny/laboratoře U/L ze společného fondu, s kladnou kapacitou a známou jednoznačnou externí identitou. Jde o konzervativní pravidlo EventOS, nikoli oficiální rezervovatelnost na UHK. Aliasy stejné identity jsou neaktivní a bez ověřeného pokrytí, včetně vazby na zmizelý kód s dosavadní rezervací. Místnosti LOCAL import nepřepisuje. Podrobnosti a změny identity řeší [živý katalog](STAG-CATALOG.md).

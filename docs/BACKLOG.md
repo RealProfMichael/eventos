@@ -204,13 +204,13 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 ## WP-I-04
 
-**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · planned
+**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 @Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `apps/api/src/common/prisma/prisma.service.ts`, `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/20261021000000_sync_run_lease/`, `packages/shared/src/schemas/stag.ts`, `packages/shared/src/contracts.ts`, `apps/web/src/mocks/stag.ts`, `scripts/sync-runs-integration.mjs`, `docs/STAG-SYNC-RUNS.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03).
 

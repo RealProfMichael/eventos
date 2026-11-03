@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { lockResources } from '../../common/prisma/resource-locks';
 import { readStagCatalog, StagCatalogError, type StagCatalogReader } from './stag.catalog-plan';
+import { lockSyncRun } from './stag.sync-lease';
 
 const unverified = {
   scheduleCoveredFrom: null,
@@ -25,10 +26,11 @@ export class StagCatalogImporter {
     private readonly client: StagCatalogReader,
   ) {}
 
-  async sync(buildingCodes: string[]): Promise<StagCatalogReport> {
+  async sync(buildingCodes: string[], runId?: string): Promise<StagCatalogReport> {
     const plan = await readStagCatalog(this.client, buildingCodes);
     return this.prisma.$transaction(
       async (tx) => {
+        await lockSyncRun(tx, runId);
         // Serialize identity changes first. Reservation/schedule writers share room:<id> locks.
         await lockResources(tx, ['catalog:stag']);
         const ids = await tx.room.findMany({ where: { source: 'STAG' }, select: { id: true } });

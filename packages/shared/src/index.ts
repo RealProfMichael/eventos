@@ -9,6 +9,7 @@ export * from './schemas/catalog';
 export * from './schemas/availability';
 export * from './schemas/events';
 export * from './schemas/system';
+export * from './schemas/stag';
 export * from './time';
 export * from './prague-time';
 export * from './availability-rules';

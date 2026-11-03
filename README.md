@@ -4,7 +4,11 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 **Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), migrace, fixture import a sdílené kontrakty.
 
-Přijatý [místní AI PoC](docs/AI-POC.md) poskytuje šest čtecích MCP nástrojů. Navazující [backend čtecího asistenta](docs/AI-AGENT.md) přes HTTP MCP a SSE z #85 je také přijatý v masteru; tato větev #86 přidává [webový chat](docs/AI-CHAT.md) s ověřenými výsledky nástrojů. Tarif a kvóty musí ještě potvrdit vlastník. Import rozvrhů I-03 / #77 je přijatý v masteru; LIVE dostupnost platí jen pro úspěšně importované období. Automatické spouštění a evidence běhů navazují v I-04 / #78. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky a potvrzené AI zápisy mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
+Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
+
+Tato větev I-04 / #78 přidává [admin API, cron a evidenci synchronizací](docs/STAG-SYNC-RUNS.md). Míří do masteru k samostatnému kolegiálnímu review; automatika je výchozí vypnutá. Rezervace B-13 / #94 a průvodce FE-11 jsou samostatné přírůstky.
+
+[Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
 

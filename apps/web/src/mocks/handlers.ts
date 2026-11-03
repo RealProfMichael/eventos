@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { authHandlers } from './auth';
 import { availabilityHandlers } from './availability';
+import { stagHandlers } from './stag';
 import { aiHandlers } from './ai';
 import { catalogHandlers } from './catalog';
 import { eventHandlers } from './events';
@@ -10,6 +11,7 @@ export const handlers = [
   ...authHandlers,
   ...catalogHandlers,
   ...availabilityHandlers,
+  ...stagHandlers,
   ...aiHandlers,
   ...eventHandlers,
   http.all('*/api/*', () =>

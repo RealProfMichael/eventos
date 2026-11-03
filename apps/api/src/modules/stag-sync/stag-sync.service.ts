@@ -13,7 +13,7 @@ import { StagScheduleImporter } from './stag.schedule-import';
  * StagClient řeší ověřené čtení HTTP; importy níže jej získají přes Nest DI.
  * Katalog importuje syncCatalog; HTTP vrstva a import jsou oddělené od budoucího plánování běhů.
  * Rozvrh importuje syncSchedule; LIVE pokrytí vznikne až po atomickém zápisu celého intervalu.
- * TODO(WP-I-04): @Cron(STAG_SYNC_CRON), SyncRun log, emit DomainEvents.StagSyncFinished
+ * StagSyncRuns a StagSyncScheduler řeší orchestrace, uložený stav a plánování I-04.
  */
 @Injectable()
 export class StagSyncService {
