@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { stagWindowDates } from './stag.schedule-window';
 import {
   StagBuildingsSchema,
   StagRoomsSchema,
@@ -118,6 +119,32 @@ export class StagClient {
               item.mistnost !== query.roomCode ||
               item.rok !== query.year,
           )
+        )
+          throw new Error('Neočekávaný rozvrh');
+        return items;
+      },
+    );
+  }
+
+  /** Date mode includes occupancy filed under other academic years; year-only reads cannot prove freedom. */
+  getRoomScheduleWindow(input: { buildingCode: string; roomCode: string; from: Date; to: Date }) {
+    const location = z
+      .object({ buildingCode: z.string().trim().min(1).max(64), roomCode: z.string().trim().min(1).max(64) })
+      .parse(input);
+    return this.load(
+      'rozvrhy/getRozvrhByMistnost',
+      {
+        budova: location.buildingCode,
+        mistnost: location.roomCode,
+        ...stagWindowDates(input),
+        vsechnyAkce: 'true',
+        jenRozvrhoveAkce: 'false',
+        jenBudouciAkce: 'false',
+      },
+      (raw) => {
+        const items = StagScheduleSchema.parse(raw).rozvrhovaAkce;
+        if (
+          items.some((item) => item.budova !== location.buildingCode || item.mistnost !== location.roomCode)
         )
           throw new Error('Neočekávaný rozvrh');
         return items;

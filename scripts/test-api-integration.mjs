@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
+import { verifySchedules } from './schedule-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 
@@ -538,6 +539,7 @@ try {
   );
   await verifyAvailability({ prisma, request, token, organizer, shared, requireApi });
   await verifyCatalog({ prisma, request, token, shared, requireApi });
+  await verifySchedules({ prisma, request, token, organizer, requireApi });
   const requireMcp = createRequire(resolve(root, 'apps/mcp/package.json'));
   const { Client } = await import(
     pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/index.js')).href
