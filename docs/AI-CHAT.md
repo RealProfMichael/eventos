@@ -101,6 +101,12 @@ typy a build. Backend/MCP/shared i integrační runner jsou totožné s #85, kde
 celá nová PostgreSQL integrace prošla. Na této větvi se navíc ověřil skutečný
 prohlížeč Edge, React panel, SSE, HTTP MCP, REST a stejná izolovaná PostgreSQL.
 
+Po přesměrování na přijatý master se znovu spustil celý `pnpm check` i celá
+databázová integrace na nové vlastní PostgreSQL 17 databázi
+`eventos_ai_chat_final_test`: čerstvé migrace, dvojí seed 2667, B-12,
+katalog search/import, I-03, demo, dostupnost, oprávnění/souběh,
+43 OpenAPI kontraktů, šest MCP nástrojů a obě AI cesty prošly.
+
 **Model v novém prohlížečovém běhu byl řízený, nikoli živé Gemini.** Jeho
 odpověď i screenshoty to výslovně označují. Produkční konfigurace se nemění;
 použil se existující testovací preload v odděleném procesu `NODE_ENV=test`.
