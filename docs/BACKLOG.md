@@ -186,13 +186,13 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-I-03
 
-**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · planned
+**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-schedule.mjs`, `scripts/schedule-integration.mjs`, `docs/STAG-SCHEDULE.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02).
 
