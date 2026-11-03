@@ -12,12 +12,14 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "start:stdio": "node --env-file-if-exists=.env dist/server.js",
     "start:http": "node --env-file-if-exists=.env dist/server.js --http",
+    "ai:poc": "node --env-file-if-exists=../api/.env dist/ai/poc.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "inspect": "pnpm dlx @modelcontextprotocol/inspector node --env-file-if-exists=.env dist/server.js"
   },
   "dependencies": {
+    "@eventos/ai-core": "workspace:*",
     "@eventos/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.17.0",
     "zod": "^3.25.0"

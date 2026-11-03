@@ -4,7 +4,14 @@ import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { allowedOriginsFor, originAllowed, startMcpHttp } from './http.js';
 
-const readTools = ['search_rooms', 'list_buildings', 'get_room_detail', 'get_room_schedule'];
+const readTools = [
+  'search_rooms',
+  'list_buildings',
+  'get_room_detail',
+  'get_room_schedule',
+  'find_available_rooms',
+  'check_conflicts',
+];
 
 function jsonResponse(status: number, body: unknown) {
   return {

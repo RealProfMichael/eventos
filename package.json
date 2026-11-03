@@ -27,6 +27,8 @@
     "mcp:inspect": "pnpm --filter @eventos/mcp inspect",
     "mcp:stdio": "pnpm --filter @eventos/mcp start:stdio",
     "mcp:http": "pnpm --filter @eventos/mcp start:http",
+    "ai:poc": "pnpm --filter @eventos/mcp ai:poc",
+    "ai:chat": "node --env-file-if-exists=apps/api/.env scripts/ai-chat.mjs",
     "test:integration": "pnpm --filter @eventos/api test:integration",
     "test:integration:reservation-flow": "pnpm --filter @eventos/api test:integration -- --reservation-event-flow",
     "stag:probe": "pnpm --filter @eventos/api stag:probe",
