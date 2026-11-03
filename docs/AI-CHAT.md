@@ -87,3 +87,40 @@ správnosti všech dalších odpovědí. DOM a transportní testy živý klíč 
 ![Desktopový panel s výsledky skutečných nástrojů](screenshots/ai-chat-desktop.png)
 
 ![Mobilní panel s upřesněním data](screenshots/ai-chat-mobile.png)
+
+## Aktualizace a prohlížečová přejímka 3. 11. 2026
+
+Panel je aktualizovaný nad backendem #85 (`2f985b6`) po přijetí PoC #79.
+Implementace panelu, hooku, transportu, karet a AppLayout zůstává beze změn
+proti dříve schválenému `b140174`; změnil se přijatý základ a dokumentace.
+Konečné přijetí panelu stále navazuje na nezávislé review a přijetí nového #85.
+
+Celý `pnpm check` na propojené větvi prošel: 351 testů (63 web), lint, formát,
+typy a build. Backend/MCP/shared i integrační runner jsou totožné s #85, kde
+celá nová PostgreSQL integrace prošla. Na této větvi se navíc ověřil skutečný
+prohlížeč Edge, React panel, SSE, HTTP MCP, REST a stejná izolovaná PostgreSQL.
+
+**Model v novém prohlížečovém běhu byl řízený, nikoli živé Gemini.** Jeho
+odpověď i screenshoty to výslovně označují. Produkční konfigurace se nemění;
+použil se existující testovací preload v odděleném procesu `NODE_ENV=test`.
+Google během nových živých pokusů vracel timeout a HTTP 503; podrobnosti jsou
+v [záznamu backendu](AI-LIVE-VERIFICATION.md). Zkouška tedy dokládá správnost
+propojení a vykreslení skutečných nástrojů, nikoli dnešní dostupnost Gemini.
+
+Pro budovu J a 50 lidí se výsledky z browserového SSE přesně porovnaly s
+přihlášeným ručním `POST /availability/search`, včetně délky celého termínu:
+
+| Pražský termín                      | UTC interval | Odpovídající / ověřené / neověřené / volné |
+| ----------------------------------- | ------------ | ------------------------------------------ |
+| 7. 11. 2026 15:00–16:00, 60 minut   | 14:00–15:00  | 5 / 2 / 3 / 2                              |
+| 18. 11. 2026 13:00–16:00, 180 minut | 12:00–15:00  | 5 / 2 / 3 / 0                              |
+
+První scénář zobrazuje odkazy na místnosti a varování FIXTURE; druhý prázdný
+výsledek bez odhadnutého zdroje. Oba ukazují tři neověřené místnosti, které
+nejsou vydávané za volné. Ověřený je i návrat fokusu po Escape, mobilní šířka
+390 px bez horizontálního přetékání a nulový počet JavaScript chyb. Počty
+platí pro testovací seed, ne pro aktuální univerzitní dostupnost.
+
+![Desktop: řízený model, skutečné API a dvě FIXTURE možnosti](screenshots/ai-chat-nov3-desktop.png)
+
+![Mobil: řízený model, prázdný výsledek a přiznaný chybějící zdroj](screenshots/ai-chat-nov3-mobile.png)
