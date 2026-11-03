@@ -28,9 +28,10 @@ export const AiActionSchema = z.object({
 });
 export type AiAction = z.infer<typeof AiActionSchema>;
 export const AiChatRequestSchema = z.object({
-  message: z.string().min(1).max(4000),
-  conversationId: z.string().optional(),
+  message: z.string().trim().min(1).max(4000),
+  conversationId: z.string().uuid().optional(),
 });
+export type AiChatRequest = z.infer<typeof AiChatRequestSchema>;
 /** Each SSE data line is JSON matching one of these variants. Done terminates the response. */
 export const AiStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), delta: z.string() }),
@@ -39,3 +40,4 @@ export const AiStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('error'), message: z.string() }),
   z.object({ type: z.literal('done'), conversationId: z.string() }),
 ]);
+export type AiStreamEvent = z.infer<typeof AiStreamEventSchema>;

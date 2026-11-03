@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { MemoryRouter } from 'react-router';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { rooms } from '@/mocks/data';
+import { ChatToolResultView } from './ChatToolResult';
+
+afterEach(cleanup);
+function show(name: string, result: unknown) {
+  render(
+    <MemoryRouter>
+      <ChatToolResultView tool={{ name, result }} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(document.querySelector('summary')!);
+}
+const availability = (source: 'LIVE' | 'FIXTURE' | null) => ({
+  items: [
+    {
+      room: { ...rooms[0], id: 'room/with space' },
+      freeSlots: [{ startsAt: '2026-11-18T12:00:00.000Z', endsAt: '2026-11-18T15:00:00.000Z' }],
+      score: 1,
+      reasons: [],
+      occupancy: [],
+      coverage: {
+        verified: true,
+        source,
+        syncedAt: '2026-10-30T12:00:00.000Z',
+        coveredFrom: '2026-11-18T00:00:00.000Z',
+        coveredTo: '2026-11-19T00:00:00.000Z',
+      },
+    },
+  ],
+  summary: { matchingRooms: 3, verifiedRooms: 1, unverifiedRooms: 2, availableRooms: 1 },
+});
+
+describe('chat tool results', () => {
+  it('renders fixture coverage and room links without exposing reservation controls', () => {
+    show('find_available_rooms', availability('FIXTURE'));
+    expect(screen.getByText(/Neověřených místností: 2/)).toBeTruthy();
+    expect(screen.getByText(/Zdroj FIXTURE/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'J · J1' }).getAttribute('href')).toBe(
+      '/rooms/room%2Fwith%20space',
+    );
+    expect(screen.queryByRole('button', { name: /rezervovat|potvrdit/i })).toBeNull();
+    expect(screen.getByText(/Europe\/Prague/)).toBeTruthy();
+  });
+
+  it('does not invent a data source or display free slots without a known source', () => {
+    show('find_available_rooms', availability(null));
+    expect(screen.getByText('Dostupnost nelze potvrdit')).toBeTruthy();
+    expect(screen.queryByText(/Europe\/Prague/)).toBeNull();
+    expect(screen.queryByText(/Zdroj FIXTURE/)).toBeNull();
+  });
+
+  it('distinguishes an empty verified search from unverified candidates', () => {
+    show('find_available_rooms', {
+      items: [],
+      summary: { matchingRooms: 19, verifiedRooms: 2, unverifiedRooms: 17, availableRooms: 0 },
+    });
+    expect(screen.getByText('Žádná ověřená volná místnost nebyla nalezena.')).toBeTruthy();
+    expect(screen.getByText(/Neověřených místností: 17/)).toBeTruthy();
+    expect(screen.queryByText(/FIXTURE|LIVE/)).toBeNull();
+  });
+
+  it('rejects invalid tool data without printing arbitrary JSON or secrets', () => {
+    show('get_room_detail', { secret: 'private-key', name: '<script>alert(1)</script>' });
+    expect(screen.getByText(/Výsledek nástroje nelze zobrazit/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('private-key');
+    expect(document.querySelector('script')).toBeNull();
+  });
+});

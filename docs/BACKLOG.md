@@ -372,7 +372,7 @@ Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/sprá
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Gemini je kandidát, nikoli zaručený bezplatný závazek. PoC jednoho čtecího nástroje a vyměnitelný adapter. Klíč pouze v backend .env; zaznamenat rozhodnutí do ADR.
+Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Čtecí PoC přes MCP stdio, vyměnitelný adapter a řízené integrační testy; viz docs/AI-POC.md a ADR-008. Gemini 3.5 Flash-Lite živě ověřeno 21. 10. 2026 (budovy a dostupnost); tarif a konkrétní kvóty projektu musí ještě potvrdit vlastník, A-01 zatím není dokončené. Klíč pouze v backend .env; bez příslibu bezplatné kvóty. Finální HTTP agent zůstává A-11 po A-22.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -598,7 +598,7 @@ Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené noti
 
 Fáze 2, uzávěrka 2026-11-04.
 
-MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit find_available_rooms, check_conflicts, list_events, get_event, list_my_reservations. Schémata a výstupy ze shared, token a oprávnění uživatele, chyby API srozumitelně. get_history bude A-23 po implementaci auditu.
+MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule existují; A-01 PoC doplňuje find_available_rooms a check_conflicts přes skutečné REST se shared schématy a tokenem uživatele. Stále chybí list_events, get_event a list_my_reservations po dokončení jejich API, proto A-10 není celé hotové. get_history bude A-23 po implementaci auditu.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -612,11 +612,11 @@ MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit
 
 ## WP-A-11
 
-**Backend AI modul – agent + MCP klient + streaming** · ai · M · planned
+**Backend AI modul – agent + MCP klient + streaming** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE dle AiStreamEventSchema. Každý požadavek vlastní klient/token, timeout a limit tool kroků. Read-only dotaz umí pracovat s coverage a vysvětlit skutečná data. Zápisy pouze přes návrhy AiAction.
+Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Aktualizován podle přijatého PoC #79 a masteru s B-12/I-02/I-03; sdílený ai-core zachovává pravidlo zdroje pouze z coverage.source a regresi prázdných neověřených výsledků. Řízené HTTP/MCP/REST/DB integrace i vybrané živé Gemini dotazy ověřeny; nové nezávislé review a zbývající podmínky závislostí jsou nutné před dokončením celého balíčku. Viz docs/AI-AGENT.md a docs/AI-LIVE-VERIFICATION.md. Zápisy a webový panel zůstávají jiným balíčkům.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -630,11 +630,11 @@ Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE 
 
 ## WP-A-12
 
-**Chat panel na FE (UC7)** · ai · M · planned
+**Chat panel na FE (UC7)** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).
+Implementovaný AiChatPanel nad existujícím SSE kontraktem: vlastní useAiChat, postupné zprávy, nástroje a validované karty, coverage, stop/reset, izolace účtů a klávesnice. Backend #85 je přijatý; panel je aktualizovaný na master a čeká na kontrolu výsledné revize. DOM, transport, skutečná DB integrace a browser se skutečným API/řízeným modelem ověřeny; historický živý běh a dnešní nedostupnost Gemini jsou odlišené v docs/AI-CHAT.md. Vlastní hook byl přijat v dřívějším kolegiálním review.
 
 **Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
 
@@ -648,11 +648,11 @@ AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsl
 
 ## WP-A-13
 
-**Systémový prompt a práce s časem** · ai · S · planned
+**Systémový prompt a práce s časem** · ai · S · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Čeština, dnešní datum a týden v promptu, převod „ve středu 13–16“ na ISO interval, pravidla (zápis jen s potvrzením). Sada testovacích dotazů.
+Český časový kontext a aktuální týden se připojují k HTTP agentovi při každém dotazu. Lokální resolve_local_time validuje upřesněný jednodenní termín přes shared převod do UTC a odmítá nejasné DST hodiny. Hraniční unit testy, řízená MCP/REST integrace i vybrané živé české dotazy ověřeny; přijetí a review zbývají. Viz docs/AI-TIME.md a docs/AI-LIVE-VERIFICATION.md.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
