@@ -53,24 +53,24 @@ B-10, B-11, FE-10 a Q-01 jsme předsunuli z fáze 2 do fáze 1, aby vznikla reze
 
 Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte a provede první potvrzený zápis. Souběh a oprávnění jsou testované.
 
-| Balíček                         | Oblast | Výsledek                                                  | Dokončit po                                                                                 |
-| ------------------------------- | ------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [WP-B-12](BACKLOG.md#wp-b-12)   | be     | Review: Akce (events) – CRUD a stavy                      | [WP-B-02](BACKLOG.md#wp-b-02)                                                               |
-| [WP-B-13](BACKLOG.md#wp-b-13)   | be     | Rezervace – vytvoření a zrušení s kontrolou konfliktů     | [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12)                                |
-| [WP-B-14](BACKLOG.md#wp-b-14)   | be     | Přihlášky na akce (kapacita, čekací listina)              | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
-| [WP-B-15](BACKLOG.md#wp-b-15)   | be     | Kalendářový feed                                          | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
-| [WP-FE-11](BACKLOG.md#wp-fe-11) | fe     | Průvodce vytvořením akce a rezervace (UC2)                | [WP-FE-10](BACKLOG.md#wp-fe-10)                                                             |
-| [WP-FE-12](BACKLOG.md#wp-fe-12) | fe     | Kalendář (UC3)                                            | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
-| [WP-FE-13](BACKLOG.md#wp-fe-13) | fe     | Seznam a detail akce + přihlášení (UC4)                   | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
-| [WP-FE-14](BACKLOG.md#wp-fe-14) | fe     | Dashboard „Moje“                                          | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
-| [WP-A-10](BACKLOG.md#wp-a-10)   | ai     | MCP čtecí nástroje                                        | [WP-B-10](BACKLOG.md#wp-b-10)                                                               |
-| [WP-A-11](BACKLOG.md#wp-a-11)   | ai     | Review: Backend AI modul – agent + MCP klient + streaming | [WP-A-01](BACKLOG.md#wp-a-01), [WP-A-10](BACKLOG.md#wp-a-10), [WP-A-22](BACKLOG.md#wp-a-22) |
-| [WP-A-12](BACKLOG.md#wp-a-12)   | ai     | Review: Chat panel na FE (UC7)                            | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
-| [WP-A-13](BACKLOG.md#wp-a-13)   | ai     | Review: Systémový prompt a práce s časem                  | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
-| [WP-A-20](BACKLOG.md#wp-a-20)   | ai     | MCP návrhy základních zápisových akcí                     | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14), [WP-A-10](BACKLOG.md#wp-a-10) |
-| [WP-A-21](BACKLOG.md#wp-a-21)   | ai     | Potvrzování AI akcí (human-in-the-loop)                   | [WP-A-12](BACKLOG.md#wp-a-12), [WP-A-20](BACKLOG.md#wp-a-20)                                |
-| [WP-Q-02](BACKLOG.md#wp-q-02)   | qa     | Integrační testy API                                      | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14)                                |
-| [WP-Q-03](BACKLOG.md#wp-q-03)   | qa     | E2E testy (Playwright) hlavních UC                        | [WP-FE-11](BACKLOG.md#wp-fe-11)                                                             |
+| Balíček                         | Oblast | Výsledek                                                      | Dokončit po                                                                                 |
+| ------------------------------- | ------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [WP-B-12](BACKLOG.md#wp-b-12)   | be     | ✓ Akce (events) – CRUD a stavy                                | [WP-B-02](BACKLOG.md#wp-b-02)                                                               |
+| [WP-B-13](BACKLOG.md#wp-b-13)   | be     | Review: Rezervace – vytvoření a zrušení s kontrolou konfliktů | [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12)                                |
+| [WP-B-14](BACKLOG.md#wp-b-14)   | be     | Přihlášky na akce (kapacita, čekací listina)                  | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
+| [WP-B-15](BACKLOG.md#wp-b-15)   | be     | Kalendářový feed                                              | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
+| [WP-FE-11](BACKLOG.md#wp-fe-11) | fe     | Průvodce vytvořením akce a rezervace (UC2)                    | [WP-FE-10](BACKLOG.md#wp-fe-10)                                                             |
+| [WP-FE-12](BACKLOG.md#wp-fe-12) | fe     | Kalendář (UC3)                                                | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
+| [WP-FE-13](BACKLOG.md#wp-fe-13) | fe     | Seznam a detail akce + přihlášení (UC4)                       | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
+| [WP-FE-14](BACKLOG.md#wp-fe-14) | fe     | Dashboard „Moje“                                              | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
+| [WP-A-10](BACKLOG.md#wp-a-10)   | ai     | MCP čtecí nástroje                                            | [WP-B-10](BACKLOG.md#wp-b-10)                                                               |
+| [WP-A-11](BACKLOG.md#wp-a-11)   | ai     | Review: Backend AI modul – agent + MCP klient + streaming     | [WP-A-01](BACKLOG.md#wp-a-01), [WP-A-10](BACKLOG.md#wp-a-10), [WP-A-22](BACKLOG.md#wp-a-22) |
+| [WP-A-12](BACKLOG.md#wp-a-12)   | ai     | Review: Chat panel na FE (UC7)                                | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
+| [WP-A-13](BACKLOG.md#wp-a-13)   | ai     | Review: Systémový prompt a práce s časem                      | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
+| [WP-A-20](BACKLOG.md#wp-a-20)   | ai     | MCP návrhy základních zápisových akcí                         | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14), [WP-A-10](BACKLOG.md#wp-a-10) |
+| [WP-A-21](BACKLOG.md#wp-a-21)   | ai     | Potvrzování AI akcí (human-in-the-loop)                       | [WP-A-12](BACKLOG.md#wp-a-12), [WP-A-20](BACKLOG.md#wp-a-20)                                |
+| [WP-Q-02](BACKLOG.md#wp-q-02)   | qa     | Integrační testy API                                          | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14)                                |
+| [WP-Q-03](BACKLOG.md#wp-q-03)   | qa     | E2E testy (Playwright) hlavních UC                            | [WP-FE-11](BACKLOG.md#wp-fe-11)                                                             |
 
 ## Fáze 3 – Operativní změny a kompletní AI · 2026-11-25
 

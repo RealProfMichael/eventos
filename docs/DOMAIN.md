@@ -32,6 +32,10 @@ Akce vzniká jako DRAFT. V základním scénáři má nejvýše jednu aktivní r
 
 PENDING i CONFIRMED blokují místnost. `requiresApproval=true` vede na PENDING, ostatní bezkonfliktní žádosti na CONFIRMED. Správce při schválení znovu kontroluje rozvrh a konflikty. Zamítnutí či zrušení uvolní prostor. PENDING neexpiruje automaticky; správce musí žádost rozhodnout, organizátor ji může stáhnout. Automatické expirační pravidlo by vyžadovalo samostatný návrh.
 
+Zrušení samotné rezervace zavře přihlašování, ale nezruší akci ani její účastníky.
+Opakované zrušení stejné rezervace je beze změn a dalšího auditu. Vytvoření náhradní
+rezervace přihlašování samo neotevře; organizátor ho obnoví až po ověření podmínek.
+
 `expectedAttendees` a případný `capacityLimit` jsou kladné a nesmějí převýšit kapacitu rezervované místnosti. Pokud limit chybí, pro přihlášky platí `expectedAttendees`. Při změně do menší místnosti musí nový limit stále pojmout již REGISTERED účastníky. Do čekací listiny se existující účastníci nepřesouvají potichu.
 
 Změna času nebo místnosti provede všechny kontroly znovu, ale ignoruje vlastní měněnou rezervaci. Přesun do schvalovaného prostoru se vrátí na PENDING a do schválení zavře přihlašování. Při selhání zůstává původní rezervace zachována. Zrušení akce v jedné transakci zavře registrace, zruší aktivní rezervaci a přihlášky a vytvoří audit; notifikace následují po commitu.

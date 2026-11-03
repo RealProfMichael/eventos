@@ -2,15 +2,20 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), migrace, fixture import a sdílené kontrakty.
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), [admin synchronizaci a evidenci běhů](docs/STAG-SYNC-RUNS.md) z #78, migrace, fixture import a sdílené kontrakty. Automatické stahování zůstává vypnuté.
 
 Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
 
-Tato větev I-04 / #78 přidává [admin API, cron a evidenci synchronizací](docs/STAG-SYNC-RUNS.md). Míří do masteru k samostatnému kolegiálnímu review; automatika je výchozí vypnutá. Rezervace B-13 / #94 a průvodce FE-11 jsou samostatné přírůstky.
+Tato větev B-13 / #94 přidává [skutečný zápis a rušení rezervací](docs/RESERVATIONS.md) nad přijatým API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
 
 [Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
+
+Backend rezervací má připravené vytvoření, seznam a zrušení pro existující akce,
+včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13](docs/RESERVATIONS.md)
+navazují na přijaté vytvoření akce v B-12 a oddělují backend od dosud
+nedokončeného webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).

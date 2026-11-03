@@ -2,7 +2,12 @@ import { parsePragueInput, toPragueInput, scheduleCoverage, type OccupancyRespon
 import { mockEvents, mockEventRoomBlocks } from './event-data';
 
 /** Illustrative offline data for standalone UI work; deliberately only two rooms are covered. */
-export function mockOccupancy(roomId: string, from: string, to: string): OccupancyResponse {
+export function mockOccupancy(
+  roomId: string,
+  from: string,
+  to: string,
+  ignoreReservationId?: string,
+): OccupancyResponse {
   const covered = roomId === 'r2' || roomId === 'r3';
   const metadata = {
     scheduleSource: covered ? 'FIXTURE' : null,
@@ -17,6 +22,7 @@ export function mockOccupancy(roomId: string, from: string, to: string): Occupan
         .filter(
           (item) =>
             item.roomId === roomId &&
+            item.id !== ignoreReservationId &&
             (item.status === 'PENDING' || item.status === 'CONFIRMED') &&
             Date.parse(item.startsAt) < Date.parse(to) &&
             Date.parse(item.endsAt) > Date.parse(from),

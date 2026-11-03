@@ -14,6 +14,7 @@ import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
 import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
+import { verifyReservations } from './reservations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -127,6 +128,7 @@ try {
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
   await verifyCatalogSearch({ prisma, request, token, shared });
+  await verifyReservations({ prisma, request, shared, requireApi });
   await verifyDemo({
     prisma,
     request,
