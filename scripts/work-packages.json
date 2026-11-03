@@ -95,7 +95,7 @@
       "title": "Use casy – seznam a detailní design (scénáře, wireframy)",
       "depends": ["D-01"],
       "desc": "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/02-use-cases"],
       "acceptance": [
         "docs/02-use-cases – UC1–UC11: aktéři, hlavní scénář, alternativy, wireframe, AI ekvivalent.",
@@ -111,7 +111,7 @@
       "title": "Popis architektury (C4) a ADR",
       "depends": [],
       "desc": "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/03-architecture"],
       "acceptance": [
         "docs/03-architecture – C4 kontext/kontejnery/komponenty, modulární monolit, event bus, MCP. Doplnit ADR.",
@@ -127,7 +127,7 @@
       "title": "Datový model (ERD + popis entit)",
       "depends": [],
       "desc": "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/04-data-model"],
       "acceptance": [
         "docs/04-data-model – ERD z prisma/schema.prisma a popis entit a stavů.",
@@ -143,7 +143,7 @@
       "title": "Návrh infrastruktury",
       "depends": [],
       "desc": "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
-      "state": "planned",
+      "state": "done",
       "paths": ["docs/05-infrastructure"],
       "acceptance": [
         "docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.",
@@ -159,7 +159,7 @@
       "title": "STAG klient (typované volání, retry, limit souběhu, cache)",
       "depends": [],
       "desc": "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
-      "state": "review",
+      "state": "done",
       "paths": ["apps/api/src/modules/stag-sync/", "scripts/stag-probe.mjs", "docs/STAG-CLIENT.md"],
       "acceptance": [
         "apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí, retry s backoffem, max N souběžných requestů, testy proti fixtures/stag.",
@@ -175,8 +175,17 @@
       "title": "Import budov a místností ze STAG",
       "depends": ["I-01"],
       "desc": "Živý upsert Building/Room podle budovy a kódu. Externí identifikatorMistnost není unikátní; vyřešit aliasy stejného prostoru nebo je zachovat jako neověřené pro rezervaci. Doplnit vybavení, typy, veřejně rezervovatelné prostory, deaktivaci zrušených místností a názvy budov.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/stag-sync/"],
+      "state": "done",
+      "paths": [
+        "apps/api/src/modules/stag-sync/",
+        "scripts/stag-catalog.mjs",
+        "scripts/catalog-integration.mjs",
+        "docs/STAG-CATALOG.md",
+        "apps/api/prisma/schema.prisma",
+        "apps/api/prisma/migrations/20261019220000_catalog_validity/",
+        "apps/api/src/common/prisma/resource-locks.ts",
+        "packages/shared/src/availability-rules.ts"
+      ],
       "acceptance": [
         "Živý upsert je opakovatelný, nezakládá falešnou nezávislou dostupnost aliasů a nemaže lokální rezervace.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
@@ -191,8 +200,13 @@
       "title": "Import rozvrhů a materializace výskytů (ScheduleOccurrence)",
       "depends": ["I-02"],
       "desc": "Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/stag-sync/"],
+      "state": "done",
+      "paths": [
+        "apps/api/src/modules/stag-sync/",
+        "scripts/stag-schedule.mjs",
+        "scripts/schedule-integration.mjs",
+        "docs/STAG-SCHEDULE.md"
+      ],
       "acceptance": [
         "Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
@@ -255,7 +269,7 @@
       "title": "Katalog API – rozšíření filtrů a detailu",
       "depends": [],
       "desc": "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/catalog/"],
       "acceptance": [
         "Rozšířit existující katalog a filtry bez změny pole Room[] na stránkovaný tvar. Detail místnosti a filtrování existují. Nové endpointy či stránkování přidat až dohodou nad contracts.ts; mapu řešit pouze pokud zůstane čas.",
@@ -406,11 +420,11 @@
       "size": "M",
       "title": "Akce (events) – CRUD a stavy",
       "depends": ["B-02"],
-      "desc": "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
-      "state": "planned",
+      "desc": "GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Implementováno, čeká na review.",
+      "state": "review",
       "paths": ["apps/api/src/modules/events/"],
       "acceptance": [
-        "Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.",
+        "API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]
@@ -571,7 +585,7 @@
       "size": "M",
       "title": "Backend AI modul – agent + MCP klient + streaming",
       "depends": ["A-01", "A-10", "A-22"],
-      "desc": "Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Sdílené jádro a Gemini adaptér navazují na PoC #79. Řízené HTTP/MCP/REST/DB integrace i vybrané živé Gemini dotazy ověřeny; přijetí závislostí a review zbývají. Viz docs/AI-AGENT.md a docs/AI-LIVE-VERIFICATION.md. Zápisy a webový panel zůstávají jiným balíčkům.",
+      "desc": "Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Aktualizován podle přijatého PoC #79 a masteru s B-12/I-02/I-03; sdílený ai-core zachovává pravidlo zdroje pouze z coverage.source a regresi prázdných neověřených výsledků. Řízené HTTP/MCP/REST/DB integrace i vybrané živé Gemini dotazy ověřeny; nové nezávislé review a zbývající podmínky závislostí jsou nutné před dokončením celého balíčku. Viz docs/AI-AGENT.md a docs/AI-LIVE-VERIFICATION.md. Zápisy a webový panel zůstávají jiným balíčkům.",
       "state": "review",
       "paths": ["apps/mcp/src/", "apps/api/src/modules/ai/"],
       "acceptance": [
@@ -903,8 +917,15 @@
       "title": "Demo data a skript ukázkového scénáře",
       "depends": [],
       "desc": "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
-      "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "state": "done",
+      "paths": [
+        "apps/api/prisma/seed.ts",
+        "fixtures/demo/scenario.json",
+        "docs/DEMO.md",
+        "scripts/test-api-integration.mjs",
+        "scripts/demo-integration.mjs",
+        "tests/offline-seed.mjs"
+      ],
       "acceptance": [
         "Fixture seed funguje bez internetu a obsahuje ověřenou nekolidující demo akci. Sepsat scénář v DEMO.md s přesnými termíny v pokrytí; připravit pozdější výpadek a alternativy. Demo musí jasně ukázat LIVE/FIXTURE a ruční i AI cestu.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

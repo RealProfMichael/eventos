@@ -34,3 +34,30 @@ veškeré kvóty, každou variantu českého zadání ani bezpečnost promptu ob
 
 Webový chatovací panel zůstává samostatným úkolem #35. Přijetí #34/#36 nadále
 vyžaduje koordinaci závislostí a nezávislé review; tato zkouška Issues neuzavírá.
+
+## Opakování 3. 11. 2026 po přijetí #79
+
+Backend byl aktualizovaný podle přijatého masteru `d04cb8a`, včetně B-12,
+živého katalogu a importu rozvrhů. Nové pokusy se skutečným
+`gemini-3.5-flash-lite` neprošly celým scénářem: požadavek skončil na interním
+20sekundovém limitu; další pokus po úpravě timeoutu vrátil od Google HTTP 503.
+Některý běh stihl pouze převod času. **Dnešní úspěšné živé hledání místností
+tím doložené není.** Dřívější úspěchy výše zůstávají historickými důkazy.
+
+Provider nyní podporuje nastavitelný `AI_PROVIDER_TIMEOUT_MS`, výchozích 40000,
+a stále respektuje celkový `AI_TIMEOUT_MS` (výchozích 60000). Zvýšení dílčího
+limitu neprodlouží celkový dotaz a nevyvolá automatické opakování. Timeout/síť
+i dočasná nedostupnost modelu mají srozumitelné veřejné zprávy. Unit testy
+ověřují deadline providera, přednost zrušení volajícím a absenci retry.
+
+Automatické integrace používají řízený provider a skutečné HTTP MCP/REST/DB.
+Ověřují shodu dostupnosti s ručním API, FIXTURE coverage, neověřené místnosti
+a prázdné výsledky bez zdroje; nejsou náhradou dnešního úspěchu Google služby.
+Po obnově dostupnosti modelu zopakovat oba dotazy v nové konverzaci:
+
+1. Budova J, 50 lidí, 7. 11. 2026 15:00–16:00 Europe/Prague, celá hodina.
+   V offline seedu očekávat ověřené FIXTURE možnosti a přiznané neověřené kandidáty.
+2. Budova J, 50 lidí, 18. 11. 2026 13:00–16:00 Europe/Prague, celé tři hodiny.
+   Porovnat prázdný výsledek s ručním REST; chybějící zdroj se nesmí odhadnout.
+
+Tyto očekávané výsledky platí pro daný offline seed, nikoliv pro aktuální stav UHK.

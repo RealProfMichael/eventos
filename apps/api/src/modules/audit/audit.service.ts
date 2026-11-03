@@ -1,11 +1,24 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { ActorType } from '@eventos/shared';
+
+export interface AuditEntry {
+  actorId: string | null;
+  actorType: ActorType;
+  entityType: string;
+  entityId: string;
+  action: string;
+  changes: Prisma.InputJsonValue;
+}
 
 /**
- * Historie změn.
- * TODO(WP-B-24): AuditService.record({actorId, actorType: USER|AI|SYSTEM, entityType, entityId, action, changes})
- *   - přijímá Prisma.TransactionClient; audit a hlavní změna musí commitnout společně
- *   - actorType=AI nastavuje server při provedení vlastního potvrzeného AiAction
- *   - nedůvěřovat klientské hlavičce X-Actor-Type; běžné REST/MCP volání má actorType USER
+ * Zápis historie ve stejné transakci jako zdrojová změna.
+ * TODO(WP-B-24): GET /audit, zákaz úniku cizí historie a zákaz podvržení actorType hlavičkou.
+ * actorType AI smí nastavit jen server při potvrzeném AiAction, ne tento obecný zápis z REST.
  */
 @Injectable()
-export class AuditService {}
+export class AuditService {
+  record(tx: Prisma.TransactionClient, entry: AuditEntry) {
+    return tx.auditLog.create({ data: entry });
+  }
+}

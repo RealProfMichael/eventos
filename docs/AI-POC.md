@@ -21,7 +21,7 @@ flowchart LR
 
 Model vybírá ze šesti čtecích nástrojů: `search_rooms`, `list_buildings`, `get_room_detail`, `get_room_schedule`, `find_available_rooms`, `check_conflicts`. Poslední dva volají existující REST vyhledávání a kontrolu; nevzniká druhá implementace dostupnosti. Výstup obsahuje odpověď a `reads` s argumenty i skutečnými výsledky. `hasToolEvidence=true` znamená úspěšné čtení, nikoli automatickou záruku správnosti textu modelu. `false` například u doplňující otázky není ověřená čtecí ukázka.
 
-Maximálně čtyři odpovědi modelu, osm volání nástrojů, 60 sekund na smyčku, 20 sekund na požadavek modelu, 15 sekund na MCP požadavek a 2048 výstupních tokenů každého volání modelu. Velké odpovědi se odmítají, neusekávají do zdánlivě platných dat. Chyba nástroje zastaví běh. Automaticky neopakujeme placená volání. Limity tokenů nejsou peněžní rozpočet účtu.
+Maximálně čtyři odpovědi modelu, osm volání nástrojů, 60 sekund na smyčku, 40 sekund na požadavek modelu (nejvýše zbývající čas smyčky), 15 sekund na MCP požadavek a 2048 výstupních tokenů každého volání modelu. Velké odpovědi se odmítají, neusekávají do zdánlivě platných dat. Chyba nástroje zastaví běh. Automaticky neopakujeme placená volání. Limity tokenů nejsou peněžní rozpočet účtu.
 
 ## Jak získat klíč bez zapnutí placeného účtování
 
@@ -68,6 +68,43 @@ Očekávané vstupní okno je `2026-11-18T12:00:00Z` až `2026-11-18T15:00:00Z`.
 
 ## Chyby a dokončení ověření
 
+### Oprava chybějícího zdroje — živé ověření 1. 11. 2026
+
+Kolegiální review přesně reprodukovalo chybu původního promptu: u prázdných
+`items` model odhadl LIVE, přestože nástroj poskytl pouze souhrn a DB měla jen
+FIXTURE rozvrhy. Prompt nyní dovoluje tvrdit LIVE/FIXTURE pouze z explicitního
+`coverage.source`; chybějící údaj označí „zdroj není ve výsledku uveden“.
+Zdroj se nesmí odvozovat z katalogu, úspěchu API ani počtu `verifiedRooms`.
+
+Po výslovném souhlasu vlastníka proběhla jedna omezená živá CLI zkouška přes
+`gemini-3.5-flash-lite`, skutečné MCP stdio, REST a vlastní novou PostgreSQL.
+Dotaz: místnost v J pro 50 lidí dne 18. 11. 2026, 13:00–16:00 Europe/Prague,
+na celé tři hodiny. Model zadal správný UTC interval 12:00–15:00. Výsledek
+nástroje se přesně shodoval s přímým přihlášeným REST:
+
+```json
+{
+  "items": [],
+  "summary": {
+    "matchingRooms": 5,
+    "verifiedRooms": 2,
+    "unverifiedRooms": 3,
+    "availableRooms": 0
+  }
+}
+```
+
+SQL doložilo osm FIXTURE rozvrhů a žádný LIVE. Model správně odpověděl, že
+nenalezl ověřené volno, uvedl tři neověřené místnosti a výslovně napsal
+„Zdroj rozvrhu: zdroj není ve výsledku uveden“. Počty business entit se nezměnily.
+Klíč ani uživatelský token se neukládaly do záznamu. Nová automatická integrace
+také kontroluje prázdný výsledek bez doplnění zdroje; její provider je řízený.
+
+Jeden živý běh není zárukou všech budoucích formulací ani potvrzením tarifu
+nebo kvóty účtu. `hasToolEvidence` znamená přítomnost dohledatelných čtení,
+nikoli automatický důkaz správnosti každé věty modelu. Rozhodující zůstávají
+validované výsledky nástrojů; po opravě je potřeba nové kolegiální review.
+
 | Kód                                            | Co udělat                                                                                           |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `MISSING_AI_KEY`                               | Doplnit klíč do lokálního backend `.env`.                                                           |
@@ -83,6 +120,6 @@ Před uzavřením A-01 zapsat do PR: datum, model, Free/placený tarif bez klí�
 
 ## Závislosti a další práce
 
-Tento PoC vychází z `master` a neobsahuje HTTP implementaci z [#70](https://github.com/RealProfMichael/eventos/pull/70), která čeká na opravu kontroly Origin. Pro běh PoC není #70 potřebný. **A-11 smí dokončit finální HTTP integraci až po opravě a přijetí #70**, s novými integračními testy skutečné HTTP cesty, tokenů a oprávnění. Připravit se musí rovněž UI/SSE, řízení souběhu a životního cyklu; změna transportu není sama o sobě hotový A-11.
+HTTP MCP z [#70](https://github.com/RealProfMichael/eventos/pull/70) je již přijatý v `master` a je součástí aktualizovaného základu tohoto PoC. CLI PoC nadále používá stdio. Navazující [#85](https://github.com/RealProfMichael/eventos/pull/85) znovu používá provider a čtecí smyčku ve sdíleném `@eventos/ai-core` a přidává backendovou HTTP/SSE cestu, tokeny, souběh a životní cyklus; webový panel je samostatný [#86](https://github.com/RealProfMichael/eventos/pull/86). Tyto drafty vyžadují vlastní integrační ověření a review. Tento PoC jejich přijetí ani dokončení celého A-10 nepředstírá.
 
 `LlmProvider` odděluje model, `ReadTools` propojení MCP a `runReadAssistant` smyčku. Budoucí HTTP adapter využije stejné rozhraní bez přepisování provideru. Práce na A-10 pokračuje nástroji pro akce a vlastní rezervace až po jejich skutečném backendu. A-13 doplní širší testy časových výrazů; tento PoC neřeší kompletní konverzaci. Zápisy A-20/A-21 budou vyžadovat serverové potvrzování; zde je pevně povolené pouze čtení.

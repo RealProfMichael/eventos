@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:integration": "node --env-file-if-exists=.env ../../scripts/test-api-integration.mjs",
     "stag:probe": "node --env-file-if-exists=.env ../../scripts/stag-probe.mjs",
+    "stag:catalog": "node --env-file-if-exists=.env ../../scripts/stag-catalog.mjs",
+    "stag:schedule": "node --env-file-if-exists=.env ../../scripts/stag-schedule.mjs",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",

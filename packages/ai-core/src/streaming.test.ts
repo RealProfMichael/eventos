@@ -22,6 +22,47 @@ function stream(records: unknown[], split = false) {
 }
 
 describe('native Gemini streaming', () => {
+  it('bounds a pending provider request without aborting the caller or retrying', async () => {
+    let providerSignal: AbortSignal | undefined;
+    const fetcher = vi.fn<typeof fetch>((_url, init) => {
+      providerSignal = init!.signal as AbortSignal;
+      return new Promise((_resolve, reject) => {
+        providerSignal!.addEventListener('abort', () => reject(providerSignal!.reason), { once: true });
+      });
+    });
+    const caller = new AbortController();
+    const provider = new GeminiProvider({
+      apiKey: 'key',
+      model: 'gemini-test',
+      fetch: fetcher,
+      timeoutMs: 25,
+    });
+    await expect(provider.createSession(input).next([], caller.signal)).rejects.toThrow(
+      'AI_NETWORK_OR_TIMEOUT',
+    );
+    expect(providerSignal!.aborted).toBe(true);
+    expect(caller.signal.aborted).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects caller cancellation before the provider deadline', async () => {
+    const fetcher = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true });
+        }),
+    );
+    const caller = new AbortController();
+    const provider = new GeminiProvider({ apiKey: 'key', model: 'gemini-test', fetch: fetcher });
+    const pending = provider.createSession(input).next([], caller.signal);
+    caller.abort();
+    await expect(pending).rejects.toThrow('AI_CANCELLED');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(() => new GeminiProvider({ apiKey: 'key', model: 'gemini-test', timeoutMs: 0 })).toThrow(
+      'INVALID_AI_PROVIDER_TIMEOUT',
+    );
+  });
+
   it('streams Unicode deltas before the final turn and preserves signed calls', async () => {
     const deltas: string[] = [];
     const call = {

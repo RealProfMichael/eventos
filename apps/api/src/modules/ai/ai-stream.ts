@@ -28,6 +28,8 @@ export function aiErrorMessage(error: unknown): string {
   const code = error instanceof AssistantError ? error.code : '';
   if (code === 'TIME_NEEDS_CLARIFICATION') return 'Upřesněte platné datum a jednoznačný čas v Europe/Prague.';
   if (code === 'AI_QUOTA_EXCEEDED') return 'Provider dosáhl limitu požadavků. Zkuste to později.';
+  if (code === 'AI_HTTP_503') return 'Model je dočasně nedostupný. Zkuste to později.';
+  if (code === 'AI_NETWORK_OR_TIMEOUT') return 'Model neodpověděl včas nebo není dostupný. Zkuste to znovu.';
   if (code === 'TOOL_LIMIT') return 'Asistent dosáhl limitu kroků. Zkuste požadavek upřesnit.';
   if (code.startsWith('MCP_')) return 'Data aplikace se nepodařilo ověřit. Zkuste to znovu.';
   if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name))

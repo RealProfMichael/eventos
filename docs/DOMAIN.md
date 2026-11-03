@@ -16,13 +16,15 @@ Zrušenou akci dále vidí vlastník/admin a její dosavadní účastníci, aby 
 
 V API a DB ukládáme UTC, UI zobrazuje `Europe/Prague`. Interval je **[začátek, konec)** a začátek je vždy před koncem. Rezervace končící ve 14:00 nekoliduje s jinou začínající ve 14:00. PATCH nejprve sloučí nové hranice s uloženými a ověří celý výsledný interval.
 
-STAG poskytuje výuku, jednorázové rezervace, zkoušky a blokace R/J/Z/G/B. Druh B (`typAkce=Blokace`) byl ověřen živým čtením 19. 10. 2026 a nesmí se odfiltrovat; regresní vzorek je ve `fixtures/stag/edge-cases/room-block.json`. `roakIdno` i semestr mohou být null; identifikátor zdrojové položky je `sourceKey`. Záznam se zrušením `nekonaSe` se nematerializuje. Jednorázový výskyt může mít `datum` nebo `tydenZkr=J` a shodné `datumOd/datumDo`. Neznámé opakování je chyba importu, nesmí zmizet jako údajné volno.
+STAG poskytuje výuku, jednorázové rezervace, zkoušky a blokace R/J/Z/G/B. Druh B (`typAkce=Blokace`) byl ověřen živým čtením 19. 10. 2026 a nesmí se odfiltrovat; regresní vzorek je ve `fixtures/stag/edge-cases/room-block.json`. `roakIdno` i semestr mohou být null; identifikátor zdrojové položky je `sourceKey`. Hodnota `nekonaSe` ano/true/1 ruší celé konání; datované výjimky Nekoná se/Odpadá ruší jen konkrétní datum a Koná se ho výslovně ponechá. Neznámá výjimka zastaví import. Jednorázový výskyt může mít `datum` nebo `tydenZkr=J` a shodné `datumOd/datumDo`. Neznámé opakování je chyba importu, nesmí zmizet jako údajné volno.
 
 Pokrytí se eviduje pro každou místnost (`coveredFrom`, `coveredTo`, `syncedAt`, `source`). Interval musí být celý uvnitř ověřeného období. LIVE data starší 24 hodin jsou neověřená; FIXTURE je přiznaný offline režim v daném období, nikoli aktuální stav univerzity. Místnost bez rozvrhu může být v katalogu, ale nelze ji označit jako volnou. Vyhledávání i rezervace vrátí `UNVERIFIED_SCHEDULE` se srozumitelným důvodem.
 
 Synchronizace načte a validuje celý podklad před zápisem. Jednu místnost aktualizuje atomicky pod zámkem, odstraní zmizelé položky a až pak potvrdí nové pokrytí. Při chybě se nezveřejní částečná data; poslední úspěšná data mohou být použita pouze do vypršení své čerstvosti. Synchronizace nesmaže lokální rezervace.
 
 ## Akce a rezervace
+
+Živý katalog ukládá všechny načtené místnosti, ale pro plánování aktivuje jen platné učebny/laboratoře U/L ze společného fondu, s kladnou kapacitou a známou jednoznačnou externí identitou. Jde o konzervativní pravidlo EventOS, nikoli oficiální rezervovatelnost na UHK. Aliasy stejné identity jsou neaktivní a bez ověřeného pokrytí, včetně vazby na zmizelý kód s dosavadní rezervací. Místnosti LOCAL import nepřepisuje. Podrobnosti a změny identity řeší [živý katalog](STAG-CATALOG.md).
 
 Akce vzniká jako DRAFT. V základním scénáři má nejvýše jednu aktivní rezervaci; zrušené/zamítnuté záznamy tvoří historii. Vícedenní nebo víceprostorové akce nejsou první implementace. Publikace vyžaduje jednu CONFIRMED rezervaci, aktivní místnost, ověřený rozvrh a bezkonfliktní interval. PUBLISHED může být dokončena po skončení nebo zrušena; CANCELLED/COMPLETED jsou konečné a needitují se jako budoucí akce.
 

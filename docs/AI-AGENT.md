@@ -94,14 +94,17 @@ konverzace, nikoliv klíč nebo přihlašovací token.
   Klíč LLM jde pouze provideru. Přerušení i timeout se předávají do síťových
   volání; klient a stream se uklízejí v `finally`. REST čtení MCP má také timeout.
 - Výchozí limity: 60 sekund na dotaz, 4 modelová kola, 8 volání nástrojů,
-  20 sekund provider, 15 sekund MCP, 128 KiB na výsledek nástroje, 256 KiB
+  40 sekund provider (nejvýše zbývající čas dotazu), 15 sekund MCP, 128 KiB na výsledek nástroje, 256 KiB
   odpověď providera a 512 KiB veřejný výstup. Bez automatických retry.
 - Při pomalém klientovi čekání na uvolnění výstupu respektuje také deadline AI
   požadavku. Každé blokované odeslání, včetně závěrečného `error`/`done`, má navíc
   limit 5 sekund; po jeho překročení se přenos ukončí a uvolní se posluchače.
-- `AI_TIMEOUT_MS` (1000–120000), `AI_MAX_STEPS` (1–8), `AI_MAX_TOOL_CALLS` (1–16)
+- `AI_TIMEOUT_MS` a `AI_PROVIDER_TIMEOUT_MS` (1000–120000), `AI_MAX_STEPS` (1–8), `AI_MAX_TOOL_CALLS` (1–16)
   a `AI_MAX_CONCURRENT` (1–16) jsou validované při startu. Základní hodnoty jsou
   v `.env.example`. Na uživatele běží nanejvýš jeden dotaz současně.
+  Timeout providera lze zvýšit pro pomalejší model, ale neprodlouží celkový limit
+  dotazu a nepřidává automatické opakování placeného požadavku. Při vypršení nebo
+  nedostupné síti se vrátí srozumitelná chyba bez surových údajů providera.
 
 ## Konverzace a čas
 
@@ -124,6 +127,13 @@ dostupnost a konflikty. Backend doplňuje výše uvedený lokální časový ná
 Seznam je explicitní. Zápisové a potvrzovací nástroje nejsou agentovi dostupné.
 Zachovává se LIVE/FIXTURE a neověřené pokrytí. Samotný katalog neprokazuje volno.
 
+Zdroj rozvrhu smí odpověď uvést jen z explicitního `coverage.source` konkrétního
+výsledku. Pokud chybí, má uvést „zdroj není ve výsledku uveden“. Zdroj se nesmí
+odhadovat z katalogu, úspěchu API, prázdných výsledků ani počtu ověřených místností.
+`summary.unverifiedRooms` není volno; prázdné `items` s nulovým `availableRooms`
+neprokazují obsazenost všech místností. Tato pravidla jsou společná pro CLI PoC
+i HTTP asistenta v `ai-core` a regresní testy běží nad oběma cestami.
+
 ## Ověření a hranice dokončení
 
 `pnpm check` zahrnuje unit testy čtecí smyčky, provideru, skutečného SSE parsování
@@ -137,15 +147,21 @@ skutečné REST → PostgreSQL**. Testuje shodu s ruční dostupností, coverage
 limit kroků, kvótu providera a zrušení rozpracované odpovědi.
 Testovací preload přesměruje pouze Google URL v odděleném testovacím procesu;
 produkce nemá přepínač na falešného providera. Původní stdio PoC integrace zůstává.
+Základní testovací API výslovně vypíná skutečný Gemini klíč z prostředí; vlastní
+AI testovací proces používá pouze řízený klíč. Integrace proto nečerpá kvótu
+lokálního modelového účtu ani při doplněném `apps/api/.env`.
 
 Tyto automatické testy **neověřují živý Gemini model ani tarif**. Samostatné
 [živé ověření z 30. 10. 2026](AI-LIVE-VERIFICATION.md) prošlo pro katalog,
 doptání na nejasnou středu, převod českého času a shodu s ručním hledáním.
 Záznam uvádí také nález, opravu promptu a meze tohoto ověření. Při opakování
 zapisuj pouze výsledek a model, bez klíče. Před přijetím zohledni také přijetí
-závislostí A-01/A-10/A-22, review a návaznost na rozpracovaný PoC #79.
+zbývajících závislostí A-01/A-10/A-22 a nezávislé review. PoC #79 byl 3. 11. 2026
+přijatý do masteru jako `d04cb8a`; backend už tento základ obsahuje, včetně
+opravy chybějícího zdroje a přijatých integrací B-12/I-02/I-03. Přijetí čtecího
+PoC samo neuzavírá celé A-01/A-10 ani navazující zápisové úkoly.
 
 Protokol providera vychází z [oficiálního streamGenerateContent API](https://ai.google.dev/api/generate-content#method:-models.streamgeneratecontent)
 a [dokumentace function calling](https://ai.google.dev/gemini-api/docs/function-calling).
-Původní PoC běží dál přes `pnpm ai:poc`. Webový panel A-12 je samostatný balíček
-nad tímto backendem; potvrzované zápisy A-20/A-21/A-23 zůstávají dalším úkolům.
+Původní PoC běží dál přes `pnpm ai:poc`. Webový panel A-12 a potvrzované zápisy
+A-20/A-21/A-23 jsou samostatné úkoly.

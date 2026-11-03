@@ -2,14 +2,11 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, šest čtecích MCP nástrojů a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. [Webový čtecí AI chat](docs/AI-CHAT.md) je propojený s backendem a vybranými scénáři skutečného Gemini; tarif a kvóty musí potvrdit vlastník. Živá synchronizace STAG a zápisy jsou další práce v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), migrace, fixture import a sdílené kontrakty.
+
+Přijatý [místní AI PoC](docs/AI-POC.md) poskytuje šest čtecích MCP nástrojů. Navazující [backend čtecího asistenta](docs/AI-AGENT.md) přes HTTP MCP a SSE je v #85; tato větev #86 přidává [webový chat](docs/AI-CHAT.md) s ověřenými výsledky nástrojů. Tarif a kvóty musí ještě potvrdit vlastník. Import rozvrhů I-03 / #77 je přijatý v masteru; LIVE dostupnost platí jen pro úspěšně importované období. Automatické spouštění a evidence běhů navazují v I-04 / #78. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky a potvrzené AI zápisy mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
-
-Backend čtecího asistenta přes HTTP MCP a SSE je připravený; spuštění a jeho
-ověřené hranice popisuje [AI agent](docs/AI-AGENT.md). Pro živý model potřebuje
-lokální klíč. Propojený [webový chat](docs/AI-CHAT.md) nabízí postupné odpovědi
-a výsledky nástrojů; potvrzované zápisy zůstávají samostatnými balíčky.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
@@ -38,6 +35,8 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 | student@eventos.local     | člen            | eventos123 |
 
 Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
+
+Pravidla textového hledání a kombinování filtrů popisuje [návod ke katalogu](docs/CATALOG.md).
 
 ## Plný lokální režim: skutečné API a databáze
 
@@ -80,7 +79,7 @@ Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad M
 pnpm check
 ```
 
-Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech pěti balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění, souběh rezervací a backend AI přes HTTP MCP proti PostgreSQL 17. AI provider v CI je řízený, nikoliv živý model. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
+Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech čtyř balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
 
 ## Mapa repozitáře
 
@@ -93,11 +92,10 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `apps/api/prisma/`           | model, verzované migrace a demo seed                      |
 | `apps/mcp/src/tools/`        | nástroje nad REST API, bez přímého přístupu do DB         |
 | `packages/shared/src/`       | Zod kontrakty, typy, časové funkce, doménové události     |
-| `packages/ai-core/src/`      | serverové jádro asistenta a adaptér modelu pro API i PoC  |
 | `scripts/work-packages.json` | jediný zdroj pracovních balíčků                           |
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
-[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient a živé ověření](docs/STAG-CLIENT.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient](docs/STAG-CLIENT.md) · [Živý katalog a import](docs/STAG-CATALOG.md) · [Živé rozvrhy](docs/STAG-SCHEDULE.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
 
 Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.
