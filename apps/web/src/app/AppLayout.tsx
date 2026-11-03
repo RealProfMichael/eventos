@@ -13,6 +13,10 @@ export function AppLayout() {
   const { user, loading, notice, logout, hasRole } = useAuth();
   const location = useLocation();
   const [chatOpen, setChatOpen] = useState(false);
+  function closeChat() {
+    setChatOpen(false);
+    requestAnimationFrame(() => document.getElementById('ai-chat-launcher')?.focus());
+  }
 
   if (loading)
     return (
@@ -79,12 +83,16 @@ export function AppLayout() {
         </main>
       </div>
 
-      {chatOpen && <AiChatPanel onClose={() => setChatOpen(false)} />}
-      {!chatOpen && (
-        <Button className="fixed right-6 bottom-6 rounded-full shadow-lg" onClick={() => setChatOpen(true)}>
-          <Bot className="h-4 w-4" /> AI asistent
-        </Button>
-      )}
+      {chatOpen && <AiChatPanel onClose={closeChat} />}
+      <Button
+        id="ai-chat-launcher"
+        hidden={chatOpen}
+        aria-expanded={chatOpen}
+        className={`fixed right-6 bottom-6 rounded-full shadow-lg ${chatOpen ? 'hidden' : ''}`}
+        onClick={() => setChatOpen(true)}
+      >
+        <Bot className="h-4 w-4" /> AI asistent
+      </Button>
     </div>
   );
 }

@@ -630,11 +630,11 @@ Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem u�
 
 ## WP-A-12
 
-**Chat panel na FE (UC7)** · ai · M · planned
+**Chat panel na FE (UC7)** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).
+Implementovaný AiChatPanel nad existujícím SSE kontraktem: vlastní useAiChat, postupné zprávy, nástroje a validované karty, coverage, stop/reset, izolace účtů a klávesnice. Backend #85 je přijatý; panel je aktualizovaný na master a čeká na kontrolu výsledné revize. DOM, transport, skutečná DB integrace a browser se skutečným API/řízeným modelem ověřeny; historický živý běh a dnešní nedostupnost Gemini jsou odlišené v docs/AI-CHAT.md. Vlastní hook byl přijat v dřívějším kolegiálním review.
 
 **Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
 

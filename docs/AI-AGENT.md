@@ -3,8 +3,8 @@
 Backend přijímá přihlášený `POST /api/ai/chat` a posílá události SSE podle
 `AiStreamEventSchema`. Je čtecí: hledá místnosti, ověřuje konflikty a vysvětluje
 data. Endpointy potvrzení změn nadále patří A-21 a vracejí 501. Chatovací panel
-ve webu patří A-12 a má samostatné [PR #86](https://github.com/RealProfMichael/eventos/pull/86);
-backend lze použít přes příkaz níže.
+ve webu patří A-12 a je propojený v navazující implementaci [webového chatu](AI-CHAT.md);
+backend lze také použít přes příkaz níže.
 
 ## Jak tok funguje
 
