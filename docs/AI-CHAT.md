@@ -90,10 +90,11 @@ správnosti všech dalších odpovědí. DOM a transportní testy živý klíč 
 
 ## Aktualizace a prohlížečová přejímka 3. 11. 2026
 
-Panel je aktualizovaný nad backendem #85 (`2f985b6`) po přijetí PoC #79.
+Panel je aktualizovaný podle přijatého backendu #85 v masteru `3260850`,
+který obsahuje i přijatý PoC #79. PR #86 nyní cílí přímo na master.
 Implementace panelu, hooku, transportu, karet a AppLayout zůstává beze změn
 proti dříve schválenému `b140174`; změnil se přijatý základ a dokumentace.
-Konečné přijetí panelu stále navazuje na nezávislé review a přijetí nového #85.
+Konečné přijetí panelu čeká na kontrolu výsledné revize #86 a zelené CI.
 
 Celý `pnpm check` na propojené větvi prošel: 351 testů (63 web), lint, formát,
 typy a build. Backend/MCP/shared i integrační runner jsou totožné s #85, kde
