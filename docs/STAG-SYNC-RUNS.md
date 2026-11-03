@@ -1,6 +1,6 @@
 # Spouštění a evidence synchronizace (WP-I-04)
 
-**Katalogové závislosti #75/#76 jsou již přijaté; I-04 / #78 nyní čeká na I-03 / #77.** Cílová větev draftu zůstává `feat/wp-i-03-stag-schedules`, aby byl vidět pouze přírůstek I-04. Neslučovat do této pracovní větve. Až kolega schválí a přijme #77 do masteru, aktualizuje se základ I-04, PR se přesměruje na master a zopakuje CI i samostatné review. Lokální ukázka používá otestovanou větev a vlastní databázi.
+**Závislosti #75/#76 i I-03 / #77 jsou přijaté v masteru.** I-04 / #78 nyní míří přímo do masteru; diff obsahuje pouze navazující synchronizaci. Přijetí vyžaduje nové CI výsledné revize a samostatné kolegiální review. Lokální ukázka dosud nepřijatého I-04 používá otestovanou větev a vlastní databázi.
 
 Říjnové intervaly v příkladu níže ukazují převod přes změnu času. Nejsou důkazem současné dostupnosti; pro ni je třeba čerstvý import požadovaného období.
 

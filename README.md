@@ -4,7 +4,7 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 **Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), migrace, fixture import, sdílené kontrakty a čtyři čtecí MCP nástroje.
 
-Tato navazující větev I-04 / #78 obsahuje [import rozvrhů I-03](docs/STAG-SCHEDULE.md) a přidává [admin API, cron a evidenci synchronizací](docs/STAG-SYNC-RUNS.md); automatika je výchozí vypnutá. Katalogové závislosti #75/#76 jsou přijaté, ale nejprve musí být schválené a přijaté I-03 / #77. Teprve potom se I-04 přesměruje na master a znovu ověří. LIVE dostupnost platí jen pro úspěšně importované období. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky, administrační obrazovka a AI mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
+[Import rozvrhů I-03](docs/STAG-SCHEDULE.md) je přijatý v masteru přes #77. Tato navazující větev I-04 / #78 přidává [admin API, cron a evidenci synchronizací](docs/STAG-SYNC-RUNS.md) a míří přímo do masteru k samostatnému kolegiálnímu review; automatika je výchozí vypnutá. LIVE dostupnost platí jen pro úspěšně importované období. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky, administrační obrazovka a AI mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
 
