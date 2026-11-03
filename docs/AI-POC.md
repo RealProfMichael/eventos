@@ -21,7 +21,7 @@ flowchart LR
 
 Model vybírá ze šesti čtecích nástrojů: `search_rooms`, `list_buildings`, `get_room_detail`, `get_room_schedule`, `find_available_rooms`, `check_conflicts`. Poslední dva volají existující REST vyhledávání a kontrolu; nevzniká druhá implementace dostupnosti. Výstup obsahuje odpověď a `reads` s argumenty i skutečnými výsledky. `hasToolEvidence=true` znamená úspěšné čtení, nikoli automatickou záruku správnosti textu modelu. `false` například u doplňující otázky není ověřená čtecí ukázka.
 
-Maximálně čtyři odpovědi modelu, osm volání nástrojů, 60 sekund na smyčku, 20 sekund na požadavek modelu, 15 sekund na MCP požadavek a 2048 výstupních tokenů každého volání modelu. Velké odpovědi se odmítají, neusekávají do zdánlivě platných dat. Chyba nástroje zastaví běh. Automaticky neopakujeme placená volání. Limity tokenů nejsou peněžní rozpočet účtu.
+Maximálně čtyři odpovědi modelu, osm volání nástrojů, 60 sekund na smyčku, 40 sekund na požadavek modelu (nejvýše zbývající čas smyčky), 15 sekund na MCP požadavek a 2048 výstupních tokenů každého volání modelu. Velké odpovědi se odmítají, neusekávají do zdánlivě platných dat. Chyba nástroje zastaví běh. Automaticky neopakujeme placená volání. Limity tokenů nejsou peněžní rozpočet účtu.
 
 ## Jak získat klíč bez zapnutí placeného účtování
 

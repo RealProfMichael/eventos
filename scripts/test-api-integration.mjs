@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
+import { verifyAiHttp } from './ai-http-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
@@ -27,6 +28,8 @@ assert(
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
+  // The base API tests missing configuration; the controlled AI child supplies its own fake key.
+  GOOGLE_GENERATIVE_AI_API_KEY: '',
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
 };
@@ -568,6 +571,7 @@ try {
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
   await verifyAiPoc({ root, base, token, prisma, request });
+  await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
   );
