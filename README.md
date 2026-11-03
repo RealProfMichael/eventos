@@ -2,9 +2,9 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), migrace, fixture import, sdílené kontrakty a čtyři čtecí MCP nástroje.
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), migrace, fixture import a sdílené kontrakty.
 
-Tato větev I-03 / #77 přidává [živý import rozvrhu vybrané místnosti](docs/STAG-SCHEDULE.md) přes CLI. Katalogové závislosti #75/#76 jsou již přijaté; I-03 čeká na vlastní kolegiální review a přijetí. LIVE dostupnost se potvrzuje jen pro úspěšně importované období. Automatické spouštění a evidence běhů navazují v I-04 / #78. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky a AI mají také vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
+Tato větev #79 přidává šest čtecích MCP nástrojů a [místní AI PoC](docs/AI-POC.md), který byl živě ověřen vlastním Gemini klíčem pro výpis budov a hledání dostupnosti. Tarif a kvóty musí ještě potvrdit vlastník. Import rozvrhů I-03 / #77 je přijatý v masteru; LIVE dostupnost platí jen pro úspěšně importované období. Automatické spouštění a evidence běhů navazují v I-04 / #78. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky, AI chat v aplikaci a potvrzené AI zápisy mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
 
@@ -70,6 +70,8 @@ pnpm mcp:stdio
 ```
 
 Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. HTTP režim pro externího klienta je `pnpm mcp:http`: endpoint `http://127.0.0.1:3001/mcp` a hlavička `Authorization: Bearer <token>`. Demo účet se v HTTP režimu nepoužije. Agent má vlastní balíček A-11. Viz [architektura a MCP](docs/ARCHITECTURE.md).
+
+Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad MCP stdio. Vyžaduje vlastní klíč v backend `.env`, běžící API a explicitní token. [Návod k bezplatnému tarifu, spuštění a omezením](docs/AI-POC.md) odlišuje řízené testy od konkrétního živého ověření. HTTP transport z #70 k této ukázce nepotřebuješ.
 
 ## Kontrola před PR
 
