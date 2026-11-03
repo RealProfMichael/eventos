@@ -20,6 +20,7 @@ export class CatalogService {
     return this.prisma.building.findMany({ orderBy: { code: 'asc' } });
   }
   async listRooms(query: RoomQuery): Promise<Room[]> {
+    const search = query.q?.trim();
     const rooms = await this.prisma.room.findMany({
       where: {
         isActive: true,
@@ -28,10 +29,14 @@ export class CatalogService {
         capacity: query.minCapacity ? { gte: query.minCapacity } : undefined,
         type: query.type ? { equals: query.type, mode: 'insensitive' } : undefined,
         features: query.feature ? { has: query.feature } : undefined,
-        OR: query.q
+        OR: search
           ? [
-              { code: { contains: query.q, mode: 'insensitive' } },
-              { note: { contains: query.q, mode: 'insensitive' } },
+              { code: { contains: search, mode: 'insensitive' } },
+              { note: { contains: search, mode: 'insensitive' } },
+              { type: { contains: search, mode: 'insensitive' } },
+              { department: { contains: search, mode: 'insensitive' } },
+              { building: { code: { contains: search, mode: 'insensitive' } } },
+              { building: { name: { contains: search, mode: 'insensitive' } } },
             ]
           : undefined,
       },

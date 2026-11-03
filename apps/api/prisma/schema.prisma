@@ -96,6 +96,7 @@ model Building {
   lat     Float?
   lng     Float?
   source  DataSource @default(STAG)
+  catalogSyncedAt DateTime? // last accepted catalog snapshot, including an empty room list
 
   rooms Room[]
 }
@@ -115,6 +116,8 @@ model Room {
   isActive         Boolean    @default(true)
   source           DataSource @default(STAG)
   lastSyncedAt     DateTime?
+  validFrom        DateTime? // provozOd at Prague midnight, stored as UTC
+  validTo          DateTime? // exclusive Prague midnight after inclusive provozDo
   scheduleSyncedAt DateTime?
   scheduleCoveredFrom DateTime?
   scheduleCoveredTo DateTime?

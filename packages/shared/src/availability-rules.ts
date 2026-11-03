@@ -8,6 +8,8 @@ import type { Room, OccupancyItem, ScheduleCoverage } from './schemas/catalog';
 import { freeGaps, intervalsOverlap } from './time';
 
 export interface ScheduleMetadata {
+  validFrom?: Date | null;
+  validTo?: Date | null;
   scheduleSource: string | null;
   scheduleSyncedAt: Date | null;
   scheduleCoveredFrom: Date | null;
@@ -24,20 +26,33 @@ export function scheduleCoverage(
     room.scheduleSource === 'LIVE' || room.scheduleSource === 'FIXTURE' ? room.scheduleSource : null;
   const age = room.scheduleSyncedAt ? now.getTime() - room.scheduleSyncedAt.getTime() : Infinity;
   const fresh = source === 'FIXTURE' || (source === 'LIVE' && age >= 0 && age <= 86_400_000);
+  // A fresh schedule cannot establish availability outside the room's operating period.
+  let coveredFrom =
+    room.scheduleCoveredFrom && room.validFrom && room.validFrom > room.scheduleCoveredFrom
+      ? room.validFrom
+      : room.scheduleCoveredFrom;
+  let coveredTo =
+    room.scheduleCoveredTo && room.validTo && room.validTo < room.scheduleCoveredTo
+      ? room.validTo
+      : room.scheduleCoveredTo;
+  if (coveredFrom && coveredTo && coveredFrom >= coveredTo) {
+    coveredFrom = null;
+    coveredTo = null;
+  }
   return {
     verified:
       !!source &&
       !!room.scheduleSyncedAt &&
-      !!room.scheduleCoveredFrom &&
-      !!room.scheduleCoveredTo &&
-      room.scheduleCoveredFrom <= from &&
-      room.scheduleCoveredTo >= to &&
+      !!coveredFrom &&
+      !!coveredTo &&
+      coveredFrom <= from &&
+      coveredTo >= to &&
       from < to &&
       fresh,
     source,
     syncedAt: room.scheduleSyncedAt?.toISOString() ?? null,
-    coveredFrom: room.scheduleCoveredFrom?.toISOString() ?? null,
-    coveredTo: room.scheduleCoveredTo?.toISOString() ?? null,
+    coveredFrom: coveredFrom?.toISOString() ?? null,
+    coveredTo: coveredTo?.toISOString() ?? null,
   };
 }
 const conflictMessages = {

@@ -19,6 +19,8 @@ flowchart LR
 
 Čtecí stdio nyní zahrnuje také `search_rooms`, `find_available_rooms` a `check_conflicts`. [A-01 PoC](AI-POC.md) propojuje v terminálu vyměnitelný LLM adapter s těmito nástroji; výpis budov i hledání dostupnosti byly 21. 10. 2026 živě ověřeny vlastním klíčem. Tarif a projektové kvóty ještě musí potvrdit vlastník. Jde o samostatný experiment; nemění cílovou HTTP architekturu a nepřebírá čekající implementaci #70. Rozhodnutí a hranice popisuje [ADR-008](adr/008-llm-read-poc.md). Čísla ADR-002 až ADR-007 používá souběžná dokumentace v #74.
 
+Čtecí stdio nyní zahrnuje také `search_rooms`, `find_available_rooms` a `check_conflicts`. [A-01 PoC](AI-POC.md) propojuje v terminálu vyměnitelný LLM adapter s těmito nástroji; výpis budov i hledání dostupnosti byly 21. 10. 2026 živě ověřeny vlastním klíčem. Tarif a projektové kvóty ještě musí potvrdit vlastník. Jde o samostatný experiment; nemění cílovou HTTP architekturu. Při původním návrhu čekal #70 na opravu, ale od 22. 10. je přijatý a aktualizovaný PoC tento základ obsahuje. Rozhodnutí a hranice popisuje [ADR-008](adr/008-llm-read-poc.md). ADR-002 až ADR-007 jsou již přijaté v dokumentaci z #81; původní #74 byl nahrazen.
+
 ## Jak zkoušet MCP nyní
 
 Spusť plný režim API, vytvoř MCP `.env` pomocí `setup:full`, sestav projekt a spusť `pnpm mcp:inspect`. Inspector obdrží Node proces s `.env` a `dist/server.js`. Lokální stdio používá `EVENTOS_TOKEN` nebo demo e-mail/heslo; toto je vývojový režim jednoho uživatele. `.env` patří na tvůj počítač, ne do gitu.

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseStagDate, parseStagDay, type StagScheduleAction } from './stag.mapper';
 import { pragueDateTime } from '@eventos/shared';
+import { scheduleExceptions } from './stag.exceptions';
 export { pragueDateTime } from '@eventos/shared';
 
 const dayMs = 86_400_000;
@@ -22,18 +23,20 @@ export function scheduleSourceKey(raw: StagScheduleAction): string {
 }
 
 export function materializeSchedule(raw: StagScheduleAction, from: Date, to: Date) {
-  if (['ano', 'a', 'true', '1'].includes(String(raw.nekonaSe).toLowerCase()) || raw.nekonaSe === true)
-    return [];
+  if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from >= to)
+    throw new Error('Neplatné období materializace');
+  const exceptions = scheduleExceptions(raw.nekonaSe);
+  if (exceptions.cancelled) return [];
   const startTime = raw.hodinaSkutOd?.value;
   const endTime = raw.hodinaSkutDo?.value;
   if (!startTime || !endTime) throw new Error('STAG položka nemá čas');
-  const dateFrom = parseStagDate(raw.datumOd?.value);
-  const dateTo = parseStagDate(raw.datumDo?.value);
+  const dateFrom = parseStagDate(raw.datumOd?.value ?? raw.datum?.value);
+  const dateTo = parseStagDate(raw.datumDo?.value ?? raw.datum?.value);
   if (!dateFrom || !dateTo || dateFrom > dateTo) throw new Error('STAG položka má neplatné období');
   const dates: Date[] = [];
   if (raw.datum?.value) {
     const date = parseStagDate(raw.datum.value);
-    if (!date) throw new Error('STAG položka má neplatné datum');
+    if (!date || date < dateFrom || date > dateTo) throw new Error('STAG položka má neplatné datum');
     dates.push(date);
   } else if (raw.tydenZkr === 'J' && dateFrom.getTime() === dateTo.getTime()) {
     // STAG also represents a single occurrence as datumOd == datumDo without datum.
@@ -57,7 +60,14 @@ export function materializeSchedule(raw: StagScheduleAction, from: Date, to: Dat
       dates.push(date);
     }
   }
-  return dates
+  // Positive exceptions explicitly reinstate a date; negative ones remove only that date.
+  // Date-mode responses already represent one occurrence: do not expand it again.
+  for (const [stamp, occurs] of exceptions.dates)
+    if (!raw.datum && occurs && stamp >= dateFrom.getTime() && stamp <= dateTo.getTime())
+      dates.push(new Date(stamp));
+  return [...new Set(dates.map((date) => date.getTime()))]
+    .filter((stamp) => exceptions.dates.get(stamp) !== false)
+    .map((stamp) => new Date(stamp))
     .map((date) => {
       const startsAt = pragueDateTime(date, startTime);
       const endsAt = pragueDateTime(date, endTime);

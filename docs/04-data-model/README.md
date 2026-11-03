@@ -39,6 +39,8 @@ erDiagram
 
 Room má kapacitu, vybavení, aktivitu, schvalovací pravidlo a úplné nebo prázdné pokrytí rozvrhu. Import neupravuje lokální rezervace. ScheduleSlot uchovává `sourceKey`, druh R/J/Z/G, volitelná externí ID a surový zdroj; ScheduleOccurrence představuje konkrétní UTC interval. Unikátní `(slotId,startsAt)` zabraňuje duplikaci při opakovaném importu.
 
+Živý katalog I-02 uchovává také `Room.validFrom/validTo`: pražské datumy provozu převede na UTC interval s výlučným koncem. Ověřené pokrytí se omezí tímto intervalem i pro budoucí hledání. Nullable hranice zachovají dosavadní chování místností bez těchto údajů. Pravidla aktivace, aliasů a zachování rezervací popisuje [import katalogu](../STAG-CATALOG.md).
+
 Event odděluje obsah/stav od Reservation a Registration. Jedna akce má nejvýše jednu aktivní rezervaci v základním workflow; historické rezervace se zachovávají. Přihláška je jedinečná pro akci a uživatele, zrušený záznam může být znovu aktivován se změněným časem vstupu do fronty. FIFO je `createdAt,id`.
 
 AuditLog zaznamenává aktéra a změnu ve zdrojové transakci. Notification ukládá přečtení a doručení e-mailu. SyncRun diagnostikuje běhy importu. AiAction ukládá validovanou operaci jako JSON, vlastníka, stav a expiraci; model sám dosud neprovádí potvrzení, to implementuje A-21.

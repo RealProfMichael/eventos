@@ -41,6 +41,32 @@ describe('read assistant boundaries', () => {
     expect(test.tools.call).not.toHaveBeenCalled();
   });
 
+  it('passes explicit missing-source policy and preserves empty tool evidence without inventing coverage', async () => {
+    const call = { name: 'find_available_rooms', args: { minCapacity: 50 } };
+    const test = setup([
+      { text: '', calls: [call] },
+      { text: 'Žádná ověřená možnost; zdroj není ve výsledku uveden.', calls: [] },
+    ]);
+    const evidence = {
+      items: [],
+      summary: { matchingRooms: 5, verifiedRooms: 2, unverifiedRooms: 3, availableRooms: 0 },
+    };
+    vi.mocked(test.tools.list).mockResolvedValue([
+      { name: call.name, description: 'Dostupnost', inputSchema: { type: 'object' } },
+    ]);
+    vi.mocked(test.tools.call).mockResolvedValue(evidence);
+    const result = await runReadAssistant(test);
+    const prompt = vi.mocked(test.provider.createSession).mock.calls[0][0].system;
+    expect(prompt).toContain('coverage.source');
+    expect(prompt).toContain('zdroj není ve výsledku uveden');
+    expect(prompt).toContain('neodvozuj z katalogu');
+    expect(result.reads[0].result).toEqual(evidence);
+    expect(test.next.mock.calls[1][0][0].result).toEqual(evidence);
+    // A controlled model checks the boundary only; an actual model must be verified separately.
+    expect(result.hasToolEvidence).toBe(true);
+    expect(result.reads[0].result).not.toHaveProperty('coverage');
+  });
+
   it('limits repeated steps and total tool calls', async () => {
     const test = setup(Array.from({ length: 4 }, () => ({ text: '', calls: [read] })));
     await expect(runReadAssistant(test)).rejects.toThrow('TOOL_LIMIT');
