@@ -28,9 +28,10 @@ assert(
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
+  // The base API tests missing configuration; the controlled AI child supplies its own fake key.
+  GOOGLE_GENERATIVE_AI_API_KEY: '',
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
-  GOOGLE_GENERATIVE_AI_API_KEY: '',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });

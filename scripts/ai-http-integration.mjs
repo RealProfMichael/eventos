@@ -52,6 +52,11 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     windowStart: '2026-11-18T12:00:00.000Z',
     windowEnd: '2026-11-18T15:00:00.000Z',
   };
+  const uncoveredArgs = {
+    ...expectedArgs,
+    windowStart: '2026-11-20T12:00:00.000Z',
+    windowEnd: '2026-11-20T15:00:00.000Z',
+  };
   const fixture = createServer(async (req, res) => {
     try {
       assert.equal(req.headers['x-goog-api-key'], 'controlled-http-key');
@@ -64,6 +69,10 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
         'User token must not reach provider',
       );
       const data = JSON.parse(raw);
+      const system = data.systemInstruction.parts[0].text;
+      assert(system.includes('coverage.source'));
+      assert(system.includes('zdroj není ve výsledku uveden'));
+      assert(system.includes('neodvozuj z katalogu'));
       prompts.push(data);
       const message = data.contents.filter((entry) => entry.role === 'user' && entry.parts[0].text).at(-1)
         .parts[0].text;
@@ -92,6 +101,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
         );
       if (message.includes('ZAPIS')) call('create_event', {});
       else if (message.includes('LIMIT')) call('list_buildings', {});
+      else if (!reply && message.includes('PRAZDNE')) call('find_available_rooms', uncoveredArgs);
       else if (!reply && message.includes('CAS'))
         call('resolve_local_time', { date: '2026-11-18', from: '13:00', to: '16:00' });
       else if (!reply && message.includes('DST'))
@@ -237,6 +247,32 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
           .join(''),
       ),
       manual.data,
+    );
+    const uncovered = await collect({ message: 'PRAZDNE: hledání mimo ověřené pokrytí' });
+    assert(!uncovered.some((event) => event.type === 'error'));
+    const uncoveredManual = await request('/availability/search', {
+      method: 'POST',
+      token,
+      body: uncoveredArgs,
+    });
+    assert.equal(uncoveredManual.status, 200);
+    assert.deepEqual(uncoveredManual.data, {
+      items: [],
+      summary: { matchingRooms: 2, verifiedRooms: 0, unverifiedRooms: 2, availableRooms: 0 },
+    });
+    assert.deepEqual(
+      uncovered.find((event) => event.type === 'tool' && event.name === 'find_available_rooms').result,
+      uncoveredManual.data,
+    );
+    assert.deepEqual(
+      JSON.parse(
+        uncovered
+          .filter((event) => event.type === 'text')
+          .map((event) => event.delta)
+          .join(''),
+      ),
+      uncoveredManual.data,
+      'Source-less evidence must reach SSE unchanged; the controlled provider is not proof of live wording.',
     );
     for (const message of ['ZAPIS', 'LIMIT', 'KVOTA', 'DST']) {
       const events = await collect({ message });
