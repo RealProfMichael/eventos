@@ -11,7 +11,6 @@
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "start:stdio": "node --env-file-if-exists=.env dist/server.js",
-    "ai:poc": "node --env-file-if-exists=../api/.env dist/ai/poc.js",
     "start:http": "node --env-file-if-exists=.env dist/server.js --http",
     "ai:poc": "node --env-file-if-exists=../api/.env dist/ai/poc.js",
     "build": "tsc -p tsconfig.json",
