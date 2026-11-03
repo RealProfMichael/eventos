@@ -4,14 +4,14 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 **Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), migrace, fixture import, sdílené kontrakty a čtyři čtecí MCP nástroje.
 
-Tato větev I-03 / #77 přidává [živý import rozvrhu vybrané místnosti](docs/STAG-SCHEDULE.md) přes CLI. Katalogové závislosti #75/#76 jsou již přijaté; I-03 čeká na vlastní kolegiální review a přijetí. LIVE dostupnost se potvrzuje jen pro úspěšně importované období. Automatické spouštění a evidence běhů navazují v I-04 / #78. Předání termínu do průvodce samo nevytváří akci ani rezervaci: FE-11 má samostatnou práci a zápis rezervací B-13 je v #94. Přihlášky a AI mají také vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
+[Živý import rozvrhu přes CLI](docs/STAG-SCHEDULE.md) je přijatý v masteru přes I-03 / #77. LIVE dostupnost platí jen pro úspěšně importované období. Tato větev B-13 / #94 přidává skutečný zápis a rušení rezervací nad přijatým API akcí. Automatické spouštění synchronizace je I-04 / #78; průvodce FE-11, přihlášky a AI mají vlastní navazující části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
 
 Backend rezervací má připravené vytvoření, seznam a zrušení pro existující akce,
 včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13](docs/RESERVATIONS.md)
-výslovně oddělují tento závislý přírůstek od dosud chybějícího vytvoření akce
-a webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
+navazují na přijaté vytvoření akce v B-12 a oddělují backend od dosud
+nedokončeného webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
