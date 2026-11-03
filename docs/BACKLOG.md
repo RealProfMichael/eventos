@@ -150,7 +150,7 @@ docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
 
 ## WP-I-01
 
-**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · review
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -168,7 +168,7 @@ apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí
 
 ## WP-I-02
 
-**Import budov a místností ze STAG** · int · M · review
+**Import budov a místností ze STAG** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -186,13 +186,13 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-I-03
 
-**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · planned
+**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-schedule.mjs`, `scripts/schedule-integration.mjs`, `docs/STAG-SCHEDULE.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02).
 
@@ -258,7 +258,7 @@ Helper/policy služba: organizátor smí měnit jen své akce, správce schvaluj
 
 ## WP-B-03
 
-**Katalog API – rozšíření filtrů a detailu** · be · S · planned
+**Katalog API – rozšíření filtrů a detailu** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -422,11 +422,11 @@ POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIV
 
 ## WP-B-12
 
-**Akce (events) – CRUD a stavy** · be · M · planned
+**Akce (events) – CRUD a stavy** · be · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Implementováno, čeká na review.
 
 **Rozsah:** `apps/api/src/modules/events/`.
 
@@ -434,7 +434,7 @@ Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard.
 
 **Přijetí:**
 
-- Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+- API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
@@ -982,7 +982,7 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · review
+**Demo data a skript ukázkového scénáře** · qa · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 

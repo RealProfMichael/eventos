@@ -1,13 +1,15 @@
 import { http, HttpResponse } from 'msw';
 import { authHandlers } from './auth';
-import { catalogHandlers } from './catalog';
 import { availabilityHandlers } from './availability';
+import { catalogHandlers } from './catalog';
+import { eventHandlers } from './events';
 
 /** Add each feature's contract-backed handlers before the explicit fallback. */
 export const handlers = [
   ...authHandlers,
   ...catalogHandlers,
   ...availabilityHandlers,
+  ...eventHandlers,
   http.all('*/api/*', () =>
     HttpResponse.json(
       {
