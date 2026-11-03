@@ -46,9 +46,21 @@ const ResponseSchema = z.object({
 
 /** Small REST adapter; no provider SDK dependency or provider-specific logic in the agent. */
 export class GeminiProvider implements LlmProvider {
-  constructor(private readonly config: { apiKey: string; model: string; fetch?: typeof fetch }) {
+  constructor(
+    private readonly config: {
+      apiKey: string;
+      model: string;
+      fetch?: typeof fetch;
+      timeoutMs?: number;
+    },
+  ) {
     if (!config.apiKey.trim()) throw new AssistantError('MISSING_AI_KEY');
     if (!/^gemini-[a-z0-9.-]+$/.test(config.model)) throw new AssistantError('INVALID_AI_MODEL');
+    if (
+      config.timeoutMs !== undefined &&
+      (!Number.isInteger(config.timeoutMs) || config.timeoutMs < 1 || config.timeoutMs > 120_000)
+    )
+      throw new AssistantError('INVALID_AI_PROVIDER_TIMEOUT');
   }
 
   createSession(input: {
@@ -77,7 +89,7 @@ export class GeminiProvider implements LlmProvider {
             })),
           });
         let response: Response;
-        const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+        const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(this.config.timeoutMs ?? 40_000)]);
         try {
           response = await (this.config.fetch ?? fetch)(
             `https://generativelanguage.googleapis.com/v1beta/models/${this.config.model}:${onText ? 'streamGenerateContent?alt=sse' : 'generateContent'}`,
