@@ -186,7 +186,7 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-I-03
 
-**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · review
+**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · done
 
 Fáze 1, uzávěrka 2026-10-28.
 

@@ -200,7 +200,7 @@
       "title": "Import rozvrhů a materializace výskytů (ScheduleOccurrence)",
       "depends": ["I-02"],
       "desc": "Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/src/modules/stag-sync/",
         "scripts/stag-schedule.mjs",
