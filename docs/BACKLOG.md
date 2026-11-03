@@ -204,13 +204,13 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 ## WP-I-04
 
-**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · planned
+**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
 @Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `apps/api/src/common/prisma/prisma.service.ts`, `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/20261021000000_sync_run_lease/`, `packages/shared/src/schemas/stag.ts`, `packages/shared/src/contracts.ts`, `apps/web/src/mocks/stag.ts`, `scripts/sync-runs-integration.mjs`, `docs/STAG-SYNC-RUNS.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03).
 
@@ -422,11 +422,11 @@ POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIV
 
 ## WP-B-12
 
-**Akce (events) – CRUD a stavy** · be · M · review
+**Akce (events) – CRUD a stavy** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
-GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Implementováno, čeká na review.
+GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Přijato v PR #80 po ověření oprav a zeleném CI.
 
 **Rozsah:** `apps/api/src/modules/events/`.
 
@@ -440,13 +440,13 @@ GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník
 
 ## WP-B-13
 
-**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · planned
+**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
 Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.
 
-**Rozsah:** `apps/api/src/modules/reservations/`.
+**Rozsah:** `apps/api/src/modules/reservations/`, `apps/web/src/mocks/reservations.ts`, `apps/web/src/mocks/event-data.ts`, `apps/web/src/mocks/occupancy.ts`, `packages/shared/src/contracts.ts`, `scripts/reservations-integration.mjs`, `docs/RESERVATIONS.md`.
 
 **Dokončit po:** [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12).
 

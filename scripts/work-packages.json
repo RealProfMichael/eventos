@@ -221,8 +221,18 @@
       "title": "Plánovaná synchronizace (cron), ruční spuštění, SyncRun log",
       "depends": ["I-02", "I-03"],
       "desc": "@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/stag-sync/"],
+      "state": "done",
+      "paths": [
+        "apps/api/src/modules/stag-sync/",
+        "apps/api/src/common/prisma/prisma.service.ts",
+        "apps/api/prisma/schema.prisma",
+        "apps/api/prisma/migrations/20261021000000_sync_run_lease/",
+        "packages/shared/src/schemas/stag.ts",
+        "packages/shared/src/contracts.ts",
+        "apps/web/src/mocks/stag.ts",
+        "scripts/sync-runs-integration.mjs",
+        "docs/STAG-SYNC-RUNS.md"
+      ],
       "acceptance": [
         "@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
@@ -420,8 +430,8 @@
       "size": "M",
       "title": "Akce (events) – CRUD a stavy",
       "depends": ["B-02"],
-      "desc": "GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Implementováno, čeká na review.",
-      "state": "review",
+      "desc": "GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Přijato v PR #80 po ověření oprav a zeleném CI.",
+      "state": "done",
       "paths": ["apps/api/src/modules/events/"],
       "acceptance": [
         "API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.",
@@ -437,8 +447,16 @@
       "title": "Rezervace – vytvoření a zrušení s kontrolou konfliktů",
       "depends": ["B-11", "B-12"],
       "desc": "Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/reservations/"],
+      "state": "done",
+      "paths": [
+        "apps/api/src/modules/reservations/",
+        "apps/web/src/mocks/reservations.ts",
+        "apps/web/src/mocks/event-data.ts",
+        "apps/web/src/mocks/occupancy.ts",
+        "packages/shared/src/contracts.ts",
+        "scripts/reservations-integration.mjs",
+        "docs/RESERVATIONS.md"
+      ],
       "acceptance": [
         "Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

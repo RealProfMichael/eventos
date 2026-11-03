@@ -1,6 +1,6 @@
 # Demo a důkazy kvality (WP-Q-04)
 
-Tento balíček připravuje offline data a opakovatelný scénář. Dnes funguje přihlášení, hledání, obsazenost a kontrola konfliktů přes skutečné API a UI. Zápisy akcí/rezervací, hlášení výpadků, notifikace a AI jsou navazující balíčky; níže mají připravený scénář, nikoli tvrzení o hotové implementaci. HTTP 501 ani frontendový mock neprezentujte jako úspěšný zápis.
+Tento balíček připravuje offline data a opakovatelný scénář. Fungují přihlášení, hledání, obsazenost a kontrola konfliktů přes skutečné API a UI. Přijaté jsou také API akcí (B-12), vytvoření a rušení rezervací (B-13), admin synchronizace STAG (I-04) a čtecí AI chat. Webový průvodce, přihlášky účastníků, hlášení výpadků, notifikace a potvrzené AI zápisy mají navazující balíčky. Níže rozlišujeme dostupné funkce a scénáře pro další vývoj. HTTP 501 ani frontendový mock neprezentujte jako úspěšný zápis.
 
 ## Příprava bez STAG a LLM
 
@@ -67,9 +67,9 @@ Pro 80 osob není ve stejném čase jiná dostatečně velká místnost s fixtur
 }
 ```
 
-5. Výsledek obsahuje J1, celé volné okno a ověřený zdroj FIXTURE. Stejně ověřte alternativu B. Přímý `/availability/check` pro obě vrátí `ok=true`. Výběr v UI předá termín budoucímu průvodci; vytvoření akce zatím nepředvádějte jako funkční.
+5. Výsledek obsahuje J1, celé volné okno a ověřený zdroj FIXTURE. Stejně ověřte alternativu B. Přímý `/availability/check` pro obě vrátí `ok=true`. Výběr v nynějším UI předá termín průvodci FE-11, jehož dokončení ještě čeká. Vytvoření akce a rezervace přes skutečné API je přijaté; samostatný ověřovací postup je v [RESERVATIONS](RESERVATIONS.md). Výběr termínu sám zápis neprovádí.
 6. Ukažte negativní příklady z tabulky: J3 vrátí `CAPACITY`, výukový čas `SCHEDULE`, únorový čas `UNVERIFIED_SCHEDULE`. U místnosti bez fixture rozvrhu je `coverage.verified=false` i při prázdných `items`.
-7. Bez tokenu `/availability/check` vrátí 401. Člen při `POST /api/events` s `{ "title": "Zakázaná akce", "expectedAttendees": 80 }` dostane 403; oprávněný organizátor zatím 501 (B-12). Organizátorova možnost ignorovat vlastní rezervaci při přesunu nedává toto právo členovi: s jejím `ignoreReservationId` dostane člen 404. Tento případ automaticky ověřuje integrace, protože seznam rezervací zatím vrací 501.
+7. Bez tokenu `/availability/check` vrátí 401. Člen při `POST /api/events` s `{ "title": "Zakázaná akce", "expectedAttendees": 80 }` dostane 403; oprávněný organizátor může vytvořit koncept (201). Zápis zkoušejte jen ve vlastní testovací DB, nikoli jako součást pouhé kontroly dostupnosti. Organizátorova možnost ignorovat vlastní rezervaci při přesunu nedává toto právo členovi: s jejím `ignoreReservationId` dostane člen 404. Seznam `/reservations` už vrací skutečné vlastní záznamy, admin vidí všechny; soukromí a oprávnění ověřuje integrace.
 
 ## Nácvik výpadku a pozdější ruční přesun
 
@@ -79,7 +79,9 @@ Po dokončení B-22 správce nahlásí poruchu projektoru v intervalu z tabulky 
 
 ## AI cesta a záložní postup
 
-Po dokončení A-10/A-11/A-12 použijte explicitní zadání: „Najdi v budově J místnost pro 80 lidí dne 19. listopadu 2026 od 18:00 do 21:00, čas Europe/Prague. Uveď zdroj a pokrytí rozvrhu.“ Očekávaný nástrojový vstup odpovídá ručnímu `/availability/search` výše; AI nesmí zaměnit FIXTURE za LIVE. Dnes MCP umí číst katalog a rozvrh přes `list_buildings`, `search_rooms`, `get_room_detail`, `get_room_schedule`; to lze předvést v MCP Inspectoru, ale není to hotový AI chat ani hledací/zápisový nástroj.
+Přijatý webový chat A-11/A-12 a lokální PoC už vyhledávají přes MCP. Dostupné nástroje jsou `list_buildings`, `search_rooms`, `get_room_detail`, `get_room_schedule`, `find_available_rooms` a `resolve_local_time`. Ruční alternativě A odpovídá zadání: „Najdi v budově J místnost pro 80 lidí dne 19. listopadu 2026 od 18:00 do 21:00, čas Europe/Prague. Uveď zdroj a pokrytí rozvrhu.“ Jeho očekávaný nástrojový vstup odpovídá ručnímu `/availability/search` výše; nejde o nový doložený živý běh tohoto konkrétního zadání. AI nesmí zaměnit FIXTURE za LIVE a současné nástroje nic nezapisují. Další části A-10 zůstávají otevřené.
+
+Postup chatu je v [AI-CHAT](AI-CHAT.md). Skutečné živé Gemini bylo 3. 11. ověřeno pro J/50 lidí dne 7. 11. 15–16 (J3/60 a J1/150) a 18. 11. 13–16, celé tři hodiny (žádná ověřená volná). Oba výsledky odpovídaly ručnímu REST nad izolovanými FIXTURE daty. [Důkaz](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771) nenahrazuje nácvik celého týmu ani nezaručuje dostupnost modelu při dalším pokusu.
 
 Po dokončení A-20/A-21/A-23 zadejte: „Kvůli poruše projektoru přesuň Hackathon FIM 2026 z 18. listopadu na 19. listopadu 2026, 18:00–21:00 v J1 a informuj účastníky.“ Uživatel musí nejprve vidět návrh s původním a novým termínem. Před potvrzením nesmí vzniknout zápis; potvrzení znovu zkontroluje aktuální oprávnění i konflikty a audit označí aktéra AI. Zamítnutí návrhu nic nemění.
 
@@ -87,7 +89,7 @@ Při výpadku LLM pokračujte ručně stejnými filtry a termíny. Při obsazen�
 
 ## LIVE versus FIXTURE
 
-Fixture demo je plně offline vůči STAG/LLM, ale nepotvrzuje skutečnou současnou dostupnost univerzity. Živé demo vyžaduje dokončený I-03, úspěšný import pro konkrétní místnost a celý interval, `source=LIVE` a stáří synchronizace nejvýše 24 hodin. Datum importu a pokrytí ukažte vedle výsledku. Názvem ani ruční změnou příznaku nelze fixture povýšit na LIVE. V LIVE režimu znovu vyhledejte všechny termíny; pevné alternativy z této dokumentace platí jen pro uložený snapshot.
+Ruční fixture demo je plně offline vůči STAG/LLM, ale nepotvrzuje skutečnou současnou dostupnost univerzity. Živý Gemini nad fixture daty vyžaduje spojení s poskytovatelem modelu; sám nemění původ rozvrhů. I-03 je přijaté, skutečná LIVE dostupnost však vyžaduje úspěšný import pro konkrétní místnost a celý interval, `source=LIVE` a stáří synchronizace nejvýše 24 hodin. Datum importu a pokrytí ukažte vedle výsledku. Názvem ani ruční změnou příznaku nelze fixture povýšit na LIVE. V LIVE režimu znovu vyhledejte všechny termíny; pevné alternativy z této dokumentace platí jen pro uložený snapshot.
 
 ## Ověření a podklady pro PR
 

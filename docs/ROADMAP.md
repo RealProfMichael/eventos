@@ -30,7 +30,7 @@ První konzultace: business, UC, architektura a model; živý STAG import a ově
 | [WP-I-01](BACKLOG.md#wp-i-01)   | int    | ✓ STAG klient (typované volání, retry, limit souběhu, cache)  | —                                                            |
 | [WP-I-02](BACKLOG.md#wp-i-02)   | int    | ✓ Import budov a místností ze STAG                            | [WP-I-01](BACKLOG.md#wp-i-01)                                |
 | [WP-I-03](BACKLOG.md#wp-i-03)   | int    | ✓ Import rozvrhů a materializace výskytů (ScheduleOccurrence) | [WP-I-02](BACKLOG.md#wp-i-02)                                |
-| [WP-I-04](BACKLOG.md#wp-i-04)   | int    | Plánovaná synchronizace (cron), ruční spuštění, SyncRun log   | [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03) |
+| [WP-I-04](BACKLOG.md#wp-i-04)   | int    | ✓ Plánovaná synchronizace (cron), ruční spuštění, SyncRun log | [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03) |
 | [WP-B-01](BACKLOG.md#wp-b-01)   | be     | ✓ Auth rozšíření: registrace, změna hesla                     | —                                                            |
 | [WP-B-02](BACKLOG.md#wp-b-02)   | be     | RBAC politiky (vlastník vs. správce vs. admin)                | —                                                            |
 | [WP-B-03](BACKLOG.md#wp-b-03)   | be     | ✓ Katalog API – rozšíření filtrů a detailu                    | —                                                            |
@@ -55,8 +55,8 @@ Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte 
 
 | Balíček                         | Oblast | Výsledek                                                  | Dokončit po                                                                                 |
 | ------------------------------- | ------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [WP-B-12](BACKLOG.md#wp-b-12)   | be     | Review: Akce (events) – CRUD a stavy                      | [WP-B-02](BACKLOG.md#wp-b-02)                                                               |
-| [WP-B-13](BACKLOG.md#wp-b-13)   | be     | Rezervace – vytvoření a zrušení s kontrolou konfliktů     | [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12)                                |
+| [WP-B-12](BACKLOG.md#wp-b-12)   | be     | ✓ Akce (events) – CRUD a stavy                            | [WP-B-02](BACKLOG.md#wp-b-02)                                                               |
+| [WP-B-13](BACKLOG.md#wp-b-13)   | be     | ✓ Rezervace – vytvoření a zrušení s kontrolou konfliktů   | [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12)                                |
 | [WP-B-14](BACKLOG.md#wp-b-14)   | be     | Přihlášky na akce (kapacita, čekací listina)              | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
 | [WP-B-15](BACKLOG.md#wp-b-15)   | be     | Kalendářový feed                                          | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
 | [WP-FE-11](BACKLOG.md#wp-fe-11) | fe     | Průvodce vytvořením akce a rezervace (UC2)                | [WP-FE-10](BACKLOG.md#wp-fe-10)                                                             |

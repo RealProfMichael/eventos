@@ -293,6 +293,7 @@ model SyncRun {
   status     String // "running", "success", "failed"
   startedAt  DateTime  @default(now())
   finishedAt DateTime?
+  leaseExpiresAt DateTime? // DB clock; expired workers must not publish more imports
   stats      Json?
   error      String?
 }

@@ -3,6 +3,7 @@ import { lockResources } from '../../common/prisma/resource-locks';
 import type { StagClient } from './stag.client';
 import { ScheduleWindowSchema } from './stag.schedule-window';
 import { planRoomSchedule, replaceRoomSchedule } from './stag.schedule-plan';
+import { lockSyncRun } from './stag.sync-lease';
 
 export class StagScheduleImportError extends Error {
   constructor(
@@ -18,7 +19,7 @@ export class StagScheduleImporter {
     private readonly client: Pick<StagClient, 'getRoomScheduleWindow'>,
   ) {}
 
-  async sync(input: { roomId: string; from: Date; to: Date }) {
+  async sync(input: { roomId: string; from: Date; to: Date }, runId?: string) {
     const { from, to } = ScheduleWindowSchema.parse(input);
     const before = await this.prisma.room.findUnique({
       where: { id: input.roomId },
@@ -48,6 +49,7 @@ export class StagScheduleImporter {
     const plan = planRoomSchedule(snapshot.items, location, from, to);
     return this.prisma.$transaction(
       async (tx) => {
+        await lockSyncRun(tx, runId);
         await lockResources(tx, [`room:${before.id}`]);
         const room = await tx.room.findUnique({ where: { id: before.id }, include: { building: true } });
         if (
