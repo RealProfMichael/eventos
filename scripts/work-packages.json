@@ -221,8 +221,18 @@
       "title": "Plánovaná synchronizace (cron), ruční spuštění, SyncRun log",
       "depends": ["I-02", "I-03"],
       "desc": "@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.",
-      "state": "planned",
-      "paths": ["apps/api/src/modules/stag-sync/"],
+      "state": "review",
+      "paths": [
+        "apps/api/src/modules/stag-sync/",
+        "apps/api/src/common/prisma/prisma.service.ts",
+        "apps/api/prisma/schema.prisma",
+        "apps/api/prisma/migrations/20261021000000_sync_run_lease/",
+        "packages/shared/src/schemas/stag.ts",
+        "packages/shared/src/contracts.ts",
+        "apps/web/src/mocks/stag.ts",
+        "scripts/sync-runs-integration.mjs",
+        "docs/STAG-SYNC-RUNS.md"
+      ],
       "acceptance": [
         "@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
