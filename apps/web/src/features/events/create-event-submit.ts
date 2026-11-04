@@ -70,7 +70,12 @@ export async function completeEvent(options: {
       saved = EventSchema.parse(await api.post('/events', details));
     } catch (problem) {
       // No idempotency key exists for POST /events; a missing/invalid response is not a safe retry.
-      if (!(problem instanceof ApiError) || problem.status >= 500) throw new UncertainEventError();
+      if (
+        !(problem instanceof ApiError) ||
+        (problem.status >= 200 && problem.status < 300) ||
+        problem.status >= 500
+      )
+        throw new UncertainEventError();
       throw problem;
     }
     onSaved(saved);

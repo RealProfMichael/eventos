@@ -51,6 +51,7 @@ function CreateEventWizard() {
     handleSubmit,
     watch,
     setError,
+    setValue,
     clearErrors,
     formState: { errors },
   } = useForm<WizardValues>({ defaultValues: defaults });
@@ -173,6 +174,14 @@ function CreateEventWizard() {
     clearErrors();
     setMessage(null);
     if (step === 0) {
+      const savedLimit = savedRef.current?.capacityLimit;
+      if (savedLimit != null && values.capacityLimit === undefined) {
+        setValue('capacityLimit', savedLimit);
+        setError('capacityLimit', {
+          message: 'Uložený limit nelze vymazat. Obnovili jsme jeho hodnotu; můžete zadat jiný limit.',
+        });
+        return;
+      }
       const details = CreateEventSchema.safeParse({
         ...values,
         title: values.title.trim(),
@@ -379,6 +388,11 @@ function CreateEventWizard() {
                 <p className="text-sm text-slate-500">
                   Bez limitu platí počet účastníků. Přihlašování zůstane při vytvoření konceptu zavřené.
                 </p>
+                {savedEvent?.capacityLimit != null && (
+                  <p className="text-sm text-slate-500">
+                    Limit uloženého konceptu lze změnit na jiné číslo, ale nelze jej vymazat.
+                  </p>
+                )}
               </div>
             )}
             {step === 1 && (

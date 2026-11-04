@@ -56,9 +56,11 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-async function summary() {
+async function summary(capacityLimit?: number) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
+  if (capacityLimit !== undefined)
+    await user.type(screen.getByLabelText('Limit přihlášek (volitelný)'), String(capacityLimit));
   await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
   await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
   await screen.findByRole('radio', { name: /J3/ });
@@ -213,25 +215,77 @@ describe('create event wizard through real HTTP mocks', () => {
     expect(mockEvents).toHaveLength(1);
     expect(reservations()[0].eventId).toBe(id);
   });
-  it('blocks blind retries when event creation has an uncertain outcome', async () => {
-    let attempts = 0;
-    server.use(
-      http.post('*/api/events', () => {
-        attempts++;
-        return HttpResponse.error();
-      }),
-    );
+  it('restores a cleared saved limit before allowing the draft reservation to continue', async () => {
     mount();
-    const user = await summary();
+    const user = await summary(40);
+    server.use(
+      http.post(
+        '*/api/reservations',
+        () => HttpResponse.json({ message: 'Termín mezitím obsazen.' }, { status: 409 }),
+        { once: true },
+      ),
+    );
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
-    await screen.findByText(/Není jisté, zda se koncept uložil/);
-    expect(
-      (screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }) as HTMLButtonElement).closest(
-        'fieldset',
-      )?.disabled,
-    ).toBe(true);
-    expect(attempts).toBe(1);
+    await screen.findByText('Termín mezitím obsazen.');
+    const id = mockEvents[0].id;
+    for (let step = 0; step < 3; step++) await user.click(screen.getByRole('button', { name: 'Zpět' }));
+    await user.clear(screen.getByLabelText('Limit přihlášek (volitelný)'));
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByText(
+      'Uložený limit nelze vymazat. Obnovili jsme jeho hodnotu; můžete zadat jiný limit.',
+    );
+    expect((screen.getByLabelText('Limit přihlášek (volitelný)') as HTMLInputElement).value).toBe('40');
+    expect(mockEvents[0].capacityLimit).toBe(40);
+    expect(reservations()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByRole('radio', { name: /J3/ });
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Pokračovat' }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByText('Kontrola konfliktů prošla.');
+    expect(screen.getByText('10 / 40')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Dokončit rezervaci konceptu' }));
+    await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
+    expect(mockEvents).toHaveLength(1);
+    expect(mockEvents[0].capacityLimit).toBe(40);
+    expect(reservations()).toHaveLength(1);
+    expect(reservations()[0].eventId).toBe(id);
   });
+  it.each(['network', 'invalid-json', 'invalid-schema', 'empty-body', 'server-error'])(
+    'blocks blind retries when event creation has an uncertain outcome (%s)',
+    async (failure) => {
+      let attempts = 0;
+      const fetch = globalThis.fetch;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (String(input).endsWith('/api/events') && init?.method === 'POST') {
+          attempts++;
+          // Commit through the shared HTTP handler, then lose only its response body.
+          if (failure === 'network') throw new TypeError('Failed to fetch');
+          await fetch(input, init);
+          if (failure === 'empty-body') return new Response(null, { status: 204 });
+          return new Response(failure === 'invalid-schema' ? '{}' : 'invalid JSON', {
+            status: failure === 'server-error' ? 503 : 201,
+          });
+        }
+        return fetch(input, init);
+      });
+      mount();
+      const user = await summary();
+      await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
+      await screen.findByText(/Není jisté, zda se koncept uložil/);
+      expect(
+        (screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }) as HTMLButtonElement).closest(
+          'fieldset',
+        )?.disabled,
+      ).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
+      expect(attempts).toBe(1);
+      expect(mockEvents).toHaveLength(failure === 'network' ? 0 : 1);
+      expect(reservations()).toHaveLength(0);
+    },
+  );
   it('reconciles a committed reservation after its response is lost without duplicating either write', async () => {
     mount();
     const user = await summary();
