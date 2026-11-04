@@ -63,10 +63,16 @@ export async function verifyCalendar({ prisma, request, token, shared, roomId })
       endsAt: day(17),
       status: 'CANCELLED',
     });
+    const cancelledEvent = await add(organizer.id, 'CANCELLED', 'PUBLIC', {
+      roomId: otherRoom.id,
+      startsAt: day(18),
+      endsAt: day(19),
+      status: 'CANCELLED',
+    });
     assert.deepEqual(
       await ids({}),
-      [published, draft],
-      'owner sees own draft, not INTERNAL of others, not cancelled',
+      [published, draft, cancelledEvent],
+      'owner sees own draft and cancelled event, not INTERNAL of others, not a lone cancelled reservation',
     );
     assert.deepEqual(
       await ids({}, managerToken),
@@ -74,10 +80,23 @@ export async function verifyCalendar({ prisma, request, token, shared, roomId })
       'manager sees internal, not foreign draft',
     );
     assert.deepEqual(await ids({}, studentToken), [published], 'member sees only public published events');
-    assert.deepEqual(await ids({ mine: 'true' }), [published, draft]);
+    assert.deepEqual(await ids({ mine: 'true' }), [published, draft, cancelledEvent]);
     assert.deepEqual(await ids({ mine: 'true' }, studentToken), []);
-    assert.deepEqual(await ids({ roomId: otherRoom.id }), [draft]);
-    assert.deepEqual(await ids({ buildingId: otherRoom.buildingId }), [draft]);
+    assert.deepEqual(await ids({ roomId: otherRoom.id }), [draft, cancelledEvent]);
+    assert.deepEqual(await ids({ buildingId: otherRoom.buildingId }), [draft, cancelledEvent]);
+    // UC3 6b: a cancelled event stays readable for admin and former participants, not for everybody else.
+    const adminToken = await login('admin@eventos.local');
+    assert.deepEqual(await ids({}, adminToken), [published, draft, internal, cancelledEvent]);
+    await prisma.registration.create({ data: { eventId: cancelledEvent, userId: student.id } });
+    assert.deepEqual(
+      await ids({}, studentToken),
+      [published, cancelledEvent],
+      'participant keeps the cancelled event',
+    );
+    const cancelledItem = (
+      await query({ roomId: otherRoom.id, from: day(18).toISOString(), to: day(19).toISOString() })
+    ).data;
+    assert.equal(cancelledItem[0].status, 'CANCELLED');
     assert(!(await ids({})).includes(cancelled));
     const [item] = (await query({ roomId, from: day(10).toISOString(), to: day(11).toISOString() })).data;
     assert.equal(item.roomCode, room.code);
