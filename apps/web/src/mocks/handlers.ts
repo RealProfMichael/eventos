@@ -6,6 +6,7 @@ import { aiHandlers } from './ai';
 import { catalogHandlers } from './catalog';
 import { eventHandlers } from './events';
 import { reservationHandlers } from './reservations';
+import { registrationHandlers } from './registrations';
 
 /** Add each feature's contract-backed handlers before the explicit fallback. */
 export const handlers = [
@@ -16,6 +17,7 @@ export const handlers = [
   ...aiHandlers,
   ...eventHandlers,
   ...reservationHandlers,
+  ...registrationHandlers,
   http.all('*/api/*', () =>
     HttpResponse.json(
       {
