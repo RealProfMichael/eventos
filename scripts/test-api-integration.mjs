@@ -16,6 +16,7 @@ import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
 import { verifyReservations } from './reservations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
+import { verifyCalendar } from './calendar-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -505,6 +506,7 @@ try {
   assert.equal(dashboard.status, 200);
   shared.DashboardSchema.parse(dashboard.data);
   await verifyEvents({ prisma, request, token, shared, organizer, roomId });
+  await verifyCalendar({ prisma, request, token, shared, roomId });
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
