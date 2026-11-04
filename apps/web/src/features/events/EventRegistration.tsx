@@ -37,7 +37,7 @@ export function EventRegistration({ event, available }: { event: EventDetail; av
   const free = Math.max(0, limit - event.registeredCount);
   const canJoin =
     event.status === 'PUBLISHED' && event.registrationOpen && future && !registered && current !== 'ATTENDED';
-  const canLeave = registered && event.status === 'PUBLISHED' && future;
+  const canLeave = registered && event.status === 'PUBLISHED';
   const disabledReason =
     event.status !== 'PUBLISHED'
       ? 'Přihlásit se lze pouze na zveřejněnou akci.'
@@ -142,7 +142,7 @@ export function EventRegistration({ event, available }: { event: EventDetail; av
             <p className="text-sm text-slate-600">{disabledReason}</p>
           )}
           {registered && !canLeave && (
-            <p className="text-sm text-slate-600">Odhlášení pro tento stav nebo termín není dostupné.</p>
+            <p className="text-sm text-slate-600">Odhlásit se lze pouze ze zveřejněné akce.</p>
           )}
         </div>
       )}

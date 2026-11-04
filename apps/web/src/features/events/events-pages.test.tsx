@@ -154,7 +154,7 @@ describe('event list and actual shared mock read endpoints', () => {
 });
 
 describe('event detail', () => {
-  it('renders Prague times, real counts and own WAITLISTED state, without pretending B-14 writes work', async () => {
+  it('renders Prague times, real counts and own WAITLISTED state without exposing private data', async () => {
     event({
       description: '<script>untrusted</script>',
       registrations: [
@@ -168,8 +168,6 @@ describe('event detail', () => {
     expect(screen.getByText(/18\. 11\. 2026 18:00/)).toBeTruthy();
     expect(screen.getByText('1 z 2')).toBeTruthy();
     expect(screen.getByText('Jste na čekací listině')).toBeTruthy();
-    expect(screen.getByText(/Přihlašování a odhlašování účastníků zatím není dostupné/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Odhlásit se' })).toBeNull();
     expect(screen.getByText('<script>untrusted</script>')).toBeTruthy();
     expect(document.querySelector('script')).toBeNull();
     expect(screen.queryByText('Private booking note')).toBeNull();
@@ -214,8 +212,12 @@ describe('B-14 client prepared with controlled write responses (not a real regis
     expect(screen.getAllByText('Jste na čekací listině').length).toBeGreaterThan(0);
     expect(screen.queryByText('Jste přihlášeni')).toBeNull();
   });
-  it('allows leaving an existing registration even after the organizer closed signups', async () => {
-    const row = event({ registrationOpen: false, registrations: [registration('REGISTERED')] });
+  it.each([true, false])('allows leaving after signups close (future reservation=%s)', async (future) => {
+    const row = event({
+      registrationOpen: false,
+      reservations: future ? [booking()] : [],
+      registrations: [registration('REGISTERED')],
+    });
     server.use(
       http.delete(`${base}/events/e1/registrations/me`, () => {
         row.registrations[0].status = 'CANCELLED';
