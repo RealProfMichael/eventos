@@ -1,14 +1,16 @@
 import type { DatesSetArg, EventClickArg, EventInput } from '@fullcalendar/core';
 import csLocale from '@fullcalendar/core/locales/cs';
 import dayGridPlugin from '@fullcalendar/daygrid';
+import listPlugin from '@fullcalendar/list';
 import luxon3Plugin from '@fullcalendar/luxon3';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { PRAGUE_TIME_ZONE, type Building, type CalendarItem, type Room } from '@eventos/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ErrorState } from '@/components/states';
+import { Button } from '@/components/ui/button';
 import { Card, PageHeader } from '@/components/ui/primitives';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
@@ -24,6 +26,7 @@ function Filter({
   onChange,
   options,
   allLabel,
+  disabled = false,
 }: {
   id: string;
   label: string;
@@ -31,13 +34,14 @@ function Filter({
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
   allLabel: string;
+  disabled?: boolean;
 }) {
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {label}
       </label>
-      <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? '' : v)}>
+      <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? '' : v)} disabled={disabled}>
         <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
@@ -69,9 +73,23 @@ function toEvent(item: CalendarItem): EventInput {
   };
 }
 
+/** Na úzkém displeji (< 640 px) mřížka nepobere názvy akcí, proto se místo ní ukáže seznam. */
+function useNarrow() {
+  const query = '(max-width: 639px)';
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setNarrow(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return narrow;
+}
+
 /** UC3 – Kalendář akcí a obsazenosti (měsíc / týden), data z GET /api/calendar. */
 export function CalendarPage() {
   const navigate = useNavigate();
+  const narrow = useNarrow();
   const [buildingId, setBuildingId] = useState('');
   const [roomId, setRoomId] = useState('');
   const [mine, setMine] = useState(false);
@@ -79,6 +97,7 @@ export function CalendarPage() {
 
   const buildings = useQuery({ queryKey: ['buildings'], queryFn: () => api.get<Building[]>('/buildings') });
   const rooms = useQuery({ queryKey: ['rooms', 'all'], queryFn: () => api.get<Room[]>('/rooms') });
+  const filtersFailed = buildings.isError || rooms.isError;
   const roomOptions = useMemo(
     () =>
       (rooms.data ?? [])
@@ -120,6 +139,7 @@ export function CalendarPage() {
           label="Budova"
           value={buildingId}
           allLabel="Všechny budovy"
+          disabled={filtersFailed}
           options={(buildings.data ?? []).map((b) => ({ value: b.id, label: `${b.code} – ${b.name}` }))}
           onChange={(value) => {
             setBuildingId(value);
@@ -131,6 +151,7 @@ export function CalendarPage() {
           label="Místnost"
           value={roomId}
           allLabel="Všechny místnosti"
+          disabled={filtersFailed}
           options={roomOptions}
           onChange={setRoomId}
         />
@@ -144,6 +165,26 @@ export function CalendarPage() {
           Jen moje akce
         </label>
       </div>
+      {filtersFailed && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <span>
+            Nabídka budov a místností se nenačetla, filtry budova a místnost jsou dočasně nedostupné.
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void buildings.refetch();
+              void rooms.refetch();
+            }}
+          >
+            Zkusit znovu
+          </Button>
+        </div>
+      )}
       {calendar.isError && (
         <div className="mb-4">
           <ErrorState error={calendar.error} onRetry={() => void calendar.refetch()} />
@@ -151,12 +192,19 @@ export function CalendarPage() {
       )}
       <Card className="p-3" aria-busy={calendar.isFetching}>
         <FullCalendar
-          plugins={[dayGridPlugin, timeGridPlugin, luxon3Plugin]}
-          initialView="dayGridMonth"
+          key={narrow ? 'narrow' : 'wide'}
+          plugins={[dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin]}
+          initialView={narrow ? 'listWeek' : 'timeGridWeek'}
+          views={{ listWeek: { buttonText: 'Týden' }, listMonth: { buttonText: 'Měsíc' } }}
+          noEventsContent="V tomto období nejsou žádné akce."
           locale={csLocale}
           firstDay={1}
           timeZone={PRAGUE_TIME_ZONE}
-          headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }}
+          headerToolbar={{
+            left: 'prev,next today',
+            center: 'title',
+            right: narrow ? 'listWeek,listMonth' : 'timeGridWeek,dayGridMonth',
+          }}
           height="auto"
           dayMaxEvents={3}
           nowIndicator
