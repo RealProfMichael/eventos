@@ -8,7 +8,10 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { handlers } from '@/mocks/handlers';
 import { rooms, users } from '@/mocks/data';
-import { resetWizardData, wizardEvents, wizardReservations } from '@/mocks/event-wizard-data';
+import { mockEvents } from '@/mocks/event-data';
+import { resetMockEvents } from '@/mocks/events';
+
+const reservations = () => mockEvents.flatMap((event) => event.reservations);
 import { api, tokenStorage } from '@/lib/api';
 import { CreateEventPage } from './CreateEventPage';
 
@@ -32,7 +35,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-01T10:00:00Z'));
   auth.role = 'ORGANIZER';
   tokenStorage.set('mock.organizer');
-  resetWizardData();
+  resetMockEvents();
 });
 afterEach(() => {
   cleanup();
@@ -81,7 +84,7 @@ describe('create event wizard through real HTTP mocks', () => {
     const user = await summary();
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
-    expect(wizardReservations[0].roomId).toBe(selection.roomId);
+    expect(reservations()[0].roomId).toBe(selection.roomId);
   });
   it('shows a search error and allows retry without losing the form', async () => {
     server.use(
@@ -109,7 +112,7 @@ describe('create event wizard through real HTTP mocks', () => {
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     await screen.findByText('Pro tento termín chybí ověřený rozvrh. Zvolte jiný čas nebo budovu.');
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(wizardEvents).toHaveLength(0);
+    expect(mockEvents).toHaveLength(0);
   });
   it.each([false, true])(
     'creates one draft and reports the actual reservation state (approval=%s)',
@@ -117,23 +120,29 @@ describe('create event wizard through real HTTP mocks', () => {
       rooms[2].requiresApproval = approval;
       mount();
       const user = await summary();
-      expect(wizardEvents).toHaveLength(0);
+      expect(mockEvents).toHaveLength(0);
       await user.dblClick(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
       await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
-      expect(wizardEvents).toHaveLength(1);
-      expect(wizardEvents[0]).toMatchObject({
+      expect(mockEvents).toHaveLength(1);
+      expect(mockEvents[0]).toMatchObject({
         status: 'DRAFT',
         registrationOpen: false,
         organizerId: 'organizer',
       });
-      expect(wizardReservations).toHaveLength(1);
-      expect(wizardReservations[0]).toMatchObject({
+      expect(reservations()).toHaveLength(1);
+      expect(reservations()[0]).toMatchObject({
         roomId: selection.roomId,
         startsAt: selection.startsAt,
         endsAt: selection.endsAt,
-        eventId: wizardEvents[0].id,
+        eventId: mockEvents[0].id,
         status: approval ? 'PENDING' : 'CONFIRMED',
       });
+      const event = mockEvents[0];
+      const list = await api.get<{ items: { id: string }[] }>('/events?mine=true');
+      expect(list.items.map((item) => item.id)).toEqual([event.id]);
+      const detail = await api.get<{ reservations: unknown[] }>(`/events/${event.id}`);
+      expect(detail.reservations).toEqual(event.reservations);
+      expect(await api.get(`/reservations?eventId=${event.id}`)).toEqual(event.reservations);
       // New reservations must be visible to subsequent availability checks, even in mock mode.
       const check = await fetch('http://localhost/api/availability/check', {
         method: 'POST',
@@ -142,8 +151,12 @@ describe('create event wizard through real HTTP mocks', () => {
       });
       expect(await check.json()).toMatchObject({
         ok: false,
-        conflicts: [expect.objectContaining({ kind: 'RESERVATION' })],
+        conflicts: [expect.objectContaining({ kind: 'RESERVATION', refId: event.reservations[0].id })],
       });
+      await api.post(`/events/${event.id}/cancel`, {});
+      expect(event.reservations).toHaveLength(1);
+      expect(event.reservations[0].status).toBe('CANCELLED');
+      expect(await api.post('/availability/check', selection)).toMatchObject({ ok: true, conflicts: [] });
     },
   );
   it('validates details and time, keeps values when going back and searches for the larger capacity limit', async () => {
@@ -178,8 +191,8 @@ describe('create event wizard through real HTTP mocks', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByText('Místnost mezitím někdo obsadil.');
-    expect(wizardEvents).toHaveLength(0);
-    expect(wizardReservations).toHaveLength(0);
+    expect(mockEvents).toHaveLength(0);
+    expect(reservations()).toHaveLength(0);
   });
   it('retains and reuses the draft when reservation creation fails', async () => {
     mount();
@@ -193,12 +206,12 @@ describe('create event wizard through real HTTP mocks', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByText('Termín mezitím obsazen.');
-    expect(wizardEvents).toHaveLength(1);
-    const id = wizardEvents[0].id;
+    expect(mockEvents).toHaveLength(1);
+    const id = mockEvents[0].id;
     await user.click(screen.getByRole('button', { name: 'Dokončit rezervaci konceptu' }));
     await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
-    expect(wizardEvents).toHaveLength(1);
-    expect(wizardReservations[0].eventId).toBe(id);
+    expect(mockEvents).toHaveLength(1);
+    expect(reservations()[0].eventId).toBe(id);
   });
   it('blocks blind retries when event creation has an uncertain outcome', async () => {
     let attempts = 0;
@@ -234,11 +247,11 @@ describe('create event wizard through real HTTP mocks', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByText('Spojení přerušeno po zápisu.');
-    expect(wizardReservations).toHaveLength(1);
+    expect(reservations()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Dokončit rezervaci konceptu' }));
     await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
-    expect(wizardEvents).toHaveLength(1);
-    expect(wizardReservations).toHaveLength(1);
+    expect(mockEvents).toHaveLength(1);
+    expect(reservations()).toHaveLength(1);
   });
   it('stops subsequent writes when the session changes after the draft was saved', async () => {
     mount();
@@ -251,8 +264,8 @@ describe('create event wizard through real HTTP mocks', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByText('Přihlášení se změnilo.');
-    expect(wizardEvents).toHaveLength(1);
-    expect(wizardReservations).toHaveLength(0);
+    expect(mockEvents).toHaveLength(1);
+    expect(reservations()).toHaveLength(0);
   });
   it('shows a server permission error without creating a draft', async () => {
     mount();
@@ -267,8 +280,8 @@ describe('create event wizard through real HTTP mocks', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByText('Organizátorská role byla odebrána.');
-    expect(wizardEvents).toHaveLength(0);
-    expect(wizardReservations).toHaveLength(0);
+    expect(mockEvents).toHaveLength(0);
+    expect(reservations()).toHaveLength(0);
   });
   it('does not render a write form for a member', () => {
     auth.role = 'MEMBER';

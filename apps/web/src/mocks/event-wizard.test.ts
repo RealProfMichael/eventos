@@ -1,7 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setupServer } from 'msw/node';
 import { handlers } from './handlers';
-import { resetWizardData, wizardEvents, wizardReservations } from './event-wizard-data';
+import { mockEvents } from './event-data';
+import { resetMockEvents } from './events';
+
+const reservations = () => mockEvents.flatMap((event) => event.reservations);
 
 const server = setupServer(...handlers);
 const base = 'http://localhost/api';
@@ -18,7 +21,7 @@ const post = (path: string, body: unknown, actor = 'organizer') =>
   });
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 beforeEach(() => {
-  resetWizardData();
+  resetMockEvents();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-01T10:00:00Z'));
 });
@@ -35,7 +38,7 @@ it('rejects anonymous and MEMBER writes and hides another owner’s draft/reserv
     headers: { Authorization: 'Bearer mock.manager' },
   });
   expect(response.status).toBe(404);
-  expect(wizardReservations).toHaveLength(0);
+  expect(reservations()).toHaveLength(0);
 });
 
 it('rechecks capacity including the registration limit and rejects unverified schedule coverage', async () => {
@@ -51,6 +54,6 @@ it('rechecks capacity including the registration limit and rejects unverified sc
   expect(await unverified.json()).toMatchObject({
     details: { conflicts: [expect.objectContaining({ kind: 'UNVERIFIED_SCHEDULE' })] },
   });
-  expect(wizardEvents).toHaveLength(1);
-  expect(wizardReservations).toHaveLength(0);
+  expect(mockEvents).toHaveLength(1);
+  expect(reservations()).toHaveLength(0);
 });

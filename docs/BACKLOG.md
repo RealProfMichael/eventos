@@ -150,7 +150,7 @@ docs/05-infrastructure – Docker, prostředí, nasazení, bezpečnost, zálohy.
 
 ## WP-I-01
 
-**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · review
+**STAG klient (typované volání, retry, limit souběhu, cache)** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -168,7 +168,7 @@ apps/api/src/modules/stag-sync – StagClient nad STAG_BASE_URL, typy odpovědí
 
 ## WP-I-02
 
-**Import budov a místností ze STAG** · int · M · review
+**Import budov a místností ze STAG** · int · M · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -186,13 +186,13 @@ Fáze 1, uzávěrka 2026-10-28.
 
 ## WP-I-03
 
-**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · planned
+**Import rozvrhů a materializace výskytů (ScheduleOccurrence)** · int · L · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
 Fixture import a materializace všech 382 zdrojových položek jsou hotové. Implementovat stejný postup pro živý STAG: identita sourceKey, R/J/Z/G/B (B je živě ověřená blokace), nullable roakIdno/semestr, datum nebo J s datumOd=datumDo, K/S/L, nekonaSe, Praha a DST. Neznámá pravidla nesmějí označit pokrytí za ověřené. HTTP načíst před transakcí, zápis pod room:<id> zámkem, kompletní nahrazení včetně smazaných akcí.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `scripts/stag-schedule.mjs`, `scripts/schedule-integration.mjs`, `docs/STAG-SCHEDULE.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02).
 
@@ -204,13 +204,13 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 ## WP-I-04
 
-**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · planned
+**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · review
 
 Fáze 1, uzávěrka 2026-10-28.
 
 @Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.
 
-**Rozsah:** `apps/api/src/modules/stag-sync/`.
+**Rozsah:** `apps/api/src/modules/stag-sync/`, `apps/api/src/common/prisma/prisma.service.ts`, `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/20261021000000_sync_run_lease/`, `packages/shared/src/schemas/stag.ts`, `packages/shared/src/contracts.ts`, `apps/web/src/mocks/stag.ts`, `scripts/sync-runs-integration.mjs`, `docs/STAG-SYNC-RUNS.md`.
 
 **Dokončit po:** [WP-I-02](BACKLOG.md#wp-i-02), [WP-I-03](BACKLOG.md#wp-i-03).
 
@@ -258,7 +258,7 @@ Helper/policy služba: organizátor smí měnit jen své akce, správce schvaluj
 
 ## WP-B-03
 
-**Katalog API – rozšíření filtrů a detailu** · be · S · planned
+**Katalog API – rozšíření filtrů a detailu** · be · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -372,7 +372,7 @@ Detail místnosti, týdenní timeline a navigace po týdnech. Organizátor/sprá
 
 Fáze 1, uzávěrka 2026-10-28.
 
-Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Gemini je kandidát, nikoli zaručený bezplatný závazek. PoC jednoho čtecího nástroje a vyměnitelný adapter. Klíč pouze v backend .env; zaznamenat rozhodnutí do ADR.
+Vybrat a ověřit LLM provider s reálným klíčem, cenou/limity a podporou nástrojů. Čtecí PoC přes MCP stdio, vyměnitelný adapter a řízené integrační testy; viz docs/AI-POC.md a ADR-008. Gemini 3.5 Flash-Lite živě ověřeno 21. 10. 2026 (budovy a dostupnost); tarif a konkrétní kvóty projektu musí ještě potvrdit vlastník, A-01 zatím není dokončené. Klíč pouze v backend .env; bez příslibu bezplatné kvóty. Finální HTTP agent zůstává A-11 po A-22.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -422,11 +422,11 @@ POST /availability/check vysvětluje SCHEDULE/RESERVATION/BLOCK/CAPACITY/INACTIV
 
 ## WP-B-12
 
-**Akce (events) – CRUD a stavy** · be · M · planned
+**Akce (events) – CRUD a stavy** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník a admin, interní akce není ve veřejném seznamu a zrušenou akci vidí vlastník, admin a dosavadní účastníci. Audit vzniká ve stejné transakci; event.updated a event.cancelled až po commitu. Publikace a obnovení přihlašování vyžadují právě jednu potvrzenou rezervaci a úspěšnou kontrolu konfliktů. Číselné vstupy respektují PostgreSQL Int. Přijato v PR #80 po ověření oprav a zeleném CI.
 
 **Rozsah:** `apps/api/src/modules/events/`.
 
@@ -434,19 +434,19 @@ Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard.
 
 **Přijetí:**
 
-- Implementovat smluvené GET/POST/PATCH /events, publish, cancel a /me/dashboard. Objektová oprávnění a stavy podle DOMAIN.md. Audit ve stejné transakci, události až po commitu. Publikace vyžaduje jednu potvrzenou rezervaci.
+- API drží stavy a objektová práva, cizí koncept neprozradí, publikaci bez jedné potvrzené a bezkonfliktní rezervace odmítne a zrušení v jedné transakci zavře rezervace i přihlášky. Audit je v transakci, doménové události až po commitu.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 
 ## WP-B-13
 
-**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · planned
+**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
 Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.
 
-**Rozsah:** `apps/api/src/modules/reservations/`.
+**Rozsah:** `apps/api/src/modules/reservations/`, `apps/web/src/mocks/reservations.ts`, `apps/web/src/mocks/event-data.ts`, `apps/web/src/mocks/occupancy.ts`, `packages/shared/src/contracts.ts`, `scripts/reservations-integration.mjs`, `docs/RESERVATIONS.md`.
 
 **Dokončit po:** [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12).
 
@@ -598,7 +598,7 @@ Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené noti
 
 Fáze 2, uzávěrka 2026-11-04.
 
-MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit find_available_rooms, check_conflicts, list_events, get_event, list_my_reservations. Schémata a výstupy ze shared, token a oprávnění uživatele, chyby API srozumitelně. get_history bude A-23 po implementaci auditu.
+MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule existují; A-01 PoC doplňuje find_available_rooms a check_conflicts přes skutečné REST se shared schématy a tokenem uživatele. Stále chybí list_events, get_event a list_my_reservations po dokončení jejich API, proto A-10 není celé hotové. get_history bude A-23 po implementaci auditu.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -612,11 +612,11 @@ MCP čtení: list_buildings/get_room_detail/get_room_schedule existují; doplnit
 
 ## WP-A-11
 
-**Backend AI modul – agent + MCP klient + streaming** · ai · M · planned
+**Backend AI modul – agent + MCP klient + streaming** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE dle AiStreamEventSchema. Každý požadavek vlastní klient/token, timeout a limit tool kroků. Read-only dotaz umí pracovat s coverage a vysvětlit skutečná data. Zápisy pouze přes návrhy AiAction.
+Implementován čtecí backend POST /ai/chat se skutečným HTTP MCP, tokenem uživatele, SSE, omezenou historií, limity a abort. Aktualizován podle přijatého PoC #79 a masteru s B-12/I-02/I-03; sdílený ai-core zachovává pravidlo zdroje pouze z coverage.source a regresi prázdných neověřených výsledků. Řízené HTTP/MCP/REST/DB integrace i vybrané živé Gemini dotazy ověřeny; nové nezávislé review a zbývající podmínky závislostí jsou nutné před dokončením celého balíčku. Viz docs/AI-AGENT.md a docs/AI-LIVE-VERIFICATION.md. Zápisy a webový panel zůstávají jiným balíčkům.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -630,11 +630,11 @@ Backend agent -> náš MCP Streamable HTTP -> REST se stejným uživatelem, SSE 
 
 ## WP-A-12
 
-**Chat panel na FE (UC7)** · ai · M · planned
+**Chat panel na FE (UC7)** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsledků (např. karty místností).
+Implementovaný AiChatPanel nad existujícím SSE kontraktem: vlastní useAiChat, postupné zprávy, nástroje a validované karty, coverage, stop/reset, izolace účtů a klávesnice. Backend #85 je přijatý; panel je aktualizovaný na master a čeká na kontrolu výsledné revize. DOM, transport, skutečná DB integrace a browser se skutečným API/řízeným modelem ověřeny; historický živý běh a dnešní nedostupnost Gemini jsou odlišené v docs/AI-CHAT.md. Vlastní hook byl přijat v dřívějším kolegiálním review.
 
 **Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
 
@@ -648,11 +648,11 @@ AiChatPanel: streaming zpráv (useChat), zobrazení volaných nástrojů a výsl
 
 ## WP-A-13
 
-**Systémový prompt a práce s časem** · ai · S · planned
+**Systémový prompt a práce s časem** · ai · S · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Čeština, dnešní datum a týden v promptu, převod „ve středu 13–16“ na ISO interval, pravidla (zápis jen s potvrzením). Sada testovacích dotazů.
+Český časový kontext a aktuální týden se připojují k HTTP agentovi při každém dotazu. Lokální resolve_local_time validuje upřesněný jednodenní termín přes shared převod do UTC a odmítá nejasné DST hodiny. Hraniční unit testy, řízená MCP/REST integrace i vybrané živé české dotazy ověřeny; přijetí a review zbývají. Viz docs/AI-TIME.md a docs/AI-LIVE-VERIFICATION.md.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -982,7 +982,7 @@ Průběžný Playwright smoke ručního scénáře proti běžícímu API, žád
 
 ## WP-Q-04
 
-**Demo data a skript ukázkového scénáře** · qa · S · review
+**Demo data a skript ukázkového scénáře** · qa · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
