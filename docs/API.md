@@ -1,5 +1,9 @@
 # API smlouvy
 
+Registrace B-14 (`GET/POST /events/:eventId/registrations`,
+`DELETE /events/:eventId/registrations/me`) vracejí existující `RegistrationSchema`.
+Pravidla kapacity, FIFO, opakování, oprávnění a ověření: [REGISTRATIONS.md](REGISTRATIONS.md).
+
 Zdroj pravdy je `packages/shared/src/contracts.ts` a exportované Zod schéma. Backend je na `/api`, sdílené cesty tento prefix neobsahují. Swagger na `/api/docs` doplňuje request, query a response schémata ze stejných kontraktů; start aplikace selže, pokud smluvený endpoint neexistuje.
 
 Zod validace provádí syntaktickou kontrolu na hranici API. Business služba ověřuje současný stav, vlastnictví, pokrytí, kapacitu a konflikt. DTO obsahuje ISO UTC text, žádné Prisma entity, passwordHash ani nevyžádané interní údaje. Klienti mohou odvodit typ ze schématu přes `z.infer`.
