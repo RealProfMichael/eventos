@@ -9,6 +9,8 @@ import {
 import {
   DomainEvents,
   type ActorContext,
+  type CalendarItem,
+  type CalendarQuery,
   type ConflictCheckResult,
   type CreateEvent,
   type Dashboard,
@@ -94,6 +96,31 @@ export class EventsService {
       this.prisma.event.count({ where }),
     ]);
     return { items: rows.map(toEventDto), total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Reservations overlapping [from, to) of events the user may read; same visibility and `mine` rules as list(). */
+  async calendar(query: CalendarQuery, user: AuthUser): Promise<CalendarItem[]> {
+    const rows = await this.prisma.reservation.findMany({
+      where: {
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        startsAt: { lt: new Date(query.to) },
+        endsAt: { gt: new Date(query.from) },
+        roomId: query.roomId,
+        room: query.buildingId ? { buildingId: query.buildingId } : undefined,
+        event: { AND: [eventVisibilityWhere(user), query.mine ? { organizerId: user.id } : {}] },
+      },
+      include: { event: { select: { title: true } }, room: { select: { code: true } } },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      eventId: r.eventId,
+      title: r.event.title,
+      roomCode: r.room.code,
+      startsAt: r.startsAt.toISOString(),
+      endsAt: r.endsAt.toISOString(),
+      status: r.status,
+    }));
   }
 
   async get(id: string, user: AuthUser): Promise<EventDetail> {
