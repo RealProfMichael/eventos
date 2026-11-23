@@ -458,7 +458,7 @@ Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ov�
 
 ## WP-B-14
 
-**Přihlášky na akce (kapacita, čekací listina)** · be · M · planned
+**Přihlášky na akce (kapacita, čekací listina)** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
@@ -558,7 +558,7 @@ FullCalendar měsíc/týden, filtry budova/místnost/moje, klik → detail akce.
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Seznam a detail nad přijatým B-12: URL filtry, serverové stránkování, rezervace s pražskými časy, vlastní účast a chybové stavy. Klient přihlášení/odhlášení je připravený podle smlouvy; dokud jsou B-14 endpointy stuby, UI výslovně přiznává nedostupné zápisy. Draft mezikroku, celý balíček čeká na B-14, skutečnou integraci zápisů a review.
+Seznam a detail nad přijatými B-12 a B-14: URL filtry, serverové stránkování, rezervace s pražskými časy, přihlášení a odhlášení, čekací listina a chybové stavy. Zápisy ověřené proti skutečnému API. Čeká na nezávislé review.
 
 **Rozsah:** `apps/web/src/features/events/EventsPage.tsx`, `apps/web/src/features/events/EventDetailPage.tsx`, `apps/web/src/features/events/EventRegistration.tsx`, `apps/web/src/features/events/event-view.ts`, `docs/FE-13.md`.
 

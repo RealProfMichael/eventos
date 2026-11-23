@@ -471,7 +471,7 @@
       "title": "Přihlášky na akce (kapacita, čekací listina)",
       "depends": ["B-12", "B-13"],
       "desc": "Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/registrations/"],
       "acceptance": [
         "Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.",
@@ -553,7 +553,7 @@
       "size": "M",
       "title": "Seznam a detail akce + přihlášení (UC4)",
       "depends": ["FE-01"],
-      "desc": "Seznam a detail nad přijatým B-12: URL filtry, serverové stránkování, rezervace s pražskými časy, vlastní účast a chybové stavy. Klient přihlášení/odhlášení je připravený podle smlouvy; dokud jsou B-14 endpointy stuby, UI výslovně přiznává nedostupné zápisy. Draft mezikroku, celý balíček čeká na B-14, skutečnou integraci zápisů a review.",
+      "desc": "Seznam a detail nad přijatými B-12 a B-14: URL filtry, serverové stránkování, rezervace s pražskými časy, přihlášení a odhlášení, čekací listina a chybové stavy. Zápisy ověřené proti skutečnému API. Čeká na nezávislé review.",
       "state": "review",
       "paths": [
         "apps/web/src/features/events/EventsPage.tsx",

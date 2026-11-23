@@ -57,7 +57,7 @@ Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte 
 | ------------------------------- | ------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [WP-B-12](BACKLOG.md#wp-b-12)   | be     | ✓ Akce (events) – CRUD a stavy                            | [WP-B-02](BACKLOG.md#wp-b-02)                                                               |
 | [WP-B-13](BACKLOG.md#wp-b-13)   | be     | ✓ Rezervace – vytvoření a zrušení s kontrolou konfliktů   | [WP-B-11](BACKLOG.md#wp-b-11), [WP-B-12](BACKLOG.md#wp-b-12)                                |
-| [WP-B-14](BACKLOG.md#wp-b-14)   | be     | Přihlášky na akce (kapacita, čekací listina)              | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
+| [WP-B-14](BACKLOG.md#wp-b-14)   | be     | ✓ Přihlášky na akce (kapacita, čekací listina)            | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
 | [WP-B-15](BACKLOG.md#wp-b-15)   | be     | Kalendářový feed                                          | [WP-B-12](BACKLOG.md#wp-b-12), [WP-B-13](BACKLOG.md#wp-b-13)                                |
 | [WP-FE-11](BACKLOG.md#wp-fe-11) | fe     | Průvodce vytvořením akce a rezervace (UC2)                | [WP-FE-10](BACKLOG.md#wp-fe-10)                                                             |
 | [WP-FE-12](BACKLOG.md#wp-fe-12) | fe     | Kalendář (UC3)                                            | [WP-FE-01](BACKLOG.md#wp-fe-01)                                                             |
