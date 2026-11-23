@@ -1,4 +1,6 @@
 import {
+  CalendarItemSchema,
+  CalendarQuerySchema,
   CreateEventSchema,
   DashboardSchema,
   EventDetailSchema,
@@ -155,6 +157,38 @@ export const eventHandlers = [
       }),
       200,
     );
+  }),
+  http.get('*/api/calendar', ({ request }) => {
+    const user = requireUser(request);
+    if (!user) return unauthorized();
+    const parsed = CalendarQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return invalid(parsed.error.flatten());
+    const { from, to, buildingId, roomId, mine } = parsed.data;
+    const items = events
+      .filter((event) => canSee(user, event) && (!mine || event.organizerId === user.id))
+      .flatMap((event) =>
+        event.reservations
+          .filter((r) => r.status === 'PENDING' || r.status === 'CONFIRMED')
+          .filter((r) => Date.parse(r.startsAt) < Date.parse(to) && Date.parse(r.endsAt) > Date.parse(from))
+          .filter((r) => !roomId || r.roomId === roomId)
+          .flatMap((r) => {
+            const room = rooms.find((item) => item.id === r.roomId);
+            if (!room || (buildingId && room.buildingId !== buildingId)) return [];
+            return [
+              {
+                id: r.id,
+                eventId: event.id,
+                title: event.title,
+                roomCode: room.code,
+                startsAt: r.startsAt,
+                endsAt: r.endsAt,
+                status: r.status,
+              },
+            ];
+          }),
+      );
+    items.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
+    return json(CalendarItemSchema.array().parse(items), 200);
   }),
   http.get('*/api/events', ({ request }) => {
     const user = requireUser(request);
