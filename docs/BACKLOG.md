@@ -774,7 +774,7 @@ GET /users, PATCH /users/:id (role).
 
 ## WP-FE-20
 
-**Fronta schvalování (UC6)** · fe · M · planned
+**Fronta schvalování (UC6)** · fe · M · review
 
 Fáze 3, uzávěrka 2026-11-25.
 
