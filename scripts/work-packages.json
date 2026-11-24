@@ -748,7 +748,7 @@
       "title": "Fronta schvalování (UC6)",
       "depends": ["B-20"],
       "desc": "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/web/src/features/approvals"],
       "acceptance": [
         "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",
