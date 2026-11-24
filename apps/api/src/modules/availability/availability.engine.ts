@@ -30,6 +30,11 @@ export async function checkRoomConflicts(
     if (!reservation || !canManageEvent(actor, reservation.event.organizerId))
       throw new NotFoundException('Rezervace pro změnu nenalezena.');
   }
+  return evaluateRoomConflicts(tx, input);
+}
+
+/** For internal writes that have already authorized and locked the exact reservation they exclude. */
+export async function evaluateRoomConflicts(tx: Prisma.TransactionClient, input: ConflictCheck) {
   const room = await tx.room.findUnique({ where: { id: input.roomId }, include: { building: true } });
   if (!room) throw new NotFoundException('Místnost nenalezena.');
   const from = new Date(input.startsAt),

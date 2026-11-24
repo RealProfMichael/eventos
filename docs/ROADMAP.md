@@ -78,7 +78,7 @@ Výpadek místnosti -> alternativy -> přesun -> upozornění a audit; úplná r
 
 | Balíček                         | Oblast | Výsledek                                         | Dokončit po                                                                                                                |
 | ------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| [WP-B-20](BACKLOG.md#wp-b-20)   | be     | Schvalovací workflow rezervací (UC6)             | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
+| [WP-B-20](BACKLOG.md#wp-b-20)   | be     | Review: Schvalovací workflow rezervací (UC6)     | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
 | [WP-B-21](BACKLOG.md#wp-b-21)   | be     | Změna rezervace + alternativy (UC5)              | [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-13](BACKLOG.md#wp-b-13)                                                               |
 | [WP-B-22](BACKLOG.md#wp-b-22)   | be     | Blokace místností (výpadek) a zasažené rezervace | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
 | [WP-B-23](BACKLOG.md#wp-b-23)   | be     | Notifikace – in-app + e-mail do Mailpitu         | —                                                                                                                          |

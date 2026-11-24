@@ -254,6 +254,84 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       'A pending request also blocks a later auto-confirmed request.',
     );
     assert.equal(parse(await call(`/reservations/${pending.id}/cancel`, {})).status, 'CANCELLED');
+
+    const approvalRoom = await makeRoom({ requiresApproval: true });
+    const toApprove = await makeEvent();
+    const approval = parse(
+      await post(toApprove, approvalRoom, actors.owner, { note: 'Private request note' }),
+    );
+    const decision = (row, action, actor = actors.manager, body = {}) =>
+      call(`/reservations/${row.id}/${action}`, body, actor);
+    const queue = () => call('/reservations/approval-queue', undefined, actors.manager);
+    assert.equal((await queue()).status, 200);
+    const item = (await queue()).data.find((row) => row.id === approval.id);
+    assert.deepEqual(item, {
+      id: approval.id,
+      roomId: approval.roomId,
+      startsAt: approval.startsAt,
+      endsAt: approval.endsAt,
+      status: 'PENDING',
+      requiredCapacity: 20,
+    });
+    assert.equal((await decision(approval, 'approve', actors.owner)).status, 403);
+    assert.equal((await call(`/events/${toApprove.id}`, undefined, actors.manager)).status, 404);
+    assert.equal(
+      (await decision(approval, 'approve', actors.manager, { reason: 'x'.repeat(1001) })).status,
+      400,
+    );
+    const replies = await race([
+      decision(approval, 'approve', actors.manager, { reason: '  Ověřeno  ' }),
+      decision(approval, 'approve', actors.manager, { reason: '  Ověřeno  ' }),
+    ]);
+    const approved = replies.map((response) => parse(response));
+    assert.deepEqual(approved[0], approved[1]);
+    assert.equal(approved[0].status, 'CONFIRMED');
+    assert.equal(approved[0].decidedById, actors.manager.id);
+    assert.equal(approved[0].note, null);
+    const audits = await prisma.auditLog.findMany({ where: { entityId: approval.id, action: 'approved' } });
+    assert.equal(audits.length, 1);
+    assert.deepEqual(audits[0].changes.reason, { before: null, after: 'Ověřeno' });
+    assert.equal((await decision(approval, 'reject')).status, 409);
+    assert(!(await queue()).data.some((row) => row.id === approval.id));
+    assert.equal((await call(`/events/${toApprove.id}/publish`, {})).status, 201);
+
+    const newlyBlocked = await makeRoom({ requiresApproval: true });
+    const rejected = parse(await post(await makeEvent(), newlyBlocked));
+    const block = await prisma.roomBlock.create({
+      data: {
+        roomId: newlyBlocked.id,
+        startsAt,
+        endsAt,
+        reason: 'B20 test block',
+        createdById: actors.manager.id,
+      },
+    });
+    const conflict = await decision(rejected, 'approve');
+    assert.equal(conflict.status, 409);
+    assert(conflict.data.details.conflicts.some((row) => row.kind === 'BLOCK'));
+    assert.equal(
+      (await prisma.reservation.findUniqueOrThrow({ where: { id: rejected.id } })).status,
+      'PENDING',
+    );
+    assert.equal(await prisma.auditLog.count({ where: { entityId: rejected.id, action: 'approved' } }), 0);
+    assert.equal(
+      parse(await decision(rejected, 'reject', actors.admin, { reason: 'Výpadek místnosti' })).status,
+      'REJECTED',
+    );
+    await prisma.roomBlock.delete({ where: { id: block.id } });
+    const replacement = parse(await post(await makeEvent(), newlyBlocked));
+    const opposite = await race([decision(replacement, 'approve'), decision(replacement, 'reject')]);
+    assert.deepEqual(opposite.map((response) => response.status).sort(), [201, 409]);
+    assert.equal(
+      await prisma.auditLog.count({
+        where: { entityId: replacement.id, action: { in: ['approved', 'rejected'] } },
+      }),
+      1,
+    );
+    console.log(
+      'Schvalování B-20 OK: skutečné HTTP, soukromí fronty, konflikty po podání, audit a souběh rozhodnutí.',
+    );
+
     const managerEvent = await makeEvent({ organizerId: actors.manager.id });
     parse(await post(managerEvent, await makeRoom(), actors.manager));
     const adminEvent = await makeEvent({ organizerId: actors.other.id });

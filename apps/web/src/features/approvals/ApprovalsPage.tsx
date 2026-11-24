@@ -8,7 +8,7 @@ export function ApprovalsPage() {
       workPackages={['WP-FE-20', 'WP-B-20']}
       description="Fronta rezervací ve stavu PENDING pro správce prostor."
       todo={[
-        'GET /api/reservations?status=PENDING',
+        'Napojit GET /api/reservations/approval-queue',
         'Schválit / zamítnout s důvodem',
         'Zobrazit případné konflikty',
       ]}

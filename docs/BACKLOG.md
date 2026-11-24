@@ -666,7 +666,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 ## WP-B-20
 
-**Schvalovací workflow rezervací (UC6)** · be · S · planned
+**Schvalovací workflow rezervací (UC6)** · be · S · review
 
 Fáze 3, uzávěrka 2026-11-25.
 

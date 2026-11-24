@@ -9,6 +9,7 @@ import {
   type ChangeReservation,
   type CreateReservation,
   type CreateRoomBlock,
+  type DecideReservation,
 } from '@eventos/shared';
 import { CurrentUser, Roles, type AuthUser } from '../../common/auth/decorators';
 import { notImplemented, ZodValidationPipe } from '../../common/zod';
@@ -59,15 +60,29 @@ export class ReservationsController {
   }
 
   @Roles('SPACE_MANAGER')
+  @Get('reservations/approval-queue')
+  approvalQueue(@CurrentUser() user: AuthUser) {
+    return this.reservations.approvalQueue(user);
+  }
+
+  @Roles('SPACE_MANAGER')
   @Post('reservations/:id/approve')
-  approve(@Param('id') _id: string, @Body(new ZodValidationPipe(DecideReservationSchema)) _body: unknown) {
-    return notImplemented('WP-B-20');
+  approve(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(DecideReservationSchema)) body: DecideReservation,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.decide(id, 'approved', body, user);
   }
 
   @Roles('SPACE_MANAGER')
   @Post('reservations/:id/reject')
-  reject(@Param('id') _id: string, @Body(new ZodValidationPipe(DecideReservationSchema)) _body: unknown) {
-    return notImplemented('WP-B-20');
+  reject(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(DecideReservationSchema)) body: DecideReservation,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.decide(id, 'rejected', body, user);
   }
 
   @Get('room-blocks')
