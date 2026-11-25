@@ -17,6 +17,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
+import { AuditService } from '../audit/audit.service';
 import { reservationWriteError } from './reservation-errors';
 
 /**
@@ -36,6 +37,7 @@ export class ReservationsService {
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
     private readonly events: EventEmitter2,
+    private readonly auditService: AuditService,
   ) {}
 
   async list(query: z.infer<typeof ReservationQuerySchema>, actor: AuthUser): Promise<Reservation[]> {
@@ -161,15 +163,11 @@ export class ReservationsService {
   ) {
     if (!event.registrationOpen) return;
     await tx.event.update({ where: { id: event.id }, data: { registrationOpen: false } });
-    await tx.auditLog.create({
-      data: {
-        actorId: actor.id,
-        actorType: 'USER',
-        entityType: 'Event',
-        entityId: event.id,
-        action: 'updated',
-        changes: { registrationOpen: { before: true, after: false } },
-      },
+    await this.auditService.record(tx, actor, {
+      entityType: 'Event',
+      entityId: event.id,
+      action: 'updated',
+      changes: { registrationOpen: { before: true, after: false } },
     });
   }
 
@@ -181,15 +179,11 @@ export class ReservationsService {
     actor: AuthUser,
   ): Promise<DomainEvent<'reservation.created' | 'reservation.cancelled'>> {
     const changes = { reservation: { before, after } };
-    const audit = await tx.auditLog.create({
-      data: {
-        actorId: actor.id,
-        actorType: 'USER',
-        entityType: 'Reservation',
-        entityId: after.id,
-        action,
-        changes,
-      },
+    const audit = await this.auditService.record(tx, actor, {
+      entityType: 'Reservation',
+      entityId: after.id,
+      action,
+      changes,
     });
     return {
       id: audit.id,

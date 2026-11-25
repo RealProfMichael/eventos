@@ -270,7 +270,7 @@ function serviceFor(db: ReturnType<typeof memory>) {
   };
   const service = new EventsService(
     db.prisma as unknown as PrismaService,
-    new AuditService(),
+    new AuditService(db.prisma as unknown as PrismaService),
     availability as unknown as AvailabilityService,
     bus as unknown as EventEmitter2,
   );

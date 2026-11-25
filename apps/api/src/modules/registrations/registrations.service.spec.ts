@@ -78,7 +78,7 @@ function fixture() {
   };
   const service = new RegistrationsService(
     prisma as unknown as PrismaService,
-    new AuditService(),
+    new AuditService(prisma as unknown as PrismaService),
     bus as unknown as EventEmitter2,
   );
   return { event, steps, tx, prisma, bus, service };

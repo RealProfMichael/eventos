@@ -9,6 +9,7 @@ import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
 import { mockEvents } from './event-data';
+import { recordMockAudit } from './audit-data';
 
 // Event, reservation, publish and availability handlers all read the same records.
 const reservations = () => mockEvents.flatMap((event) => event.reservations);
@@ -77,10 +78,16 @@ export const reservationHandlers = [
       note: body.note ?? null,
     });
     if (event.registrationOpen) {
+      recordMockAudit(user, 'Event', event.id, 'updated', {
+        registrationOpen: { before: true, after: false },
+      });
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();
     }
     event.reservations.push(reservation);
+    recordMockAudit(user, 'Reservation', reservation.id, 'created', {
+      reservation: { before: null, after: reservation },
+    });
     return HttpResponse.json(reservation, { status: 201 });
   }),
   http.post('*/api/reservations/:id/cancel', ({ request, params }) => {
@@ -96,8 +103,15 @@ export const reservationHandlers = [
     if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
     if (reservation.status === 'REJECTED' || Date.parse(reservation.endsAt) <= Date.now())
       return error(409, 'Historickou nebo zamítnutou rezervaci nelze zrušit.');
+    const before = { ...reservation };
     reservation.status = 'CANCELLED';
+    recordMockAudit(user, 'Reservation', reservation.id, 'cancelled', {
+      reservation: { before, after: reservation },
+    });
     if (event.registrationOpen) {
+      recordMockAudit(user, 'Event', event.id, 'updated', {
+        registrationOpen: { before: true, after: false },
+      });
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();
     }

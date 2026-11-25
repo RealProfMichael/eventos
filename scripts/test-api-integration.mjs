@@ -18,6 +18,7 @@ import { verifyReservations } from './reservations-integration.mjs';
 import { verifyRegistrations } from './registrations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
+import { verifyAudit } from './audit-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -100,10 +101,14 @@ let registeredUserId;
 const extraUserIds = [];
 const guardEventIds = [];
 let mcp;
-const request = async (path, { token, body, ...options } = {}) => {
+const request = async (path, { token, body, headers, ...options } = {}) => {
   const response = await fetch(base + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, data: await response.json() };
@@ -122,6 +127,7 @@ try {
     await new Promise((r) => setTimeout(r, 200));
   }
   const shared = requireApi('@eventos/shared');
+  await verifyAudit({ prisma, request, shared, requireApi });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },
