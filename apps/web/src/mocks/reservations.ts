@@ -9,6 +9,7 @@ import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
 import { mockEvents } from './event-data';
+import { mockDomainNotification } from './notification-data';
 
 // Event, reservation, publish and availability handlers all read the same records.
 const reservations = () => mockEvents.flatMap((event) => event.reservations);
@@ -81,6 +82,7 @@ export const reservationHandlers = [
       event.updatedAt = new Date().toISOString();
     }
     event.reservations.push(reservation);
+    mockDomainNotification(event, 'reservation.created', 'Rezervace vytvořena');
     return HttpResponse.json(reservation, { status: 201 });
   }),
   http.post('*/api/reservations/:id/cancel', ({ request, params }) => {
@@ -97,6 +99,7 @@ export const reservationHandlers = [
     if (reservation.status === 'REJECTED' || Date.parse(reservation.endsAt) <= Date.now())
       return error(409, 'Historickou nebo zamítnutou rezervaci nelze zrušit.');
     reservation.status = 'CANCELLED';
+    mockDomainNotification(event, 'reservation.cancelled', 'Rezervace zrušena');
     if (event.registrationOpen) {
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();

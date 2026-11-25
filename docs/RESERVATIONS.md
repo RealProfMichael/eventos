@@ -51,8 +51,8 @@ rezervace mezi načtením a získáním zámků vrátí cancel 409 a vyžádá o
 
 Rezervace, zavření přihlašování a audit USER jsou jedna transakce. Typovaná
 `reservation.created/cancelled` se emituje až po commitu se stabilním ID auditu.
-Chyba posluchače nezmění úspěch DB zápisu. Samotný paměťový bus nemá garanci
-doručení po pádu; perzistentní notifikace/retry zůstávají B-23. Čtení historie
+Chyba posluchače nezmění úspěch DB zápisu. Notifikace vznikají ve zdrojové
+transakci, SMTP doručení a retry popisuje [NOTIFICATIONS.md](NOTIFICATIONS.md). Čtení historie
 přes endpoint zůstává B-24; AI potvrzení a audit AI zůstávají A-21.
 
 ## Ověření a návaznosti
