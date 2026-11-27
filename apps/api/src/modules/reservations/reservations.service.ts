@@ -4,15 +4,18 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
   CreateReservationSchema,
+  CreateRoomBlockSchema,
   ReservationSchema,
   type CreateReservation,
+  type CreateRoomBlock,
   type DomainEvent,
   type Reservation,
   type ReservationQuerySchema,
+  type RoomBlock,
 } from '@eventos/shared';
 import type { z } from 'zod';
 import type { AuthUser } from '../../common/auth/decorators';
-import { canManageEvent, canOrganize } from '../../common/auth/policies';
+import { canManageEvent, canManageRoomBlocks, canOrganize } from '../../common/auth/policies';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { ZodValidationPipe } from '../../common/zod';
@@ -26,7 +29,6 @@ import { reservationWriteError } from './reservation-errors';
  *
  * TODO(WP-B-20): approve/reject, emit ReservationApproved/Rejected
  * TODO(WP-B-21): změna (PATCH) + alternatives, emit ReservationChanged
- * TODO(WP-B-22): room blocks, detekce zasažených rezervací, emit RoomBlocked
  */
 @Injectable()
 export class ReservationsService {
@@ -145,6 +147,87 @@ export class ReservationsService {
     return outcome.reservation;
   }
 
+  async listBlocks(): Promise<RoomBlock[]> {
+    const rows = await this.prisma.roomBlock.findMany({ orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] });
+    return rows.map(toBlockDto);
+  }
+
+  /** Blokace nic nemění na rezervacích, jen vrátí a oznámí ty, které se s ní překrývají (změnu řeší B-21). */
+  async createBlock(input: CreateRoomBlock, actor: AuthUser) {
+    this.requireBlockManager(actor);
+    const body = new ZodValidationPipe(CreateRoomBlockSchema).transform(input);
+    const outcome = await withResourceLocks(this.prisma, [`room:${body.roomId}`], async (tx) => {
+      if (!(await tx.room.findUnique({ where: { id: body.roomId } })))
+        throw new NotFoundException('Místnost nenalezena.');
+      const startsAt = new Date(body.startsAt);
+      const endsAt = new Date(body.endsAt);
+      const saved = await tx.roomBlock.create({
+        data: { roomId: body.roomId, startsAt, endsAt, reason: body.reason, createdById: actor.id },
+      });
+      const affected = await tx.reservation.findMany({
+        where: {
+          roomId: body.roomId,
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt },
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      const affectedReservationIds = affected.map((row) => row.id);
+      const block = toBlockDto(saved);
+      const audit = await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          actorType: 'USER',
+          entityType: 'RoomBlock',
+          entityId: block.id,
+          action: 'created',
+          changes: { block: { before: null, after: block }, affectedReservationIds },
+        },
+      });
+      const event: DomainEvent<'room.blocked'> = {
+        id: audit.id,
+        name: 'room.blocked',
+        occurredAt: audit.createdAt.toISOString(),
+        payload: {
+          actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+          blockId: block.id,
+          roomId: block.roomId,
+          affectedReservationIds,
+        },
+      };
+      return { id: block.id, affectedReservationIds, event };
+    }).catch(reservationWriteError);
+    this.publish(outcome.event);
+    return { id: outcome.id, affectedReservationIds: outcome.affectedReservationIds };
+  }
+
+  async deleteBlock(id: string, actor: AuthUser): Promise<{ deleted: true }> {
+    this.requireBlockManager(actor);
+    const hint = await this.prisma.roomBlock.findUnique({ where: { id } });
+    if (!hint) throw new NotFoundException('Blokace nenalezena.');
+    await withResourceLocks(this.prisma, [`room:${hint.roomId}`], async (tx) => {
+      const current = await tx.roomBlock.findUnique({ where: { id } });
+      if (!current) return; // už smazáno souběžným požadavkem
+      await tx.roomBlock.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          actorType: 'USER',
+          entityType: 'RoomBlock',
+          entityId: id,
+          action: 'deleted',
+          changes: { block: { before: toBlockDto(current), after: null } },
+        },
+      });
+    }).catch(reservationWriteError);
+    return { deleted: true };
+  }
+
+  private requireBlockManager(actor: AuthUser) {
+    if (!canManageRoomBlocks(actor)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+  }
   private requireOrganizer(actor: AuthUser) {
     if (!canOrganize(actor)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
   }
@@ -244,4 +327,24 @@ function toReservationDto(row: {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     note: row.note,
   });
+}
+
+function toBlockDto(row: {
+  id: string;
+  roomId: string;
+  startsAt: Date;
+  endsAt: Date;
+  reason: string;
+  createdById: string;
+  createdAt: Date;
+}): RoomBlock {
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    reason: row.reason,
+    createdById: row.createdById,
+    createdAt: row.createdAt.toISOString(),
+  };
 }

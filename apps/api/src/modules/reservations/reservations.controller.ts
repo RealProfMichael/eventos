@@ -72,18 +72,21 @@ export class ReservationsController {
 
   @Get('room-blocks')
   listBlocks() {
-    return notImplemented('WP-B-22');
+    return this.reservations.listBlocks();
   }
 
   @Roles('SPACE_MANAGER')
   @Post('room-blocks')
-  createBlock(@Body(new ZodValidationPipe(CreateRoomBlockSchema)) _body: CreateRoomBlock) {
-    return notImplemented('WP-B-22');
+  createBlock(
+    @Body(new ZodValidationPipe(CreateRoomBlockSchema)) body: CreateRoomBlock,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.createBlock(body, user);
   }
 
   @Roles('SPACE_MANAGER')
   @Delete('room-blocks/:id')
-  deleteBlock(@Param('id') _id: string) {
-    return notImplemented('WP-B-22');
+  deleteBlock(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.reservations.deleteBlock(id, user);
   }
 }
