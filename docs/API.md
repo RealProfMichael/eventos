@@ -36,14 +36,20 @@ Rezervační zápisy a seznam (`GET/POST /reservations`, `POST /reservations/{id
 jsou implementované jako závislý přírůstek B-13. Formát request/response se nemění;
 platí HTTP 200 pro seznam a 201 pro create/cancel, 409 pro business konflikt.
 Oprávnění, viditelnost poznámek, atomický audit a zbývající integraci s B-12
-popisuje [návod rezervací](RESERVATIONS.md). Ostatní rezervační operace B-20/B-21/B-22
-zůstávají 501.
+popisuje [návod rezervací](RESERVATIONS.md).
+
+Správce prostor a admin načtou čekající žádosti přes `GET /reservations/approval-queue`.
+Položka obsahuje ID rezervace a místnosti, termín, stav a požadovanou kapacitu.
+`POST /reservations/{id}/approve` a `POST /reservations/{id}/reject` vrací 201
+a uloží rozhodnutí i případný `reason` do auditu. Schválení znovu ověří kapacitu,
+pokrytí a konflikty. Neaktuální žádost nebo kolize vrací 409. Opakování téhož
+rozhodnutí vrátí uložený stav. Změna rezervace a blokace patří B-21 a B-22.
 
 `POST /availability/search` i `POST /availability/check` jsou implementované čtecí operace s HTTP 200. Vyžadují přihlášení. Search přijímá `AvailabilitySearchSchema` a vrací `AvailabilityResponseSchema`, tedy objekt místo původně plánovaného pole. Současně jsou upraveny Swagger, mock i web; budoucí MCP tool musí parsovat tento objekt.
 
 `summary` obsahuje počty před aplikací `limit`: `matchingRooms` odpovídá tvrdým filtrům, `verifiedRooms` má úplné ověřené pokrytí okna, `unverifiedRooms` je rozdíl a `availableRooms` počet skutečně vhodných místností. Položka zahrnuje místnost, celé volné úseky `freeSlots`, zdroj/pokrytí, obsazenost, skóre a důvody. Chybějící `durationMinutes` požaduje celé okno; uvedená délka musí být alespoň 15 minut a vejít se do okna. Pravidla řazení popisuje [návod](ROOM-SEARCH.md).
 
-Check vrací `{ok, conflicts}`; business konflikt má HTTP 200 s `ok=false`, ne transportní chybu. `ignoreReservationId` lze použít jen pro rezervaci spravovanou volajícím; cizí i neexistující ID vrátí 404. Výsledek kontroly není rezervace ani záruka budoucího zápisu. B-13/B-20 musí pod společnými zámky znovu ověřit současná data přes `AvailabilityService.check(input, actor, tx)`; předat sloučený výsledný interval při PATCH. Žádná druhá kontrola konfliktů pro AI.
+Check vrací `{ok, conflicts}`. Business konflikt má HTTP 200 s `ok=false`. Ve veřejném API lze `ignoreReservationId` použít jen pro rezervaci spravovanou volajícím. Cizí i neexistující ID vrátí 404. Vytvoření i schválení používají stejná pravidla dostupnosti pod společnými zámky. Schválení má vlastní kontrolu role a při vyhodnocení vynechá právě zpracovávanou žádost.
 
 ## Akce (WP-B-12)
 

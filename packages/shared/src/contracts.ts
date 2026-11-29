@@ -33,6 +33,7 @@ import {
   CreateReservationSchema,
   ChangeReservationSchema,
   DecideReservationSchema,
+  ReservationApprovalItemSchema,
   CreateRoomBlockSchema,
 } from './schemas/events';
 import { NotificationSchema, AuditLogSchema, AuditQuerySchema } from './schemas/system';
@@ -161,12 +162,18 @@ export const ApiContracts: readonly Contract[] = [
     workPackage: 'B-21',
   },
   { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
+  {
+    method: 'get',
+    path: '/reservations/approval-queue',
+    response: z.array(ReservationApprovalItemSchema),
+    status: 200,
+  },
   ...['approve', 'reject'].map((action) => ({
     method: 'post' as const,
     path: `/reservations/{id}/${action}`,
     request: DecideReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-20',
+    status: 201,
   })),
   {
     method: 'get',

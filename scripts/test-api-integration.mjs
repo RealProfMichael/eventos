@@ -165,12 +165,13 @@ try {
       (await request('/users', { token: session.data.accessToken })).status,
       role === 'ADMIN' ? 501 : 403,
     );
-    // Event writes are implemented; approval/block endpoints still exercise their guarded 501 stubs.
+    const canDecide = role === 'ADMIN' || role === 'SPACE_MANAGER';
     for (const [path, method, body, expected] of [
       ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER' ? 201 : 403],
       ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER' ? 404 : 403],
-      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
-      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/reservations/approval-queue', 'GET', undefined, canDecide ? 200 : 403],
+      ['/reservations/missing/approve', 'POST', {}, canDecide ? 404 : 403],
+      ['/reservations/missing/reject', 'POST', {}, canDecide ? 404 : 403],
       ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
     ]) {
       const response = await request(path, { method, body, token: session.data.accessToken });

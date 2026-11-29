@@ -658,7 +658,7 @@
       "title": "Schvalovací workflow rezervací (UC6)",
       "depends": ["B-13"],
       "desc": "approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/api/src/modules/reservations/"],
       "acceptance": [
         "approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.",
@@ -754,7 +754,7 @@
       "title": "Fronta schvalování (UC6)",
       "depends": ["B-20"],
       "desc": "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/web/src/features/approvals"],
       "acceptance": [
         "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",

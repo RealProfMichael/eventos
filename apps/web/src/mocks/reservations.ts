@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import {
   CreateReservationSchema,
+  DecideReservationSchema,
+  ReservationApprovalItemSchema,
   ReservationQuerySchema,
   ReservationSchema,
   evaluateConflicts,
@@ -16,8 +18,77 @@ const reservations = () => mockEvents.flatMap((event) => event.reservations);
 const error = (status: number, message: string, details?: unknown) =>
   HttpResponse.json({ statusCode: status, message, ...(details ? { details } : {}) }, { status });
 const canOrganize = (role: string) => ['ADMIN', 'ORGANIZER', 'SPACE_MANAGER'].includes(role);
+const canDecide = (role: string) => role === 'ADMIN' || role === 'SPACE_MANAGER';
+
+const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
+  http.post(`*/api/reservations/:id/${action}`, async ({ request, params }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    if (!canDecide(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
+    const parsed = DecideReservationSchema.safeParse(await request.json().catch(() => undefined));
+    if (!parsed.success) return error(400, 'Neplatný vstup');
+    const row = reservations().find((reservation) => reservation.id === params.id);
+    const event = mockEvents.find((item) => item.id === row?.eventId);
+    if (!row || !event) return error(404, 'Rezervace nenalezena.');
+    const status = action === 'approve' ? 'CONFIRMED' : 'REJECTED';
+    const response = () =>
+      HttpResponse.json(
+        ReservationSchema.parse({
+          ...row,
+          note: user.role === 'ADMIN' || event.organizerId === user.id ? row.note : null,
+        }),
+        { status: 201 },
+      );
+    if (row.status === status && row.decidedAt) return response();
+    if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
+    if (row.status !== 'PENDING') return error(409, 'Rozhodnout lze pouze čekající rezervaci.');
+    if (action === 'approve') {
+      if (Date.parse(row.startsAt) <= Date.now()) return error(409, 'Schválit lze pouze budoucí rezervaci.');
+      const registered = event.registrations.filter((item) =>
+        ['REGISTERED', 'ATTENDED'].includes(item.status),
+      ).length;
+      if (registered > (event.capacityLimit ?? event.expectedAttendees))
+        return error(409, 'Limit akce musí pojmout všechny již přihlášené účastníky.');
+      const room = rooms.find((item) => item.id === row.roomId);
+      if (!room) return error(404, 'Místnost nenalezena.');
+      const occupancy = mockOccupancy(room.id, row.startsAt, row.endsAt);
+      const result = evaluateConflicts(
+        room,
+        occupancy.coverage,
+        occupancy.items.filter((item) => item.kind !== 'RESERVATION' || item.refId !== row.id),
+        {
+          ...row,
+          expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered),
+        },
+      );
+      if (!result.ok) return error(409, 'Rezervaci nelze schválit pro daný termín.', result);
+    }
+    row.status = status;
+    row.decidedAt = new Date().toISOString();
+    row.decidedById = user.id;
+    return response();
+  }),
+);
 
 export const reservationHandlers = [
+  ...decisionHandlers,
+  http.get('*/api/reservations/approval-queue', ({ request }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    if (!canDecide(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
+    const rows = mockEvents
+      .filter((event) => event.status === 'DRAFT' || event.status === 'PUBLISHED')
+      .flatMap((event) =>
+        event.reservations
+          .filter((row) => row.status === 'PENDING')
+          .map((row) => ({
+            ...row,
+            requiredCapacity: Math.max(event.expectedAttendees, event.capacityLimit ?? 0),
+          })),
+      )
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
+    return HttpResponse.json(ReservationApprovalItemSchema.array().parse(rows));
+  }),
   http.get('*/api/reservations', ({ request }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();

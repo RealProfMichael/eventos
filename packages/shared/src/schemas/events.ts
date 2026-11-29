@@ -109,7 +109,15 @@ export function validateReservationChange(
   return TimeRangeSchema.parse({ ...current, ...change });
 }
 
-export const DecideReservationSchema = z.object({ reason: z.string().max(1000).optional() });
+export const DecideReservationSchema = z.object({ reason: z.string().max(1000).trim().optional() });
+export type DecideReservation = z.infer<typeof DecideReservationSchema>;
+export const ReservationApprovalItemSchema = ReservationSchema.pick({
+  id: true,
+  roomId: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+}).extend({ status: z.literal('PENDING'), requiredCapacity: z.number().int().positive() });
 
 export const CreateRoomBlockSchema = z
   .object({
