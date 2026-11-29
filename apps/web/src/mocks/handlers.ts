@@ -9,6 +9,7 @@ import { reservationHandlers } from './reservations';
 import { registrationHandlers } from './registrations';
 import { notificationHandlers } from './notifications';
 import { auditHandlers } from './audit';
+import { userHandlers } from './users';
 
 /** Add each feature's contract-backed handlers before the explicit fallback. */
 export const handlers = [
@@ -22,6 +23,7 @@ export const handlers = [
   ...registrationHandlers,
   ...notificationHandlers,
   ...auditHandlers,
+  ...userHandlers,
   http.all('*/api/*', () =>
     HttpResponse.json(
       {

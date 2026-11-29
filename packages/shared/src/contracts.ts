@@ -243,13 +243,13 @@ export const ApiContracts: readonly Contract[] = [
     path: '/notifications/read-all',
     response: NotificationsReadAllResponseSchema,
   },
-  { method: 'get', path: '/users', response: z.array(UserSchema), workPackage: 'B-25' },
+  { method: 'get', path: '/users', response: z.array(UserSchema), status: 200 },
   {
     method: 'patch',
     path: '/users/{id}',
     request: UpdateUserRoleSchema,
     response: UserSchema,
-    workPackage: 'B-25',
+    status: 200,
   },
   {
     method: 'post',

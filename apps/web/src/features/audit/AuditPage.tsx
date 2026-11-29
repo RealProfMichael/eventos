@@ -12,6 +12,7 @@ const entities: Record<string, string> = {
   Reservation: 'Rezervace',
   Registration: 'Přihláška',
   RoomBlock: 'Blokace místnosti',
+  User: 'Uživatel',
 };
 const actions: Record<string, string> = {
   created: 'Vytvořeno',
@@ -23,6 +24,7 @@ const actions: Record<string, string> = {
   approved: 'Schváleno',
   rejected: 'Zamítnuto',
   promoted: 'Přijato z čekací listiny',
+  role_changed: 'Změněna role',
 };
 const actors = { USER: 'Uživatel', AI: 'AI asistent', SYSTEM: 'Systém' };
 const selectClass = 'mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3';

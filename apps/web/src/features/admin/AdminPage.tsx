@@ -16,6 +16,7 @@ import { Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { addCalendarDays } from '../search/search-time';
+import { AdminUserRoles } from './AdminUserRoles';
 
 const labels = { running: 'Probíhá', success: 'Dokončeno', failed: 'Chyba nebo částečný výsledek' };
 
@@ -71,6 +72,7 @@ function StagPanel({ account }: { account: string }) {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader title="Administrace" />
+      <AdminUserRoles account={account} />
       <Card>
         <h2 className="text-lg font-semibold">Aktualizovat katalog a rozvrhy STAG</h2>
         <form onSubmit={submit} className="mt-4 space-y-4">

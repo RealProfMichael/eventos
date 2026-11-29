@@ -21,6 +21,7 @@ import { verifyCalendar } from './calendar-integration.mjs';
 import { verifyRoomBlocks } from './room-blocks-integration.mjs';
 import { verifyNotifications } from './notifications-integration.mjs';
 import { verifyAudit } from './audit-integration.mjs';
+import { verifyUsers } from './users-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -132,6 +133,7 @@ try {
   const shared = requireApi('@eventos/shared');
   await verifyNotifications({ prisma, request, shared, requireApi });
   await verifyAudit({ prisma, request, shared, requireApi });
+  await verifyUsers({ prisma, request, shared });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },
@@ -173,7 +175,7 @@ try {
     assert.equal(shared.UserSchema.parse(me.data).role, role);
     assert.equal(
       (await request('/users', { token: session.data.accessToken })).status,
-      role === 'ADMIN' ? 501 : 403,
+      role === 'ADMIN' ? 200 : 403,
     );
     const canDecide = role === 'ADMIN' || role === 'SPACE_MANAGER';
     for (const [path, method, body, expected] of [
