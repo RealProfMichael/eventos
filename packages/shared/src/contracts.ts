@@ -269,7 +269,7 @@ export const ApiContracts: readonly Contract[] = [
     path: '/audit',
     query: AuditQuerySchema,
     response: z.array(AuditLogSchema),
-    workPackage: 'B-24',
+    status: 200,
   },
   {
     method: 'post',

@@ -146,9 +146,7 @@ export class EventsService {
         },
       });
       const dto = toEventDto(event);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'created',
@@ -189,9 +187,7 @@ export class EventsService {
       const saved = await tx.event.update({ where: { id: event.id }, data });
       const before = toEventDto(event);
       const after = toEventDto(saved);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'updated',
@@ -214,9 +210,7 @@ export class EventsService {
       const before = toEventDto(event);
       const after = toEventDto(saved);
       const changes = fieldChanges(before, after);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'published',
@@ -261,18 +255,14 @@ export class EventsService {
         cancelledReservationIds: { before: [], after: reservations.map((reservation) => reservation.id) },
         cancelledRegistrationIds: { before: [], after: registrations.map((registration) => registration.id) },
       };
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'cancelled',
         changes: jsonChanges(changes),
       });
       for (const reservation of reservations) {
-        await this.audit.record(tx, {
-          actorId: user.id,
-          actorType: 'USER',
+        await this.audit.record(tx, user, {
           entityType: 'Reservation',
           entityId: reservation.id,
           action: 'cancelled',
@@ -280,9 +270,7 @@ export class EventsService {
         });
       }
       for (const registration of registrations) {
-        await this.audit.record(tx, {
-          actorId: user.id,
-          actorType: 'USER',
+        await this.audit.record(tx, user, {
           entityType: 'Registration',
           entityId: registration.id,
           action: 'cancelled',

@@ -56,14 +56,7 @@ export const router = createBrowserRouter([
         ),
       },
       { path: 'notifications', element: <NotificationsPage /> },
-      {
-        path: 'audit',
-        element: (
-          <RequireRole roles={['ORGANIZER', 'SPACE_MANAGER']}>
-            <AuditPage />
-          </RequireRole>
-        ),
-      },
+      { path: 'audit', element: <AuditPage /> },
       {
         path: 'admin',
         element: (

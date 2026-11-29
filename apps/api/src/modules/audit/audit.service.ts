@@ -1,24 +1,83 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { ActorType } from '@eventos/shared';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Prisma, type AuditLog as AuditRow } from '@prisma/client';
+import { AuditLogSchema, type AuditLog, type AuditQuery } from '@eventos/shared';
+import type { AuthUser } from '../../common/auth/decorators';
+import { PrismaService } from '../../common/prisma/prisma.service';
 
-export interface AuditEntry {
-  actorId: string | null;
-  actorType: ActorType;
+export interface AuditChange {
   entityType: string;
   entityId: string;
   action: string;
   changes: Prisma.InputJsonValue;
 }
 
-/**
- * Zápis historie ve stejné transakci jako zdrojová změna.
- * TODO(WP-B-24): GET /audit, zákaz úniku cizí historie a zákaz podvržení actorType hlavičkou.
- * actorType AI smí nastavit jen server při potvrzeném AiAction, ne tento obecný zápis z REST.
- */
+/** Internal server context. HTTP controllers pass only AuthUser from JwtAuthGuard. */
+export type AuditActor = AuthUser | { type: 'SYSTEM' } | { type: 'AI'; userId: string; actionId: string };
+
 @Injectable()
 export class AuditService {
-  record(tx: Prisma.TransactionClient, entry: AuditEntry) {
-    return tx.auditLog.create({ data: entry });
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Await inside the source transaction, never from an EventEmitter listener. */
+  async record(tx: Prisma.TransactionClient, actor: AuditActor, change: AuditChange) {
+    let actorId: string | null;
+    let actorType: 'USER' | 'AI' | 'SYSTEM';
+    if ('id' in actor) {
+      actorId = actor.id;
+      actorType = 'USER';
+    } else if (actor.type === 'SYSTEM') {
+      actorId = null;
+      actorType = 'SYSTEM';
+    } else {
+      // A-21 must mark the confirmed action EXECUTED in this same transaction before recording.
+      // A proposed/cancelled/foreign action cannot label a change as AI.
+      const action = await tx.aiAction.findFirst({
+        where: { id: actor.actionId, userId: actor.userId, status: 'EXECUTED' },
+        select: { id: true },
+      });
+      if (!action) throw new ForbiddenException('AI audit vyžaduje provedenou potvrzenou akci.');
+      actorId = actor.userId;
+      actorType = 'AI';
+    }
+    // Pick fields explicitly: even extra runtime properties cannot override server attribution.
+    return tx.auditLog.create({
+      data: {
+        actorId,
+        actorType,
+        entityType: change.entityType,
+        entityId: change.entityId,
+        action: change.action,
+        changes: change.changes,
+      },
+    });
+  }
+
+  async list(query: AuditQuery, actor: AuthUser): Promise<AuditLog[]> {
+    const filters = [Prisma.sql`TRUE`];
+    if (query.entityType !== undefined) filters.push(Prisma.sql`a."entityType" = ${query.entityType}`);
+    if (query.entityId !== undefined) filters.push(Prisma.sql`a."entityId" = ${query.entityId}`);
+    if (query.actorType !== undefined) filters.push(Prisma.sql`a."actorType"::text = ${query.actorType}`);
+    if (actor.role !== 'ADMIN') {
+      // A single DB statement checks live ownership. Neither actorId nor public visibility grants history.
+      // Unknown/deleted entity types fail closed; only admins can read orphaned history.
+      filters.push(Prisma.sql`(
+        (a."entityType" = 'Event' AND EXISTS (
+          SELECT 1 FROM "Event" e WHERE e.id = a."entityId" AND e."organizerId" = ${actor.id}
+        )) OR
+        (a."entityType" = 'Reservation' AND EXISTS (
+          SELECT 1 FROM "Reservation" r JOIN "Event" e ON e.id = r."eventId"
+          WHERE r.id = a."entityId" AND e."organizerId" = ${actor.id}
+        )) OR
+        (a."entityType" = 'Registration' AND EXISTS (
+          SELECT 1 FROM "Registration" r JOIN "Event" e ON e.id = r."eventId"
+          WHERE r.id = a."entityId" AND (e."organizerId" = ${actor.id} OR r."userId" = ${actor.id})
+        ))
+      )`);
+    }
+    const rows = await this.prisma.$queryRaw<AuditRow[]>(Prisma.sql`
+      SELECT a.* FROM "AuditLog" a WHERE ${Prisma.join(filters, ' AND ')}
+      ORDER BY a."createdAt" DESC, a.id ASC
+    `);
+    return rows.map((row) => AuditLogSchema.parse({ ...row, createdAt: row.createdAt.toISOString() }));
   }
 }

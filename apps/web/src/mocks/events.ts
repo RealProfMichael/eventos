@@ -16,6 +16,7 @@ import { mockUser, rooms } from './data';
 import { mockEvents as events, mockEventRoomBlocks, type StoredEvent } from './event-data';
 import { mockOccupancy } from './occupancy';
 import { mockNotifications, mockNotificationRequests, mockDomainNotification } from './notification-data';
+import { mockAuditLogs, recordMockAudit } from './audit-data';
 
 let sequence = 1;
 
@@ -25,6 +26,7 @@ export function resetMockEvents() {
   mockEventRoomBlocks.length = 0;
   mockNotifications.length = 0;
   mockNotificationRequests.clear();
+  mockAuditLogs.length = 0;
 }
 
 const json = (body: object, status: number) => HttpResponse.json(body, { status });
@@ -245,6 +247,7 @@ export const eventHandlers = [
       registrations: [],
     };
     events.push(event);
+    recordMockAudit(user, 'Event', event.id, 'created', { after: EventSchema.parse(event) });
     return json(EventSchema.parse(event), 201);
   }),
   http.post('*/api/events/:id/publish', ({ request, params }) => {
@@ -259,6 +262,9 @@ export const eventHandlers = [
     }
     const problem = checkEvent(event);
     if (problem) return problem;
+    recordMockAudit(user, 'Event', event.id, 'published', {
+      status: { before: event.status, after: 'PUBLISHED' },
+    });
     event.status = 'PUBLISHED';
     mockDomainNotification(event, 'event.updated', 'Akce změněna');
     event.updatedAt = new Date().toISOString();
@@ -272,17 +278,28 @@ export const eventHandlers = [
     if (!canManage(user, event)) return forbidden();
     if (event.status === 'COMPLETED') return conflict('Dokončenou akci nelze zrušit.');
     if (event.status === 'CANCELLED') return conflict('Akce už je zrušená.');
+    recordMockAudit(user, 'Event', event.id, 'cancelled', {
+      status: { before: event.status, after: 'CANCELLED' },
+    });
     event.status = 'CANCELLED';
     mockDomainNotification(event, 'event.cancelled', 'Akce zrušena');
     event.registrationOpen = false;
     event.updatedAt = new Date().toISOString();
     for (const reservation of event.reservations) {
-      if (reservation.status === 'PENDING' || reservation.status === 'CONFIRMED')
+      if (reservation.status === 'PENDING' || reservation.status === 'CONFIRMED') {
+        recordMockAudit(user, 'Reservation', reservation.id, 'cancelled', {
+          status: { before: reservation.status, after: 'CANCELLED' },
+        });
         reservation.status = 'CANCELLED';
+      }
     }
     for (const registration of event.registrations) {
-      if (registration.status === 'REGISTERED' || registration.status === 'WAITLISTED')
+      if (registration.status === 'REGISTERED' || registration.status === 'WAITLISTED') {
+        recordMockAudit(user, 'Registration', registration.id, 'cancelled', {
+          status: { before: registration.status, after: 'CANCELLED' },
+        });
         registration.status = 'CANCELLED';
+      }
     }
     return json(EventSchema.parse(event), 201);
   }),
@@ -319,8 +336,14 @@ export const eventHandlers = [
       ([key, value]) => value !== event[key as keyof StoredEvent],
     );
     if (!changed) return json(EventSchema.parse(event), 200);
+    const changes = Object.fromEntries(
+      Object.entries(parsed.data)
+        .filter(([key, value]) => value !== event[key as keyof StoredEvent])
+        .map(([key, value]) => [key, { before: event[key as keyof StoredEvent], after: value }]),
+    );
     Object.assign(event, parsed.data, { updatedAt: new Date().toISOString() });
     mockDomainNotification(event, 'event.updated', 'Akce změněna');
+    recordMockAudit(user, 'Event', event.id, 'updated', changes);
     return json(EventSchema.parse(event), 200);
   }),
 ];

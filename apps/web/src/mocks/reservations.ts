@@ -17,12 +17,14 @@ import {
   rankAvailability,
   sameReservationSlot,
   type Reservation,
+  type User,
 } from '@eventos/shared';
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
 import { mockEventRoomBlocks, mockEvents, type StoredEvent } from './event-data';
 import { mockDomainNotification } from './notification-data';
+import { recordMockAudit } from './audit-data';
 
 // Event, reservation, publish and availability handlers all read the same records.
 const reservations = () => mockEvents.flatMap((event) => event.reservations);
@@ -33,8 +35,9 @@ const canOrganize = (role: string) => ['ADMIN', 'ORGANIZER', 'SPACE_MANAGER'].in
 const canDecide = (role: string) => role === 'ADMIN' || role === 'SPACE_MANAGER';
 const isActive = (row: Reservation) => row.status === 'PENDING' || row.status === 'CONFIRMED';
 
-function closeRegistration(event: StoredEvent) {
+function closeRegistration(event: StoredEvent, user: User) {
   if (event.registrationOpen) {
+    recordMockAudit(user, 'Event', event.id, 'updated', { registrationOpen: { before: true, after: false } });
     event.registrationOpen = false;
     event.updatedAt = new Date().toISOString();
   }
@@ -95,7 +98,7 @@ function editable(id: string, request: Request) {
     return { error: error(409, 'Ukončenou akci nelze měnit.') };
   if (!isActive(reservation) || Date.parse(reservation.endsAt) <= Date.now())
     return { error: error(409, 'Změnit lze jen stále platnou rezervaci.') };
-  return { reservation, event };
+  return { reservation, event, user };
 }
 
 const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
@@ -143,9 +146,13 @@ const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
       );
       if (!result.ok) return error(409, 'Rezervaci nelze schválit pro daný termín.', result);
     }
+    const before = { ...row };
     row.status = status;
     row.decidedAt = new Date().toISOString();
     row.decidedById = user.id;
+    recordMockAudit(user, 'Reservation', row.id, action === 'approve' ? 'approved' : 'rejected', {
+      reservation: { before, after: row },
+    });
     mockDomainNotification(
       event,
       action === 'approve' ? 'reservation.approved' : 'reservation.rejected',
@@ -171,7 +178,8 @@ export const reservationHandlers = [
     const current = editable(String(params.id), request);
     if (current.error) return current.error;
     if (!body.success) return error(400, 'Neplatný vstup');
-    const { reservation, event } = current;
+    const { reservation, event, user } = current;
+    const before = { ...reservation };
     if (body.data.expectedSlot && !sameReservationSlot(body.data.expectedSlot, reservation))
       return error(409, 'Rezervace se mezitím změnila. Obnovte údaje a zkuste to znovu.');
     const range = TimeRangeSchema.safeParse({
@@ -207,10 +215,14 @@ export const reservationHandlers = [
         decidedAt: null,
         decidedById: null,
       });
-      if (room.requiresApproval) closeRegistration(event);
+      if (room.requiresApproval) closeRegistration(event, user);
       mockDomainNotification(event, 'reservation.changed', 'Rezervace změněna');
     }
     if (body.data.note !== undefined) reservation.note = body.data.note;
+    if (!sameReservationSlot(before, reservation) || before.note !== reservation.note)
+      recordMockAudit(user, 'Reservation', reservation.id, 'changed', {
+        reservation: { before, after: reservation },
+      });
     return HttpResponse.json(ReservationSchema.parse(reservation));
   }),
   http.get('*/api/room-blocks', ({ request }) => {
@@ -254,13 +266,17 @@ export const reservationHandlers = [
             Date.parse(row.endsAt) > Math.max(Date.parse(startsAt), now),
         );
         if (affected.length) {
-          closeRegistration(event);
+          closeRegistration(event, user);
           mockDomainNotification(event, 'room.blocked', 'Prostor nedostupný');
         }
         return affected.map((row) => row.id);
       })
       .sort();
     mockEventRoomBlocks.push(block);
+    recordMockAudit(user, 'RoomBlock', block.id, 'created', {
+      block: { before: null, after: block },
+      affectedReservationIds,
+    });
     return HttpResponse.json({ id: block.id, affectedReservationIds }, { status: 201 });
   }),
   http.delete('*/api/room-blocks/:id', ({ request, params }) => {
@@ -269,7 +285,8 @@ export const reservationHandlers = [
     if (!canDecide(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
     const index = mockEventRoomBlocks.findIndex((block) => block.id === params.id);
     if (index < 0) return error(404, 'Blokace nenalezena.');
-    mockEventRoomBlocks.splice(index, 1);
+    const [removed] = mockEventRoomBlocks.splice(index, 1);
+    recordMockAudit(user, 'RoomBlock', removed.id, 'deleted', { block: { before: removed, after: null } });
     return HttpResponse.json({ deleted: true });
   }),
   http.get('*/api/reservations/approval-queue', ({ request }) => {
@@ -348,11 +365,17 @@ export const reservationHandlers = [
       note: body.note ?? null,
     });
     if (event.registrationOpen) {
+      recordMockAudit(user, 'Event', event.id, 'updated', {
+        registrationOpen: { before: true, after: false },
+      });
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();
     }
     event.reservations.push(reservation);
     mockDomainNotification(event, 'reservation.created', 'Rezervace vytvořena');
+    recordMockAudit(user, 'Reservation', reservation.id, 'created', {
+      reservation: { before: null, after: reservation },
+    });
     return HttpResponse.json(reservation, { status: 201 });
   }),
   http.post('*/api/reservations/:id/cancel', ({ request, params }) => {
@@ -368,9 +391,16 @@ export const reservationHandlers = [
     if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
     if (reservation.status === 'REJECTED' || Date.parse(reservation.endsAt) <= Date.now())
       return error(409, 'Historickou nebo zamítnutou rezervaci nelze zrušit.');
+    const before = { ...reservation };
     reservation.status = 'CANCELLED';
     mockDomainNotification(event, 'reservation.cancelled', 'Rezervace zrušena');
+    recordMockAudit(user, 'Reservation', reservation.id, 'cancelled', {
+      reservation: { before, after: reservation },
+    });
     if (event.registrationOpen) {
+      recordMockAudit(user, 'Event', event.id, 'updated', {
+        registrationOpen: { before: true, after: false },
+      });
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();
     }

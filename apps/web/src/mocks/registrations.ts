@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import { RegistrationSchema, type Registration } from '@eventos/shared';
+import { RegistrationSchema, type Registration, type User } from '@eventos/shared';
 import { unauthorized } from './auth';
 import { mockUser } from './data';
 import { mockEvents, type StoredEvent } from './event-data';
 import { mockRegistrationNotification } from './notification-data';
+import { recordMockAudit } from './audit-data';
 
 const error = (status: number, message: string) =>
   HttpResponse.json({ statusCode: status, message }, { status });
@@ -19,12 +20,14 @@ function futureReservation(event: StoredEvent) {
     active.length === 1 && active[0].status === 'CONFIRMED' && Date.parse(active[0].startsAt) > Date.now()
   );
 }
-function promote(event: StoredEvent) {
+function promote(event: StoredEvent, actor: User) {
   for (const row of event.registrations
     .filter((row) => row.status === 'WAITLISTED')
     .sort(order)
     .slice(0, Math.max(0, capacity(event) - occupied(event)))) {
+    const before = { ...row };
     row.status = 'REGISTERED';
+    recordMockAudit(actor, 'Registration', row.id, 'promoted', { registration: { before, after: row } });
     mockRegistrationNotification(event, row.userId, 'registration.created');
   }
 }
@@ -60,7 +63,8 @@ export const registrationHandlers = [
     let current = event.registrations.find((row) => row.userId === user.id);
     if (current && current.status !== 'CANCELLED')
       return HttpResponse.json(RegistrationSchema.parse(current), { status: 201 });
-    promote(event);
+    promote(event, user);
+    const before = current ? { ...current } : null;
     const createdAt = new Date(
       event.registrations.reduce(
         (latest, row) => Math.max(latest, Date.parse(row.createdAt) + 1),
@@ -77,6 +81,9 @@ export const registrationHandlers = [
       event.registrations.push(current);
     }
     mockRegistrationNotification(event, current.userId, 'registration.created');
+    recordMockAudit(user, 'Registration', current.id, 'created', {
+      registration: { before, after: current },
+    });
     return HttpResponse.json(RegistrationSchema.parse(current), { status: 201 });
   }),
   http.delete('*/api/events/:eventId/registrations/me', ({ request, params }) => {
@@ -89,9 +96,13 @@ export const registrationHandlers = [
     if (current.status === 'CANCELLED') return HttpResponse.json(RegistrationSchema.parse(current));
     if (event.status !== 'PUBLISHED') return error(409, 'Přihlášky lze měnit jen u publikované akce.');
     if (current.status === 'ATTENDED') return error(409, 'Zaznamenanou účast nelze odhlásit.');
+    const before = { ...current };
     current.status = 'CANCELLED';
     mockRegistrationNotification(event, current.userId, 'registration.cancelled');
-    if (futureReservation(event)) promote(event);
+    recordMockAudit(user, 'Registration', current.id, 'cancelled', {
+      registration: { before, after: current },
+    });
+    if (futureReservation(event)) promote(event, user);
     return HttpResponse.json(RegistrationSchema.parse(current));
   }),
 ];

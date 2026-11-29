@@ -33,6 +33,7 @@ import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
 import { evaluateRoomConflicts } from '../availability/availability.engine';
 import { readReservationAlternatives } from './reservation-alternatives';
+import { AuditService } from '../audit/audit.service';
 import { reservationWriteError } from './reservation-errors';
 import { persistDomainNotifications } from '../notifications/notification-writer';
 
@@ -52,6 +53,7 @@ export class ReservationsService {
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
     private readonly events: EventEmitter2,
+    private readonly auditService: AuditService,
   ) {}
 
   async list(query: z.infer<typeof ReservationQuerySchema>, actor: AuthUser): Promise<Reservation[]> {
@@ -395,15 +397,11 @@ export class ReservationsService {
           for (const event of affectedEvents.values()) await this.closeRegistration(tx, event, actor);
           const affectedReservationIds = affected.map(({ id }) => id);
           const block = toBlockDto(saved);
-          const audit = await tx.auditLog.create({
-            data: {
-              actorId: actor.id,
-              actorType: 'USER',
-              entityType: 'RoomBlock',
-              entityId: block.id,
-              action: 'created',
-              changes: { block: { before: null, after: block }, affectedReservationIds },
-            },
+          const audit = await this.auditService.record(tx, actor, {
+            entityType: 'RoomBlock',
+            entityId: block.id,
+            action: 'created',
+            changes: { block: { before: null, after: block }, affectedReservationIds },
           });
           const event: DomainEvent<'room.blocked'> = {
             id: audit.id,
@@ -436,15 +434,11 @@ export class ReservationsService {
       const current = await tx.roomBlock.findUnique({ where: { id } });
       if (!current) return; // už smazáno souběžným požadavkem
       await tx.roomBlock.delete({ where: { id } });
-      await tx.auditLog.create({
-        data: {
-          actorId: actor.id,
-          actorType: 'USER',
-          entityType: 'RoomBlock',
-          entityId: id,
-          action: 'deleted',
-          changes: { block: { before: toBlockDto(current), after: null } },
-        },
+      await this.auditService.record(tx, actor, {
+        entityType: 'RoomBlock',
+        entityId: id,
+        action: 'deleted',
+        changes: { block: { before: toBlockDto(current), after: null } },
       });
     }).catch(reservationWriteError);
     return { deleted: true };
@@ -469,15 +463,11 @@ export class ReservationsService {
   ) {
     if (!event.registrationOpen) return;
     await tx.event.update({ where: { id: event.id }, data: { registrationOpen: false } });
-    await tx.auditLog.create({
-      data: {
-        actorId: actor.id,
-        actorType: 'USER',
-        entityType: 'Event',
-        entityId: event.id,
-        action: 'updated',
-        changes: { registrationOpen: { before: true, after: false } },
-      },
+    await this.auditService.record(tx, actor, {
+      entityType: 'Event',
+      entityId: event.id,
+      action: 'updated',
+      changes: { registrationOpen: { before: true, after: false } },
     });
   }
 
@@ -493,15 +483,11 @@ export class ReservationsService {
       reservation: { before, after },
       ...(reason ? { reason: { before: null, after: reason } } : {}),
     };
-    const audit = await tx.auditLog.create({
-      data: {
-        actorId: actor.id,
-        actorType: 'USER',
-        entityType: 'Reservation',
-        entityId: after.id,
-        action,
-        changes,
-      },
+    const audit = await this.auditService.record(tx, actor, {
+      entityType: 'Reservation',
+      entityId: after.id,
+      action,
+      changes,
     });
     const message: ReservationMessage = {
       id: audit.id,

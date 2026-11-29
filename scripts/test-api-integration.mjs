@@ -20,6 +20,7 @@ import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
 import { verifyRoomBlocks } from './room-blocks-integration.mjs';
 import { verifyNotifications } from './notifications-integration.mjs';
+import { verifyAudit } from './audit-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -130,6 +131,7 @@ try {
   }
   const shared = requireApi('@eventos/shared');
   await verifyNotifications({ prisma, request, shared, requireApi });
+  await verifyAudit({ prisma, request, shared, requireApi });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },

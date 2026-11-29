@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../common/prisma/prisma.service';
 import type { AvailabilityService } from '../availability/availability.service';
 import { ReservationsService } from './reservations.service';
+import { AuditService } from '../audit/audit.service';
 
 const actor = { id: 'owner', name: 'Owner', email: 'owner@example.test', role: 'ORGANIZER' as const };
 function fixture(failAudit = false) {
@@ -68,7 +69,7 @@ function fixture(failAudit = false) {
     check: vi.fn().mockResolvedValue({ ok: true, conflicts: [] }),
   } as unknown as AvailabilityService;
   const bus = new EventEmitter2();
-  const service = new ReservationsService(prisma, availability, bus);
+  const service = new ReservationsService(prisma, availability, bus, new AuditService(prisma));
   return {
     service,
     bus,

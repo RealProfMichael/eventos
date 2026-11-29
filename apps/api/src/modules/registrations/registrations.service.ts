@@ -139,9 +139,7 @@ export class RegistrationsService {
     after: RegistrationRow,
     actor: AuthUser,
   ): Promise<RegistrationEvent> {
-    const log = await this.audit.record(tx, {
-      actorId: actor.id,
-      actorType: 'USER',
+    const log = await this.audit.record(tx, actor, {
       entityType: 'Registration',
       entityId: after.id,
       action,

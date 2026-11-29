@@ -2,6 +2,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { AvailabilityService } from '../availability/availability.service';
 import { ReservationsService } from './reservations.service';
 
@@ -54,7 +55,12 @@ function fixture(roomExists = true) {
     $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
   } as unknown as PrismaService;
   const events = new EventEmitter2();
-  const service = new ReservationsService(prisma, {} as AvailabilityService, events);
+  const service = new ReservationsService(
+    prisma,
+    {} as AvailabilityService,
+    events,
+    new AuditService(prisma),
+  );
   return { tx, events, service };
 }
 

@@ -29,6 +29,6 @@ export const navItems: NavItem[] = [
   { to: '/rooms', label: 'Budovy a místnosti', icon: Building2 },
   { to: '/approvals', label: 'Schvalování', icon: CheckSquare, roles: ['SPACE_MANAGER'] },
   { to: '/notifications', label: 'Notifikace', icon: Bell },
-  { to: '/audit', label: 'Historie změn', icon: History, roles: ['ORGANIZER', 'SPACE_MANAGER'] },
+  { to: '/audit', label: 'Historie změn', icon: History },
   { to: '/admin', label: 'Administrace', icon: Settings, roles: ['ADMIN'] },
 ];
