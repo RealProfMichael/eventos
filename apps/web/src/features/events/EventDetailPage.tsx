@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EventDetailSchema, RoomSchema, formatPrague } from '@eventos/shared';
 import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -12,6 +12,7 @@ import { EventRegistration } from './EventRegistration';
 export function EventDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: ['events', 'detail', user?.id, user?.role, id],
     queryFn: async () => EventDetailSchema.parse(await api.get(`/events/${encodeURIComponent(id!)}`)),
@@ -25,6 +26,26 @@ export function EventDetailPage() {
     retry: false,
   });
   const event = detail.data;
+  const manage = useMutation({
+    mutationFn: (action: 'publish' | 'open' | 'close') => {
+      const path = `/events/${encodeURIComponent(id!)}`;
+      return action === 'publish'
+        ? api.post(`${path}/publish`)
+        : api.patch(path, { registrationOpen: action === 'open' });
+    },
+    onSuccess: () =>
+      Promise.all(
+        [['events'], ['dashboard'], ['calendar']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+  const canManage =
+    user?.role === 'ADMIN' ||
+    (event?.organizerId === user?.id && (user?.role === 'ORGANIZER' || user?.role === 'SPACE_MANAGER'));
+  const hasFutureReservation = event?.reservations.some(
+    (row) => row.status === 'CONFIRMED' && Date.parse(row.startsAt) > Date.now(),
+  );
   return (
     <div className="space-y-5 [&_h1]:break-words">
       <Link to="/events" className="inline-block text-sm text-brand-700 underline">
@@ -53,6 +74,24 @@ export function EventDetailPage() {
               <Badge>{eventLabels[event.status]}</Badge>
               <Badge>{event.visibility === 'PUBLIC' ? 'Veřejná pro přihlášené členy' : 'Interní'}</Badge>
             </div>
+            {canManage && (
+              <div className="space-y-2">
+                {event.status === 'DRAFT' && hasFutureReservation && (
+                  <Button disabled={manage.isPending} onClick={() => manage.mutate('publish')}>
+                    Zveřejnit akci
+                  </Button>
+                )}
+                {event.status === 'PUBLISHED' && (event.registrationOpen || hasFutureReservation) && (
+                  <Button
+                    disabled={manage.isPending}
+                    onClick={() => manage.mutate(event.registrationOpen ? 'close' : 'open')}
+                  >
+                    {event.registrationOpen ? 'Uzavřít přihlašování' : 'Otevřít přihlašování'}
+                  </Button>
+                )}
+                {manage.isError && <p role="alert">{manage.error.message}</p>}
+              </div>
+            )}
             {event.status === 'CANCELLED' && (
               <p role="status" className="rounded-lg bg-rose-50 p-4 text-rose-900">
                 Akce je zrušená. Zobrazené rezervace jsou její historie, nikoli nabídka volného termínu.

@@ -104,6 +104,30 @@ function Participation() {
   return detail.data ? <EventRegistration event={detail.data} available /> : <p>Čekám na detail</p>;
 }
 
+describe('event publication controls', () => {
+  it('lets an organizer publish a reserved event and open or close registration', async () => {
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    const record = event({ status: 'DRAFT', registrationOpen: false });
+    mount(<EventDetailPage />, '/events/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Zveřejnit akci' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Otevřít přihlašování' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Uzavřít přihlašování' }));
+    await screen.findByRole('button', { name: 'Otevřít přihlašování' });
+    expect(record.status).toBe('PUBLISHED');
+    expect(record.registrationOpen).toBe(false);
+  });
+
+  it('does not offer publication while the reservation awaits approval', async () => {
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    event({ status: 'DRAFT', registrationOpen: false, reservations: [booking({ status: 'PENDING' })] });
+    mount(<EventDetailPage />, '/events/e1');
+    await screen.findByRole('heading', { name: 'Workshop Gitu' });
+    expect(screen.queryByRole('button', { name: 'Zveřejnit akci' })).toBeNull();
+  });
+});
+
 describe('event list and actual shared mock read endpoints', () => {
   it('loads visible events, applies q/status/mine and resets pagination without exposing foreign drafts', async () => {
     auth.id = 'organizer';
