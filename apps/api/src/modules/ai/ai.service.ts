@@ -1,6 +1,9 @@
 import { Inject, Injectable, ServiceUnavailableException, type OnModuleDestroy } from '@nestjs/common';
-import { runReadAssistant } from '@eventos/ai-core';
-import type { AiChatRequest, AiStreamEvent } from '@eventos/shared';
+import { AssistantError, runReadAssistant, type ReadTools } from '@eventos/ai-core';
+import { CreateEventSchema, type AiChatRequest, type AiStreamEvent } from '@eventos/shared';
+import type { AuthUser } from '../../common/auth/decorators';
+import { canOrganize } from '../../common/auth/policies';
+import { AiDraftActions } from './ai-draft-actions';
 import { AI_RUNTIME, type AiRuntime } from './ai.config';
 import { AiConversations } from './ai-conversations';
 import { connectHttpReadTools } from './mcp-http-tools';
@@ -13,6 +16,7 @@ export class AiService implements OnModuleDestroy {
   constructor(
     @Inject(AI_RUNTIME) private readonly runtime: AiRuntime,
     private readonly conversations: AiConversations,
+    private readonly drafts: AiDraftActions,
   ) {}
 
   prepare(userId: string, body: AiChatRequest): ConversationHandle {
@@ -25,6 +29,7 @@ export class AiService implements OnModuleDestroy {
 
   async chat(
     handle: ConversationHandle,
+    user: AuthUser,
     token: string,
     body: AiChatRequest,
     signal: AbortSignal,
@@ -41,17 +46,67 @@ export class AiService implements OnModuleDestroy {
     try {
       abort.throwIfAborted();
       mcp = await connectHttpReadTools(this.runtime.config.mcpUrl, token, abort);
+      const allowDraftProposal = this.drafts.enabled && canOrganize(user);
+      const readTools = mcp.tools;
+      let proposed = false;
+      const tools: ReadTools = {
+        list: async (signal) => {
+          const available = await readTools.list(signal);
+          if (!allowDraftProposal) return available;
+          return [
+            ...available,
+            {
+              name: 'propose_event_draft',
+              description:
+                'Připraví návrh konceptu jen na výslovnou žádost uživatele. Akce vznikne až po potvrzení.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  expectedAttendees: { type: 'integer', minimum: 1 },
+                },
+                required: ['title', 'expectedAttendees'],
+                additionalProperties: false,
+              },
+            },
+          ];
+        },
+        call: async (call, signal) => {
+          if (call.name !== 'propose_event_draft') return readTools.call(call, signal);
+          signal.throwIfAborted();
+          if (!allowDraftProposal || proposed) throw new AssistantError('TOOL_NOT_ALLOWED');
+          const parsed = CreateEventSchema.safeParse({
+            title: call.args.title,
+            description: call.args.description,
+            expectedAttendees: call.args.expectedAttendees,
+            visibility: 'PUBLIC',
+            registrationOpen: false,
+          });
+          if (!parsed.success) throw new AssistantError('TOOL_INVALID_ARGUMENTS');
+          proposed = true;
+          const action = await this.drafts.propose(user, parsed.data);
+          await emit({ type: 'action', action }, signal);
+          return { status: 'PROPOSED', requiresHumanConfirmation: true };
+        },
+      };
       const result = await runReadAssistant({
         message: body.message,
         provider: this.runtime.createProvider(),
-        tools: mcp.tools,
+        tools,
+        allowDraftProposal,
         signal: abort,
         limits: this.runtime.config,
         history: handle.history,
         now: new Date(),
         systemSuffix:
-          '\nPro převod upřesněného místního termínu použij resolve_local_time; jeho startsAt/endsAt potom předej do nástroje dostupnosti. Historie rozhovoru není aktuální důkaz volného termínu; dostupnost vždy znovu ověř nástrojem.',
-        onEvent: (event) => emit(event, abort),
+          '\nPro převod upřesněného místního termínu použij resolve_local_time; jeho startsAt/endsAt potom předej do nástroje dostupnosti. Historie rozhovoru není aktuální důkaz volného termínu; dostupnost vždy znovu ověř nástrojem.' +
+          (allowDraftProposal
+            ? '\nJediná možnost pro koncept je propose_event_draft: na výslovnou žádost a se zadaným názvem a počtem účastníků předlož návrh, který nic nezveřejní, nezarezervuje ani nevytvoří. Sděl, že uživatel musí potvrdit v kartě.'
+            : ''),
+        onEvent: async (event) => {
+          if (event.type !== 'tool' || event.name !== 'propose_event_draft') await emit(event, abort);
+        },
       });
       abort.throwIfAborted();
       handle.release({ message: body.message, answer: result.text });

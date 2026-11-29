@@ -116,6 +116,18 @@ export function EventDetailPage() {
                 <Card>
                   <h2 className="text-lg font-semibold">Termín a místnost</h2>
                   <p className="mt-1 text-sm text-slate-500">Časy jsou uvedené pro Prahu.</p>
+                  {canManage &&
+                    event.status === 'DRAFT' &&
+                    !event.reservations.some(
+                      (item) => item.status === 'PENDING' || item.status === 'CONFIRMED',
+                    ) && (
+                      <Link
+                        className="mt-3 inline-block text-sm font-medium text-brand-700 underline"
+                        to={`/events/new?draft=${encodeURIComponent(event.id)}`}
+                      >
+                        Naplánovat termín a místnost
+                      </Link>
+                    )}
                   {event.reservations.length === 0 ? (
                     <p className="mt-3">Akce zatím nemá rezervovanou místnost ani potvrzený termín.</p>
                   ) : (

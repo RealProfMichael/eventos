@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AiChatRequestSchema, type AiStreamEvent } from '@eventos/shared';
+import { AiChatRequestSchema, type AiAction, type AiStreamEvent } from '@eventos/shared';
 import { ApiError, tokenStorage } from '@/lib/api';
 import { streamAiChat, type ChatTransport } from './chat-stream';
 
@@ -14,7 +14,7 @@ export interface ChatMessage {
   tools: ChatToolResult[];
   outcome?: 'streaming' | 'complete' | 'error' | 'cancelled';
   error?: string;
-  hasAction?: boolean;
+  action?: AiAction;
 }
 
 /** One mounted user session. No token, transcript or conversation ID is persisted. */
@@ -79,7 +79,7 @@ export function useAiChat(transport: ChatTransport = streamAiChat) {
           update((message) => ({ ...message, error: event.message }));
           break;
         case 'action':
-          update((message) => ({ ...message, hasAction: true }));
+          update((message) => ({ ...message, action: event.action }));
           break;
         case 'done':
           conversation.current = event.conversationId;

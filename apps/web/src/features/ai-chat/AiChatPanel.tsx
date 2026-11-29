@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { useAiChat } from './useAiChat';
 import { ChatToolResultView } from './ChatToolResult';
+import { DraftProposalCard } from './DraftProposalCard';
 
 /** Keyed by the authenticated owner: switching accounts cannot retain another user's transcript. */
 export function AiChatPanel({ onClose }: { onClose: () => void }) {
@@ -113,11 +114,7 @@ function ChatSession({ onClose }: { onClose: () => void }) {
             {message.tools.map((tool, i) => (
               <ChatToolResultView key={`${tool.name}/${i}`} tool={tool} />
             ))}
-            {message.hasAction && (
-              <p className="rounded bg-amber-50 p-2 text-amber-900">
-                Potvrzení navržené akce zatím není v tomto panelu dostupné.
-              </p>
-            )}
+            {message.action && <DraftProposalCard key={message.action.id} proposal={message.action} />}
             {message.error && (
               <p role="alert" className="break-words text-red-700">
                 {message.error}

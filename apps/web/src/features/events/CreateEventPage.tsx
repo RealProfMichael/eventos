@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   AvailabilityResponseSchema,
   AvailabilitySearchSchema,
   BuildingSchema,
   ConflictCheckResultSchema,
   CreateEventSchema,
+  EventDetailSchema,
   RoomSelectionSchema,
   RoomSchema,
   OccupancyResponseSchema,
@@ -22,6 +23,7 @@ import {
   type Reservation,
 } from '@eventos/shared';
 import { Button } from '@/components/ui/button';
+import { ErrorState, LoadingState } from '@/components/states';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api, tokenStorage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -34,17 +36,55 @@ const steps = ['Detaily', 'Čas', 'Místnost', 'Souhrn'];
 
 export function CreateEventPage() {
   const { user, hasRole } = useAuth();
-  if (!user || !hasRole('ORGANIZER', 'SPACE_MANAGER'))
-    return <p role="alert">Pro vytvoření akce nemáte oprávnění.</p>;
+  const [parameters] = useSearchParams();
+  const draftId = parameters.get('draft');
+  const allowed = !!user && hasRole('ORGANIZER', 'SPACE_MANAGER');
+  const draft = useQuery({
+    queryKey: ['draft-for-reservation', user?.id, user?.role, draftId],
+    queryFn: async () => EventDetailSchema.parse(await api.get(`/events/${encodeURIComponent(draftId!)}`)),
+    enabled: allowed && !!draftId,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  if (!user || !allowed) return <p role="alert">Pro vytvoření akce nemáte oprávnění.</p>;
+  if (draftId) {
+    if (draft.isPending) return <LoadingState label="Načítám uložený koncept…" />;
+    if (draft.isError) return <ErrorState error={draft.error} onRetry={() => void draft.refetch()} />;
+    if (
+      draft.data.status !== 'DRAFT' ||
+      (user.role !== 'ADMIN' && draft.data.organizerId !== user.id) ||
+      draft.data.reservations.some((item) => item.status === 'PENDING' || item.status === 'CONFIRMED')
+    )
+      return (
+        <div className="space-y-2">
+          <p role="alert">Tímto průvodcem lze naplánovat pouze vlastní koncept bez aktivní rezervace.</p>
+          <Link className="text-brand-700 underline" to={`/events/${encodeURIComponent(draftId)}`}>
+            Otevřít detail akce
+          </Link>
+        </div>
+      );
+    return <CreateEventWizard key={`${user.id}:${user.role}:${draftId}`} existing={draft.data} />;
+  }
   return <CreateEventWizard key={`${user.id}:${user.role}`} />;
 }
 
-function CreateEventWizard() {
+function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
   const { state } = useLocation();
   const queryClient = useQueryClient();
   const [defaults] = useState(() => {
     const handoff = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
-    return wizardDefaults(handoff.success ? handoff.data : undefined);
+    const defaults = wizardDefaults(handoff.success ? handoff.data : undefined);
+    return existing
+      ? {
+          ...defaults,
+          title: existing.title,
+          description: existing.description ?? '',
+          visibility: existing.visibility,
+          expectedAttendees: existing.expectedAttendees,
+          capacityLimit: existing.capacityLimit ?? undefined,
+        }
+      : defaults;
   });
   const {
     register,
@@ -62,13 +102,13 @@ function CreateEventWizard() {
   const [check, setCheck] = useState<ConflictCheckResult | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
-  const [savedEvent, setSavedEvent] = useState<CatalogEvent | null>(null);
+  const [savedEvent, setSavedEvent] = useState<CatalogEvent | null>(existing ?? null);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [reviewRoom, setReviewRoom] = useState<AvailabilityResult | null>(null);
   const [uncertainCreate, setUncertainCreate] = useState(false);
   const mounted = useRef(true),
     inFlight = useRef(false);
-  const savedRef = useRef<CatalogEvent | null>(null);
+  const savedRef = useRef<CatalogEvent | null>(existing ?? null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     mounted.current = true;
@@ -276,7 +316,7 @@ function CreateEventWizard() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-12">
       <PageHeader
-        title="Nová akce"
+        title={existing ? 'Naplánovat uložený koncept' : 'Nová akce'}
         description="Připravte koncept akce a rezervujte jednu místnost. Časy zadávejte v časovém pásmu Praha."
       />
       {import.meta.env.VITE_USE_MOCKS === 'true' && (

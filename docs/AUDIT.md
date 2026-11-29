@@ -35,7 +35,7 @@ Interní AI kontext `{ type: 'AI', userId, actionId }` je přijímán jen tehdy,
 když transakce vidí odpovídající `AiAction` vlastníka ve stavu `EXECUTED`.
 Potvrzovací služba A-21 musí před zápisem znovu ověřit vlastníka, oprávnění,
 stav a expiraci návrhu i doménové podmínky; změnu, přechod do `EXECUTED`
-a audit provést v jedné transakci. Její HTTP endpoint zůstává samostatný A-21.
+a audit provést v jedné transakci. Potvrzení návrhu konceptu se řídí těmito pravidly.
 Pouhý návrh, chybný vlastník, zrušený nebo neprovedený návrh nevytvoří AI audit.
 
 Typovaný frontend klient je `apps/web/src/lib/audit.ts`. MSW používá stejný

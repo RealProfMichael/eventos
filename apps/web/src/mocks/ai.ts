@@ -7,6 +7,14 @@ const conversations = new Map<string, { userId: string; expiresAt: number }>();
 
 /** Contract fixture, not a live model. Never falls through to real AI. */
 export const aiHandlers = [
+  // The offline chat fixture does not create proposals.
+  ...['confirm', 'cancel'].map((action) =>
+    http.post(`*/api/ai/actions/:id/${action}`, ({ request }) =>
+      mockUser(request)
+        ? HttpResponse.json({ statusCode: 404, message: 'Návrh nebyl nalezen.' }, { status: 404 })
+        : unauthorized(),
+    ),
+  ),
   http.post('*/api/ai/chat', async ({ request }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();

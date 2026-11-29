@@ -19,6 +19,8 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
   const failures = [];
   const prompts = [];
   let cancelled = false;
+  const proposals = [];
+  const drafts = [];
   const counts = () =>
     Promise.all([
       prisma.event.count(),
@@ -99,7 +101,11 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
           [{ functionCall: { id: 'call-1', name, args }, thoughtSignature: 'controlled-signature' }],
           'STOP',
         );
-      if (message.includes('ZAPIS')) call('create_event', {});
+      if (message.includes('NAVRH')) {
+        if (!reply)
+          call('propose_event_draft', { title: 'Ověření konceptu asistenta', expectedAttendees: 12 });
+        else send([{ text: 'Koncept čeká na potvrzení v kartě.' }], 'STOP');
+      } else if (message.includes('ZAPIS')) call('create_event', {});
       else if (message.includes('LIMIT')) call('list_buildings', {});
       else if (!reply && message.includes('PRAZDNE')) call('find_available_rooms', uncoveredArgs);
       else if (!reply && message.includes('CAS'))
@@ -147,6 +153,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
         AI_PROVIDER: 'google',
         AI_MODEL: 'gemini-test',
         GOOGLE_GENERATIVE_AI_API_KEY: 'controlled-http-key',
+        AI_DRAFT_PROPOSALS_ENABLED: 'true',
         MCP_URL: `http://127.0.0.1:${mcp.address().port}/mcp`,
         AI_HTTP_TEST_PROVIDER_URL: `http://127.0.0.1:${fixture.address().port}`,
       },
@@ -291,9 +298,66 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     await new Promise((done) => setTimeout(done, 100));
     assert(!(await collect({ message: 'po přerušení budovy' })).some((event) => event.type === 'error'));
     assert.deepEqual(await counts(), before, 'Read assistant must not mutate business tables');
+    const decide = async (id, action, bearer = token) => {
+      const response = await fetch(`${aiBase}/ai/actions/${id}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${bearer}` },
+      });
+      return { status: response.status, data: await response.json() };
+    };
+    let draftConversation;
+    const propose = async () => {
+      const events = await collect({
+        message: 'NAVRH konceptu pro 12 lidí',
+        conversationId: draftConversation,
+      });
+      assert(!events.some((event) => event.type === 'error'));
+      draftConversation = events.at(-1).conversationId;
+      const action = events.find((event) => event.type === 'action')?.action;
+      assert(action);
+      proposals.push(action.id);
+      assert.equal(action.status, 'PROPOSED');
+      return action;
+    };
+    const denied = await collect({ message: 'NAVRH konceptu pro 12 lidí' }, member.data.accessToken);
+    assert(denied.some((event) => event.type === 'error'));
+    assert(!denied.some((event) => event.type === 'action'));
+    const pending = await propose();
+    assert.equal(await prisma.event.count(), before[0]);
+    assert.equal((await decide(pending.id, 'confirm', member.data.accessToken)).status, 404);
+    const [first, replay] = await Promise.all([decide(pending.id, 'confirm'), decide(pending.id, 'confirm')]);
+    assert.equal(first.status, 200, JSON.stringify(first.data));
+    assert.equal(replay.status, 200, JSON.stringify(replay.data));
+    const saved = shared.AiActionSchema.parse(first.data);
+    assert.equal(saved.status, 'EXECUTED');
+    const eventId = saved.result.eventId;
+    drafts.push(eventId);
+    assert.deepEqual(saved, shared.AiActionSchema.parse(replay.data));
+    const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
+    assert.equal(event.status, 'DRAFT');
+    assert.equal(event.registrationOpen, false);
+    assert.equal(await prisma.event.count(), before[0] + 1);
+    const logs = await prisma.auditLog.findMany({ where: { entityId: event.id } });
+    assert.deepEqual(
+      logs.map(({ actorId, actorType }) => [actorId, actorType]),
+      [[event.organizerId, 'AI']],
+    );
+    const withdrawn = await propose();
+    assert.equal((await decide(withdrawn.id, 'cancel')).data.status, 'CANCELLED');
+    assert.equal((await decide(withdrawn.id, 'confirm')).data.status, 'CANCELLED');
+    const expired = await propose();
+    await prisma.aiAction.update({
+      where: { id: expired.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal((await decide(expired.id, 'confirm')).data.status, 'EXPIRED');
+    assert.equal(await prisma.event.count(), before[0] + 1);
     assert.deepEqual(failures, []);
     console.log(
       'AI HTTP integration OK: real MCP/REST/DB, SSE, local time, coverage, identity isolation, history, no writes, limits and cancellation. Provider is controlled, not live Gemini.',
+    );
+    console.log(
+      'AI koncept OK: controlled Gemini protocol, role and owner guards, no event before confirmation, idempotent parallel confirmation, cancellation, expiry and authenticated AI audit.',
     );
   } finally {
     child.kill();
@@ -304,6 +368,9 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     mcp.closeAllConnections();
     fixture.closeAllConnections();
     await Promise.all([new Promise((done) => mcp.close(done)), new Promise((done) => fixture.close(done))]);
+    await prisma.auditLog.deleteMany({ where: { entityId: { in: drafts } } });
+    await prisma.event.deleteMany({ where: { id: { in: drafts } } });
+    await prisma.aiAction.deleteMany({ where: { id: { in: proposals } } });
     await prisma.room.deleteMany({ where: { buildingId: building.id } });
     await prisma.building.delete({ where: { id: building.id } });
   }

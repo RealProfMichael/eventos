@@ -279,8 +279,8 @@ export const ApiContracts: readonly Contract[] = [
     streaming: true,
     status: 200,
   },
-  { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, workPackage: 'A-21' },
-  { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, workPackage: 'A-21' },
+  { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, status: 200 },
+  { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, status: 200 },
   {
     method: 'post',
     path: '/events/{id}/notify',

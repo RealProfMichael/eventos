@@ -29,7 +29,7 @@ import { canManageEvent, canOrganize, canReadEvent } from '../../common/auth/pol
 import type { AuthUser } from '../../common/auth/decorators';
 import { lockResources, withResourceLocks } from '../../common/prisma/resource-locks';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, type AuditActor } from '../audit/audit.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { persistDomainNotifications } from '../notifications/notification-writer';
 
@@ -131,29 +131,36 @@ export class EventsService {
   }
 
   async create(input: CreateEvent, user: AuthUser): Promise<Event> {
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, input, user));
+  }
+
+  async createInTransaction(
+    tx: Prisma.TransactionClient,
+    input: CreateEvent,
+    user: AuthUser,
+    actor: AuditActor = user,
+  ): Promise<Event> {
     if (!canOrganize(user)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
-    return this.prisma.$transaction(async (tx) => {
-      const event = await tx.event.create({
-        data: {
-          title: input.title,
-          description: input.description ?? null,
-          organizerId: user.id,
-          status: 'DRAFT',
-          visibility: input.visibility,
-          expectedAttendees: input.expectedAttendees,
-          capacityLimit: input.capacityLimit ?? null,
-          registrationOpen: input.registrationOpen,
-        },
-      });
-      const dto = toEventDto(event);
-      await this.audit.record(tx, user, {
-        entityType: 'Event',
-        entityId: event.id,
-        action: 'created',
-        changes: jsonChanges({ after: dto }),
-      });
-      return dto;
+    const event = await tx.event.create({
+      data: {
+        title: input.title,
+        description: input.description ?? null,
+        organizerId: user.id,
+        status: 'DRAFT',
+        visibility: input.visibility,
+        expectedAttendees: input.expectedAttendees,
+        capacityLimit: input.capacityLimit ?? null,
+        registrationOpen: input.registrationOpen,
+      },
     });
+    const dto = toEventDto(event);
+    await this.audit.record(tx, actor, {
+      entityType: 'Event',
+      entityId: event.id,
+      action: 'created',
+      changes: jsonChanges({ after: dto }),
+    });
+    return dto;
   }
 
   async update(id: string, input: UpdateEvent, user: AuthUser): Promise<Event> {

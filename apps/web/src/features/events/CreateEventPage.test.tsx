@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { EventSchema } from '@eventos/shared';
 import { handlers } from '@/mocks/handlers';
 import { rooms, users } from '@/mocks/data';
 import { mockEvents } from '@/mocks/event-data';
@@ -46,11 +47,15 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function mount() {
+function mount(draftId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: '/events/new', state: { selection } }]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/events/new', search: draftId ? `?draft=${draftId}` : '', state: { selection } },
+        ]}
+      >
         <CreateEventPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -73,6 +78,30 @@ async function summary(capacityLimit?: number) {
 }
 
 describe('create event wizard through real HTTP mocks', () => {
+  it('books a room for an existing draft without creating a duplicate event', async () => {
+    const draft = EventSchema.parse(
+      await api.post('/events', {
+        title: 'Koncept od asistenta',
+        expectedAttendees: 10,
+      }),
+    );
+    mount(draft.id);
+    const user = userEvent.setup();
+    const name = (await screen.findByLabelText('Název akce')) as HTMLInputElement;
+    expect(name.value).toBe(draft.title);
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByRole('radio', { name: /J3/ });
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Pokračovat' }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByText('Kontrola konfliktů prošla.');
+    await user.click(screen.getByRole('button', { name: 'Dokončit rezervaci konceptu' }));
+    await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
+    expect(mockEvents).toHaveLength(1);
+    expect(reservations()[0].eventId).toBe(draft.id);
+  });
   it('revalidates a handed-off room even when it is outside the search result page', async () => {
     server.use(
       http.post('*/api/availability/search', () =>
