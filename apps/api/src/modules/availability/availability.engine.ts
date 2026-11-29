@@ -4,7 +4,6 @@ import {
   compareAvailability,
   evaluateConflicts,
   rankAvailability,
-  scheduleCoverage,
   type AvailabilityResponse,
   type AvailabilitySearch,
   type ConflictCheck,
@@ -14,6 +13,7 @@ import type { AuthUser } from '../../common/auth/decorators';
 import { canManageEvent } from '../../common/auth/policies';
 import { toRoomDto } from '../catalog/catalog.service';
 import { readOccupancy } from '../catalog/occupancy-reader';
+import { coverageFor, readLiveCoverage } from '../catalog/schedule-coverage-reader';
 
 /** Transaction-aware entry point: reservation writes can reuse checks under their own locks. */
 export async function checkRoomConflicts(
@@ -39,8 +39,16 @@ export async function evaluateRoomConflicts(tx: Prisma.TransactionClient, input:
   if (!room) throw new NotFoundException('Místnost nenalezena.');
   const from = new Date(input.startsAt),
     to = new Date(input.endsAt);
-  const occupancy = await readOccupancy(tx, [room.id], from, to, input.ignoreReservationId);
-  return evaluateConflicts(toRoomDto(room), scheduleCoverage(room, from, to), occupancy.get(room.id)!, input);
+  const [occupancy, coverage] = await Promise.all([
+    readOccupancy(tx, [room.id], from, to, input.ignoreReservationId),
+    readLiveCoverage(tx, [room]),
+  ]);
+  return evaluateConflicts(
+    toRoomDto(room),
+    coverageFor(room, coverage.get(room.id), from, to),
+    occupancy.get(room.id)!,
+    input,
+  );
 }
 export async function searchRooms(
   tx: Prisma.TransactionClient,
@@ -62,16 +70,19 @@ export async function searchRooms(
   const from = new Date(input.windowStart),
     to = new Date(input.windowEnd),
     now = new Date();
-  const occupancy = await readOccupancy(
-    tx,
-    rooms.map((room) => room.id),
-    from,
-    to,
-  );
+  const [occupancy, coverageByRoom] = await Promise.all([
+    readOccupancy(
+      tx,
+      rooms.map((room) => room.id),
+      from,
+      to,
+    ),
+    readLiveCoverage(tx, rooms),
+  ]);
   const items = [];
   let verifiedRooms = 0;
   for (const room of rooms) {
-    const coverage = scheduleCoverage(room, from, to, now);
+    const coverage = coverageFor(room, coverageByRoom.get(room.id), from, to, now);
     if (coverage.verified) verifiedRooms++;
     const result = rankAvailability(toRoomDto(room), coverage, occupancy.get(room.id)!, input);
     if (result) items.push(result);

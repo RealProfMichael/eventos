@@ -119,6 +119,27 @@ export function RoomDetailContent() {
             </Button>
           </div>
         </div>
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium">
+            Přejít na týden podle data
+            <Input
+              type="date"
+              value={week}
+              onChange={(event) => {
+                const date = event.currentTarget.value;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(date)) changeWeek(weekOf(date));
+              }}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={occupancy.isFetching}
+            onClick={() => void occupancy.refetch()}
+          >
+            Obnovit přehled obsazenosti
+          </Button>
+        </div>
         <p className="mb-3 text-sm text-slate-600">
           {formatPrague(range.from, { dateStyle: 'long' })} až{' '}
           {formatPrague(new Date(Date.parse(range.to) - 1), { dateStyle: 'long' })} · čas Praha

@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
-  scheduleCoverage,
   type Building,
   type Room,
   type RoomQuery,
@@ -10,6 +9,7 @@ import {
 } from '@eventos/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { readOccupancy } from './occupancy-reader';
+import { coverageFor, readLiveCoverage } from './schedule-coverage-reader';
 
 type RoomWithBuilding = Prisma.RoomGetPayload<{ include: { building: true } }>;
 
@@ -57,8 +57,14 @@ export class CatalogService {
         if (!room) throw new NotFoundException('Místnost nenalezena');
         const from = new Date(query.from),
           to = new Date(query.to);
-        const occupancy = await readOccupancy(tx, [room.id], from, to);
-        return { items: occupancy.get(room.id)!, coverage: scheduleCoverage(room, from, to) };
+        const [occupancy, coverage] = await Promise.all([
+          readOccupancy(tx, [room.id], from, to),
+          readLiveCoverage(tx, [room]),
+        ]);
+        return {
+          items: occupancy.get(room.id)!,
+          coverage: coverageFor(room, coverage.get(room.id), from, to),
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

@@ -53,16 +53,23 @@ export function planRoomSchedule(
   });
 }
 
-/** Caller holds room:<id> in this transaction. Replace, never union two partially covered periods. */
+/** Caller holds room:<id>. A LIVE refresh replaces only the occupancy in its own window. */
 export async function replaceRoomSchedule(
   tx: Prisma.TransactionClient,
   roomId: string,
   plan: ReturnType<typeof planRoomSchedule>,
   coverage: { from: Date; to: Date; fetchedAt: Date; source: 'LIVE' | 'FIXTURE' },
+  preserveOtherLiveWindows = false,
 ) {
   const keys = plan.map((item) => item.sourceKey);
   if (await tx.scheduleSlot.count({ where: { sourceKey: { in: keys }, roomId: { not: roomId } } }))
     throw new Error('Kolize identity rozvrhu jiné místnosti');
+  await tx.scheduleOccurrence.deleteMany({
+    where: {
+      roomId,
+      ...(preserveOtherLiveWindows ? { startsAt: { lt: coverage.to }, endsAt: { gt: coverage.from } } : {}),
+    },
+  });
   let count = 0;
   for (const { sourceKey, data, occurrences } of plan) {
     const row = { ...data, roomId, syncedAt: coverage.fetchedAt };
@@ -71,14 +78,33 @@ export async function replaceRoomSchedule(
       create: { ...row, sourceKey },
       update: row,
     });
-    await tx.scheduleOccurrence.deleteMany({ where: { slotId: slot.id } });
     if (occurrences.length)
       await tx.scheduleOccurrence.createMany({
         data: occurrences.map((item) => ({ ...item, slotId: slot.id, roomId })),
       });
     count += occurrences.length;
   }
-  await tx.scheduleSlot.deleteMany({ where: { roomId, sourceKey: { notIn: keys } } });
+  await tx.scheduleSlot.deleteMany({
+    where: { roomId, sourceKey: { notIn: keys }, occurrences: { none: {} } },
+  });
+  await tx.roomScheduleCoverage.deleteMany({
+    where: {
+      roomId,
+      ...(preserveOtherLiveWindows
+        ? {
+            OR: [
+              { coveredFrom: { gte: coverage.from }, coveredTo: { lte: coverage.to } },
+              { fetchedAt: { lt: new Date(coverage.fetchedAt.getTime() - 48 * 3_600_000) } },
+            ],
+          }
+        : {}),
+    },
+  });
+  if (coverage.source === 'LIVE') {
+    await tx.roomScheduleCoverage.create({
+      data: { roomId, coveredFrom: coverage.from, coveredTo: coverage.to, fetchedAt: coverage.fetchedAt },
+    });
+  }
   await tx.room.update({
     where: { id: roomId },
     data: {

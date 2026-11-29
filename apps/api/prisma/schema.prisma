@@ -126,11 +126,24 @@ model Room {
   building     Building             @relation(fields: [buildingId], references: [id])
   slots        ScheduleSlot[]
   occurrences  ScheduleOccurrence[]
+  liveCoverage RoomScheduleCoverage[]
   reservations Reservation[]
   blocks       RoomBlock[]
 
   @@unique([buildingId, code])
   @@index([capacity])
+}
+
+/// Successful public STAG reads, each with its own scope and freshness.
+model RoomScheduleCoverage {
+  roomId      String
+  coveredFrom DateTime
+  coveredTo   DateTime
+  fetchedAt   DateTime
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, coveredFrom, coveredTo])
 }
 
 /// Zdrojová položka STAG. R používá roakIdno; J/Z/G používají referencedIdno + konkrétní datum.
@@ -139,7 +152,7 @@ model ScheduleSlot {
   sourceKey   String     @unique // kind:externalId:building:room:date/time
   stagId      Int? // roakIdno je u rezervací, zkoušek a blokací null
   referencedId Int?
-  sourceKind String // druhAkce R/J/Z/G
+  sourceKind String // druhAkce R/J/Z/G/B/K
   roomId      String
   title       String
   subjectCode String?
