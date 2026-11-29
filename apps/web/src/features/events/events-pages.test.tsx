@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -126,6 +126,33 @@ describe('event publication controls', () => {
     await screen.findByRole('heading', { name: 'Workshop Gitu' });
     expect(screen.queryByRole('button', { name: 'Zveřejnit akci' })).toBeNull();
   });
+});
+
+it('shows an outage, lets the organizer review an alternative, and keeps participants during the move', async () => {
+  const row = event({ registrations: [registration('REGISTERED')] });
+  tokenStorage.set('mock.manager');
+  await api.post('/room-blocks', {
+    roomId: row.reservations[0].roomId,
+    startsAt: row.reservations[0].startsAt,
+    endsAt: row.reservations[0].endsAt,
+    reason: 'Porucha osvětlení',
+  });
+  auth.id = 'organizer';
+  tokenStorage.set('mock.organizer');
+  mount(<EventDetailPage />, '/events/e1');
+  const user = userEvent.setup();
+  await screen.findByText('Vyžaduje změnu');
+  await user.click(await screen.findByRole('button', { name: 'Přesunout rezervaci' }));
+  const originalRoom = row.reservations[0].roomId;
+  const choice = await screen.findByText(/Jiná místnost ve stejném čase/);
+  await user.click(within(choice.closest('li')!).getByRole('button', { name: 'Vybrat termín' }));
+  await screen.findByText('Přihlášení: 1 · Čekající: 0');
+  expect(row.reservations[0].roomId).toBe(originalRoom);
+  await user.click(screen.getByRole('button', { name: 'Potvrdit přesun' }));
+  await screen.findByText(/Rezervace byla přesunuta/);
+  expect(row.reservations[0].roomId).not.toBe(originalRoom);
+  expect(row.registrationOpen).toBe(false);
+  expect(row.registrations[0].status).toBe('REGISTERED');
 });
 
 describe('event list and actual shared mock read endpoints', () => {

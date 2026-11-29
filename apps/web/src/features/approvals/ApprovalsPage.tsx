@@ -147,7 +147,7 @@ function DecisionForm({
   const decision = useMutation({
     mutationFn: async (action: Decision) => {
       const token = tokenStorage.get();
-      const body = DecideReservationSchema.parse({ reason: reason.trim() || undefined });
+      const body = DecideReservationSchema.parse({ reason: reason.trim() || undefined, expectedSlot: item });
       const response = ReservationSchema.parse(
         await api.post(`/reservations/${encodeURIComponent(item.id)}/${action}`, body),
       );

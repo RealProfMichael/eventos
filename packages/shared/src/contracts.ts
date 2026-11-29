@@ -63,6 +63,12 @@ export const ReservationAlternativeSchema = z.object({
   endsAt: z.string().datetime(),
   reasons: z.array(z.string()),
 });
+export type ReservationAlternative = z.infer<typeof ReservationAlternativeSchema>;
+export const CreateRoomBlockResultSchema = z.object({
+  id: z.string(),
+  affectedReservationIds: z.array(z.string()),
+});
+export const RoomBlockQuerySchema = z.object({ roomId: z.string().min(1).optional() });
 export const DashboardSchema = z.object({
   events: z.array(EventSchema),
   reservations: z.array(ReservationSchema),
@@ -159,7 +165,7 @@ export const ApiContracts: readonly Contract[] = [
     path: '/reservations/{id}',
     request: ChangeReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-21',
+    status: 200,
   },
   { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
   {
@@ -179,22 +185,27 @@ export const ApiContracts: readonly Contract[] = [
     method: 'get',
     path: '/reservations/{id}/alternatives',
     response: z.array(ReservationAlternativeSchema),
-    workPackage: 'B-21',
+    status: 200,
   },
   {
     method: 'post',
     path: '/room-blocks',
     request: CreateRoomBlockSchema,
-    response: z.object({ id: z.string(), affectedReservationIds: z.array(z.string()) }),
-    workPackage: 'B-22',
+    response: CreateRoomBlockResultSchema,
+    status: 201,
   },
-  { method: 'get', path: '/room-blocks', response: z.array(RoomBlockSchema), workPackage: 'B-22' },
+  {
+    method: 'get',
+    path: '/room-blocks',
+    query: RoomBlockQuerySchema,
+    response: z.array(RoomBlockSchema),
+    status: 200,
+  },
   {
     method: 'delete',
     path: '/room-blocks/{id}',
     status: 200,
     response: z.object({ deleted: z.literal(true) }),
-    workPackage: 'B-22',
   },
   {
     method: 'get',

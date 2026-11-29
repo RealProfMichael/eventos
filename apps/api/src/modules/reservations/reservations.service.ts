@@ -3,32 +3,42 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
+  ChangeReservationSchema,
   CreateReservationSchema,
+  CreateRoomBlockSchema,
   ReservationSchema,
   ReservationApprovalItemSchema,
+  TimeRangeSchema,
+  sameReservationSlot,
+  type ChangeReservation,
   type CreateReservation,
   type DecideReservation,
+  type CreateRoomBlock,
   type DomainEvent,
   type Reservation,
   type ReservationQuerySchema,
+  type RoomBlock,
 } from '@eventos/shared';
 import type { z } from 'zod';
 import type { AuthUser } from '../../common/auth/decorators';
-import { canDecideReservation, canManageEvent, canOrganize } from '../../common/auth/policies';
+import {
+  canDecideReservation,
+  canManageEvent,
+  canManageRoomBlocks,
+  canOrganize,
+} from '../../common/auth/policies';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
 import { evaluateRoomConflicts } from '../availability/availability.engine';
+import { readReservationAlternatives } from './reservation-alternatives';
 import { reservationWriteError } from './reservation-errors';
 
 /**
  * Rezervace místností a blokace (výpadky).
  * Pravidlo: rezervace bez konfliktu se potvrdí automaticky, místnost s requiresApproval jde do PENDING
  * a schvaluje ji SPACE_MANAGER.
- *
- * TODO(WP-B-21): změna (PATCH) + alternatives, emit ReservationChanged
- * TODO(WP-B-22): room blocks, detekce zasažených rezervací, emit RoomBlocked
  */
 @Injectable()
 export class ReservationsService {
@@ -147,6 +157,103 @@ export class ReservationsService {
     return outcome.reservation;
   }
 
+  async alternatives(id: string, actor: AuthUser) {
+    this.requireOrganizer(actor);
+    return this.prisma.$transaction(
+      async (tx) => {
+        const current = await this.editableReservation(tx, id, actor);
+        const minCapacity = await this.requiredCapacity(tx, current.event);
+        return readReservationAlternatives(tx, toReservationDto(current), minCapacity);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  async change(id: string, input: ChangeReservation, actor: AuthUser): Promise<Reservation> {
+    this.requireOrganizer(actor);
+    const body = new ZodValidationPipe(ChangeReservationSchema).transform(input);
+    const hint = await this.editableReservation(this.prisma, id, actor);
+    const outcome = await withResourceLocks(
+      this.prisma,
+      [`event:${hint.eventId}`, `room:${hint.roomId}`, `room:${body.roomId ?? hint.roomId}`],
+      async (tx) => {
+        const current = await this.editableReservation(tx, id, actor);
+        const before = toReservationDto(current);
+        if (
+          current.roomId !== hint.roomId ||
+          current.updatedAt.getTime() !== hint.updatedAt.getTime() ||
+          (body.expectedSlot && !sameReservationSlot(body.expectedSlot, before))
+        )
+          throw new ConflictException('Rezervace se mezitím změnila. Obnovte údaje a zkuste to znovu.');
+        const range = new ZodValidationPipe(TimeRangeSchema).transform({
+          startsAt: body.startsAt ?? before.startsAt,
+          endsAt: body.endsAt ?? before.endsAt,
+        });
+        const startsAt = new Date(range.startsAt);
+        const endsAt = new Date(range.endsAt);
+        const roomId = body.roomId ?? current.roomId;
+        const note = body.note ?? current.note;
+        const moved = !sameReservationSlot(before, { roomId, ...range });
+        if (!moved && note === current.note) return { reservation: before };
+        let status = current.status;
+        if (moved) {
+          if (startsAt.getTime() <= Date.now())
+            throw new ConflictException('Nový termín musí být v budoucnosti.');
+          const expectedAttendees = await this.requiredCapacity(tx, current.event);
+          const result = await evaluateRoomConflicts(tx, {
+            ...range,
+            roomId,
+            ignoreReservationId: id,
+            expectedAttendees,
+          });
+          if (!result.ok) {
+            const alternatives = await readReservationAlternatives(tx, before, expectedAttendees);
+            throw new ConflictException({
+              message: 'Přesun se nepodařil. Původní rezervace zůstala zachována.',
+              details: { ...result, alternatives },
+            });
+          }
+          const room = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
+          status = room.requiresApproval ? 'PENDING' : 'CONFIRMED';
+          if (status === 'PENDING') await this.closeRegistration(tx, current.event, actor);
+        }
+        const saved = await tx.reservation.update({
+          where: { id },
+          data: {
+            note,
+            ...(moved ? { roomId, startsAt, endsAt, status, decidedAt: null, decidedById: null } : {}),
+          },
+        });
+        const reservation = toReservationDto(saved);
+        const event = await this.audit(tx, 'changed', before, reservation, actor);
+        return { reservation, event: moved ? event : undefined };
+      },
+    ).catch(reservationWriteError);
+    if (outcome.event) this.publish(outcome.event);
+    return outcome.reservation;
+  }
+
+  private async editableReservation(tx: Prisma.TransactionClient, id: string, actor: AuthUser) {
+    const reservation = await tx.reservation.findUnique({ where: { id }, include: { event: true } });
+    if (!reservation) throw new NotFoundException('Rezervace nenalezena.');
+    if (!canManageEvent(actor, reservation.event.organizerId))
+      throw new ForbiddenException('Měnit lze pouze vlastní rezervace.');
+    this.requireEditableEvent(reservation.event.status);
+    if (!['PENDING', 'CONFIRMED'].includes(reservation.status) || reservation.endsAt.getTime() <= Date.now())
+      throw new ConflictException('Změnit lze jen stále platnou rezervaci.');
+    return reservation;
+  }
+
+  private async requiredCapacity(
+    tx: Prisma.TransactionClient,
+    event: { id: string; expectedAttendees: number; capacityLimit: number | null },
+  ) {
+    const registered = await tx.registration.count({
+      where: { eventId: event.id, status: { in: ['REGISTERED', 'ATTENDED'] } },
+    });
+    return Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered);
+  }
+
   async approvalQueue(actor: AuthUser) {
     this.requireDecider(actor);
     const rows = await this.prisma.reservation.findMany({
@@ -173,7 +280,14 @@ export class ReservationsService {
       async (tx) => {
         const current = await tx.reservation.findUnique({ where: { id }, include: { event: true } });
         if (!current) throw new NotFoundException('Rezervace nenalezena.');
-        if (current.roomId !== hint.roomId || current.eventId !== hint.eventId)
+        const before = toReservationDto(current);
+        if (
+          current.roomId !== hint.roomId ||
+          current.eventId !== hint.eventId ||
+          current.startsAt.getTime() !== hint.startsAt.getTime() ||
+          current.endsAt.getTime() !== hint.endsAt.getTime() ||
+          (input.expectedSlot && !sameReservationSlot(input.expectedSlot, before))
+        )
           throw new ConflictException('Rezervace se mezitím přesunula. Obnovte údaje a zkuste to znovu.');
         const redact = (reservation: Reservation) =>
           canManageEvent(actor, current.event.organizerId) ? reservation : { ...reservation, note: null };
@@ -188,7 +302,7 @@ export class ReservationsService {
           data: { status, decidedAt: new Date(), decidedById: actor.id },
         });
         const after = toReservationDto(saved);
-        const event = await this.audit(tx, action, toReservationDto(current), after, actor, input.reason);
+        const event = await this.audit(tx, action, before, after, actor, input.reason);
         return { reservation: redact(after), event };
       },
     ).catch(reservationWriteError);
@@ -232,6 +346,108 @@ export class ReservationsService {
       throw new ForbiddenException('Rezervace může rozhodnout jen správce prostor nebo administrátor.');
   }
 
+  async listBlocks(roomId?: string): Promise<RoomBlock[]> {
+    const rows = await this.prisma.roomBlock.findMany({
+      where: { roomId },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toBlockDto);
+  }
+
+  async createBlock(input: CreateRoomBlock, actor: AuthUser) {
+    this.requireBlockManager(actor);
+    const body = new ZodValidationPipe(CreateRoomBlockSchema).transform(input);
+    const startsAt = new Date(body.startsAt);
+    const endsAt = new Date(body.endsAt);
+    if (endsAt.getTime() <= Date.now())
+      throw new ConflictException('Blokace musí zasahovat do budoucího termínu.');
+    const overlap = {
+      roomId: body.roomId,
+      status: { in: ['PENDING', 'CONFIRMED'] },
+      startsAt: { lt: endsAt },
+      endsAt: { gt: new Date(Math.max(startsAt.getTime(), Date.now())) },
+    } satisfies Prisma.ReservationWhereInput;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const hints = await this.prisma.reservation.findMany({ where: overlap, select: { eventId: true } });
+      const eventIds = new Set(hints.map(({ eventId }) => eventId));
+      const outcome = await withResourceLocks(
+        this.prisma,
+        [`room:${body.roomId}`, ...[...eventIds].map((id) => `event:${id}`)],
+        async (tx) => {
+          const room = await tx.room.findUnique({ where: { id: body.roomId } });
+          if (!room) throw new NotFoundException('Místnost nenalezena.');
+          if (!room.isActive) throw new ConflictException('Blokovat lze pouze aktivní místnost.');
+          const affected = await tx.reservation.findMany({
+            where: overlap,
+            select: { id: true, event: { select: { id: true, registrationOpen: true } } },
+            orderBy: { id: 'asc' },
+          });
+          // Take event locks before room locks, even when a reservation appeared while taking the locks.
+          if (affected.some(({ event }) => !eventIds.has(event.id))) return null;
+          const saved = await tx.roomBlock.create({
+            data: { roomId: body.roomId, startsAt, endsAt, reason: body.reason, createdById: actor.id },
+          });
+          const affectedEvents = new Map(affected.map(({ event }) => [event.id, event]));
+          for (const event of affectedEvents.values()) await this.closeRegistration(tx, event, actor);
+          const affectedReservationIds = affected.map(({ id }) => id);
+          const block = toBlockDto(saved);
+          const audit = await tx.auditLog.create({
+            data: {
+              actorId: actor.id,
+              actorType: 'USER',
+              entityType: 'RoomBlock',
+              entityId: block.id,
+              action: 'created',
+              changes: { block: { before: null, after: block }, affectedReservationIds },
+            },
+          });
+          const event: DomainEvent<'room.blocked'> = {
+            id: audit.id,
+            name: 'room.blocked',
+            occurredAt: audit.createdAt.toISOString(),
+            payload: {
+              actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+              blockId: block.id,
+              roomId: block.roomId,
+              affectedReservationIds,
+            },
+          };
+          return { id: block.id, affectedReservationIds, event };
+        },
+      ).catch(reservationWriteError);
+      if (outcome) {
+        this.publish(outcome.event);
+        return { id: outcome.id, affectedReservationIds: outcome.affectedReservationIds };
+      }
+    }
+    throw new ConflictException('Rezervace místnosti se právě mění. Zkuste blokaci znovu.');
+  }
+
+  async deleteBlock(id: string, actor: AuthUser): Promise<{ deleted: true }> {
+    this.requireBlockManager(actor);
+    const hint = await this.prisma.roomBlock.findUnique({ where: { id } });
+    if (!hint) throw new NotFoundException('Blokace nenalezena.');
+    await withResourceLocks(this.prisma, [`room:${hint.roomId}`], async (tx) => {
+      const current = await tx.roomBlock.findUnique({ where: { id } });
+      if (!current) return; // už smazáno souběžným požadavkem
+      await tx.roomBlock.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          actorType: 'USER',
+          entityType: 'RoomBlock',
+          entityId: id,
+          action: 'deleted',
+          changes: { block: { before: toBlockDto(current), after: null } },
+        },
+      });
+    }).catch(reservationWriteError);
+    return { deleted: true };
+  }
+
+  private requireBlockManager(actor: AuthUser) {
+    if (!canManageRoomBlocks(actor)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+  }
   private requireOrganizer(actor: AuthUser) {
     if (!canOrganize(actor)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
   }
@@ -262,14 +478,18 @@ export class ReservationsService {
 
   private async audit(
     tx: Prisma.TransactionClient,
-    action: 'created' | 'cancelled' | 'approved' | 'rejected',
+    action: 'created' | 'cancelled' | 'approved' | 'rejected' | 'changed',
     before: Reservation | null,
     after: Reservation,
     actor: AuthUser,
     reason?: string,
   ): Promise<
     DomainEvent<
-      'reservation.created' | 'reservation.cancelled' | 'reservation.approved' | 'reservation.rejected'
+      | 'reservation.created'
+      | 'reservation.cancelled'
+      | 'reservation.approved'
+      | 'reservation.rejected'
+      | 'reservation.changed'
     >
   > {
     const changes = {
@@ -342,4 +562,24 @@ function toReservationDto(row: {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     note: row.note,
   });
+}
+
+function toBlockDto(row: {
+  id: string;
+  roomId: string;
+  startsAt: Date;
+  endsAt: Date;
+  reason: string;
+  createdById: string;
+  createdAt: Date;
+}): RoomBlock {
+  return {
+    id: row.id,
+    roomId: row.roomId,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    reason: row.reason,
+    createdById: row.createdById,
+    createdAt: row.createdAt.toISOString(),
+  };
 }

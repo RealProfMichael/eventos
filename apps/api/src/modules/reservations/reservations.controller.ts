@@ -6,13 +6,14 @@ import {
   CreateReservationSchema,
   CreateRoomBlockSchema,
   DecideReservationSchema,
+  RoomBlockQuerySchema,
   type ChangeReservation,
   type CreateReservation,
   type CreateRoomBlock,
   type DecideReservation,
 } from '@eventos/shared';
 import { CurrentUser, Roles, type AuthUser } from '../../common/auth/decorators';
-import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import { ZodValidationPipe } from '../../common/zod';
 import type { z } from 'zod';
 import { ReservationsService } from './reservations.service';
 
@@ -42,10 +43,11 @@ export class ReservationsController {
   @Roles('ORGANIZER', 'SPACE_MANAGER')
   @Patch('reservations/:id')
   change(
-    @Param('id') _id: string,
-    @Body(new ZodValidationPipe(ChangeReservationSchema)) _b: ChangeReservation,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(ChangeReservationSchema)) body: ChangeReservation,
+    @CurrentUser() user: AuthUser,
   ) {
-    return notImplemented('WP-B-21');
+    return this.reservations.change(id, body, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')
@@ -54,9 +56,10 @@ export class ReservationsController {
     return this.reservations.cancel(id, user);
   }
 
+  @Roles('ORGANIZER', 'SPACE_MANAGER')
   @Get('reservations/:id/alternatives')
-  alternatives(@Param('id') _id: string) {
-    return notImplemented('WP-B-21');
+  alternatives(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.reservations.alternatives(id, user);
   }
 
   @Roles('SPACE_MANAGER')
@@ -86,19 +89,24 @@ export class ReservationsController {
   }
 
   @Get('room-blocks')
-  listBlocks() {
-    return notImplemented('WP-B-22');
+  listBlocks(
+    @Query(new ZodValidationPipe(RoomBlockQuerySchema)) query: z.infer<typeof RoomBlockQuerySchema>,
+  ) {
+    return this.reservations.listBlocks(query.roomId);
   }
 
   @Roles('SPACE_MANAGER')
   @Post('room-blocks')
-  createBlock(@Body(new ZodValidationPipe(CreateRoomBlockSchema)) _body: CreateRoomBlock) {
-    return notImplemented('WP-B-22');
+  createBlock(
+    @Body(new ZodValidationPipe(CreateRoomBlockSchema)) body: CreateRoomBlock,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.createBlock(body, user);
   }
 
   @Roles('SPACE_MANAGER')
   @Delete('room-blocks/:id')
-  deleteBlock(@Param('id') _id: string) {
-    return notImplemented('WP-B-22');
+  deleteBlock(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.reservations.deleteBlock(id, user);
   }
 }

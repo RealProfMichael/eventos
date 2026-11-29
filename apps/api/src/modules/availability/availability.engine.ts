@@ -45,10 +45,12 @@ export async function evaluateRoomConflicts(tx: Prisma.TransactionClient, input:
 export async function searchRooms(
   tx: Prisma.TransactionClient,
   input: AvailabilitySearch,
+  excludeRoomId?: string,
 ): Promise<AvailabilityResponse> {
   const rooms = await tx.room.findMany({
     where: {
       isActive: true,
+      ...(excludeRoomId ? { id: { not: excludeRoomId } } : {}),
       capacity: { gte: input.minCapacity },
       ...(input.buildingCodes?.length ? { building: { code: { in: input.buildingCodes } } } : {}),
       ...(input.features?.length ? { features: { hasEvery: input.features } } : {}),

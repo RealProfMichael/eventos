@@ -474,7 +474,12 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
     const createEvent = await call('/events', { title: 'B13 real event flow', expectedAttendees: 10 });
     assert.equal(createEvent.status, 201, 'B-13 acceptance requires actual B-12 event creation.');
     const actualEvent = shared.EventSchema.parse(createEvent.data);
-    const actualBooking = parse(await post(actualEvent, await makeRoom()));
+    const actualBooking = parse(
+      await post(
+        actualEvent,
+        await makeRoom({ scheduleCoveredTo: new Date(endsAt.getTime() + 2 * 86_400_000) }),
+      ),
+    );
     const actualDetail = await call(`/events/${actualEvent.id}`);
     assert.equal(actualDetail.status, 200);
     assert.deepEqual(shared.EventDetailSchema.parse(actualDetail.data).reservations, [actualBooking]);
@@ -483,12 +488,84 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       (await call(`/events/${actualEvent.id}`, { registrationOpen: true }, actors.owner, 'PATCH')).status,
       200,
     );
-    assert.equal(parse(await call(`/reservations/${actualBooking.id}/cancel`, {})).status, 'CANCELLED');
+    const outage = await call(
+      '/room-blocks',
+      {
+        roomId: actualBooking.roomId,
+        startsAt: actualBooking.startsAt,
+        endsAt: actualBooking.endsAt,
+        reason: 'Výpadek',
+      },
+      actors.manager,
+    );
+    assert.equal(outage.status, 201, JSON.stringify(outage.data));
+    assert.deepEqual(outage.data.affectedReservationIds, [actualBooking.id]);
+    assert.equal((await call(`/events/${actualEvent.id}`)).data.registrationOpen, false);
+    const enrollment = await prisma.registration.create({
+      data: { eventId: actualEvent.id, userId: actors.member.id, status: 'REGISTERED' },
+    });
+    const path = `/reservations/${actualBooking.id}`;
+    const patch = (body, actor = actors.owner) => call(path, body, actor, 'PATCH');
+    const target = await makeRoom({ capacity: 10 });
+    const options = await call(`${path}/alternatives`);
+    assert.equal(options.status, 200, JSON.stringify(options.data));
+    const choices = shared.ReservationAlternativeSchema.array().parse(options.data);
+    assert(
+      choices.some((choice) => choice.room.id === target.id && choice.startsAt === actualBooking.startsAt),
+    );
+    assert(
+      choices.some(
+        (choice) => choice.room.id === actualBooking.roomId && choice.startsAt !== actualBooking.startsAt,
+      ),
+    );
+    for (const actor of [actors.other, actors.manager, actors.member]) {
+      assert.equal((await patch({ roomId: target.id }, actor)).status, 403);
+      assert.equal((await call(`${path}/alternatives`, undefined, actor)).status, 403);
+    }
+    assert.equal((await patch({ endsAt: actualBooking.startsAt })).status, 400);
+    await post(await makeEvent({ capacityLimit: 10 }), target).then((response) => parse(response));
+    const stale = await patch({ roomId: target.id });
+    assert.equal(stale.status, 409, JSON.stringify(stale.data));
+    assert(stale.data.details.conflicts.some((item) => item.kind === 'RESERVATION'));
+    assert(stale.data.details.alternatives.every((item) => item.room.id !== target.id));
+    assert.equal((await call(`/events/${actualEvent.id}`)).data.reservations[0].roomId, actualBooking.roomId);
+    assert.equal(
+      await prisma.auditLog.count({ where: { entityId: actualBooking.id, action: 'changed' } }),
+      0,
+    );
+    const free = await makeRoom();
+    const moved = parse(await patch({ roomId: free.id }), 200);
+    assert.equal(moved.roomId, free.id);
+    assert.equal(moved.status, 'CONFIRMED');
+    assert.equal((await patch({ roomId: actualBooking.roomId, expectedSlot: actualBooking })).status, 409);
+    assert.equal((await call(`/events/${actualEvent.id}`)).data.registrationOpen, false);
+    assert.equal(
+      (await call(`/events/${actualEvent.id}`, { registrationOpen: true }, actors.owner, 'PATCH')).status,
+      200,
+    );
+    const needsApproval = await makeRoom({ requiresApproval: true });
+    const movedPending = parse(await patch({ roomId: needsApproval.id }), 200);
+    assert.equal(movedPending.status, 'PENDING');
+    assert.equal(movedPending.decidedAt, null);
+    assert.equal((await call(`/events/${actualEvent.id}`)).data.registrationOpen, false);
+    assert.equal(
+      (await prisma.registration.findUniqueOrThrow({ where: { id: enrollment.id } })).status,
+      'REGISTERED',
+    );
+    const moveAudit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: movedPending.id, action: 'changed' },
+      orderBy: { createdAt: 'desc' },
+    });
+    assert.deepEqual(moveAudit.changes.reservation, { before: moved, after: movedPending });
+    assert.equal(parse(await call(`${path}/cancel`, {})).status, 'CANCELLED');
     const afterCancel = shared.EventDetailSchema.parse((await call(`/events/${actualEvent.id}`)).data);
     assert.equal(afterCancel.registrationOpen, false);
     assert.equal(afterCancel.reservations[0].status, 'CANCELLED');
     console.log(
       'Rezervace B-13 OK: actual HTTP event→reservation→publish→open→cancel, PENDING/CONFIRMED races, same-event locking, cancellation/replay, privacy/roles, coverage/capacity and atomic audit rollback.',
+    );
+    console.log(
+      'Přesun B-21/B-22 OK: outage closes signups, verified alternatives, stale slot 409 and rollback, move, reapproval and retained enrollment.',
     );
   } finally {
     if (auditGuard) {

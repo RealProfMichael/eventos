@@ -9,8 +9,6 @@ import { checkRoomConflicts, searchRooms } from './availability.engine';
  * JÁDRO SYSTÉMU – dostupnost místností a konflikty.
  * Pomocné čisté funkce intervalsOverlap / freeGaps jsou v @eventos/shared (otestované).
  *
- * TODO(WP-B-21): findAlternatives(reservationId)
- *
  * Tuto službu používají moduly reservations a ai/mcp – drž její veřejné API stabilní.
  */
 @Injectable()

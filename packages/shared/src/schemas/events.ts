@@ -75,6 +75,16 @@ export const ReservationSchema = z.object({
   note: z.string().nullable(),
 });
 export type Reservation = z.infer<typeof ReservationSchema>;
+const ReservationSlotSchema = ReservationSchema.pick({ roomId: true, startsAt: true, endsAt: true });
+type ReservationSlot = z.infer<typeof ReservationSlotSchema>;
+
+export function sameReservationSlot(expected: ReservationSlot, actual: ReservationSlot) {
+  return (
+    expected.roomId === actual.roomId &&
+    Date.parse(expected.startsAt) === Date.parse(actual.startsAt) &&
+    Date.parse(expected.endsAt) === Date.parse(actual.endsAt)
+  );
+}
 
 export const CreateReservationSchema = z
   .object({
@@ -93,8 +103,11 @@ export const ChangeReservationSchema = z
     startsAt: isoDateTime.optional(),
     endsAt: isoDateTime.optional(),
     note: z.string().max(1000).optional(),
+    expectedSlot: ReservationSlotSchema.optional(),
   })
-  .refine((r) => Object.keys(r).length > 0, { message: 'Změna nesmí být prázdná' })
+  .refine((r) => [r.roomId, r.startsAt, r.endsAt, r.note].some((value) => value !== undefined), {
+    message: 'Změna nesmí být prázdná',
+  })
   .refine((r) => !r.startsAt || !r.endsAt || validTimeRange({ startsAt: r.startsAt, endsAt: r.endsAt }), {
     message: 'Začátek musí být před koncem',
     path: ['endsAt'],
@@ -109,7 +122,10 @@ export function validateReservationChange(
   return TimeRangeSchema.parse({ ...current, ...change });
 }
 
-export const DecideReservationSchema = z.object({ reason: z.string().max(1000).trim().optional() });
+export const DecideReservationSchema = z.object({
+  reason: z.string().max(1000).trim().optional(),
+  expectedSlot: ReservationSlotSchema.optional(),
+});
 export type DecideReservation = z.infer<typeof DecideReservationSchema>;
 export const ReservationApprovalItemSchema = ReservationSchema.pick({
   id: true,

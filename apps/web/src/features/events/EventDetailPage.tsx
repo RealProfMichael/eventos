@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { eventLabels, registrationWritesAvailable, reservationLabels } from './event-view';
 import { EventRegistration } from './EventRegistration';
+import { ReservationMove } from './ReservationMove';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -142,6 +143,18 @@ export function EventDetailPage() {
                                   Termín čeká na schválení správce prostor.
                                 </p>
                               )}
+                              {canManage &&
+                                (event.status === 'DRAFT' || event.status === 'PUBLISHED') &&
+                                (reservation.status === 'PENDING' || reservation.status === 'CONFIRMED') &&
+                                Date.parse(reservation.endsAt) > Date.now() && (
+                                  <ReservationMove
+                                    key={`${user.id}:${user.role}:${reservation.id}`}
+                                    account={`${user.id}:${user.role}`}
+                                    reservation={reservation}
+                                    event={event}
+                                    rooms={rooms.data ?? []}
+                                  />
+                                )}
                             </li>
                           );
                         })}

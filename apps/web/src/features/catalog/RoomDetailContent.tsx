@@ -17,10 +17,11 @@ import { CoverageNotice } from '../search/CoverageNotice';
 import { OccupancyTimeline } from '../search/OccupancyTimeline';
 import { addCalendarDays, defaultSearchWindow, weekOf, weekRange } from '../search/search-time';
 import { useRoomSelection } from '../search/useRoomSelection';
+import { RoomBlocks } from './RoomBlocks';
 
 export function RoomDetailContent() {
   const { id = '' } = useParams();
-  const { hasRole } = useAuth();
+  const { hasRole, user } = useAuth();
   const [initial] = useState(defaultSearchWindow);
   const [week, setWeek] = useState(() => weekOf(initial.from.slice(0, 10)));
   const [bookingDate, setBookingDate] = useState(initial.from.slice(0, 10));
@@ -157,6 +158,9 @@ export function RoomDetailContent() {
           </>
         )}
       </Card>
+      {user && hasRole('SPACE_MANAGER') && (
+        <RoomBlocks key={`${user.id}:${user.role}:${details.id}`} room={details} date={bookingDate} />
+      )}
       {hasRole('ORGANIZER', 'SPACE_MANAGER') && (
         <Card>
           <h2 className="text-lg font-semibold">Vybrat termín pro akci</h2>

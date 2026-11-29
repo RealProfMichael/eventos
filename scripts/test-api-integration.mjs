@@ -18,6 +18,7 @@ import { verifyReservations } from './reservations-integration.mjs';
 import { verifyRegistrations } from './registrations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
+import { verifyRoomBlocks } from './room-blocks-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -172,7 +173,7 @@ try {
       ['/reservations/approval-queue', 'GET', undefined, canDecide ? 200 : 403],
       ['/reservations/missing/approve', 'POST', {}, canDecide ? 404 : 403],
       ['/reservations/missing/reject', 'POST', {}, canDecide ? 404 : 403],
-      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/room-blocks/missing', 'DELETE', undefined, canDecide ? 404 : 403],
     ]) {
       const response = await request(path, { method, body, token: session.data.accessToken });
       if (path === '/events' && response.status === 201) guardEventIds.push(response.data.id);
@@ -510,6 +511,7 @@ try {
   shared.DashboardSchema.parse(dashboard.data);
   await verifyEvents({ prisma, request, token, shared, organizer, roomId });
   await verifyCalendar({ prisma, request, token, shared, roomId });
+  await verifyRoomBlocks({ prisma, request, token, shared, roomId });
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
