@@ -34,6 +34,10 @@ import { AvailabilityService } from '../availability/availability.service';
 import { evaluateRoomConflicts } from '../availability/availability.engine';
 import { readReservationAlternatives } from './reservation-alternatives';
 import { reservationWriteError } from './reservation-errors';
+import { persistDomainNotifications } from '../notifications/notification-writer';
+
+type ReservationAuditAction = 'created' | 'cancelled' | 'approved' | 'rejected' | 'changed';
+type ReservationMessage = DomainEvent<`reservation.${ReservationAuditAction}`>;
 
 /**
  * Rezervace místností a blokace (výpadky).
@@ -412,6 +416,7 @@ export class ReservationsService {
               affectedReservationIds,
             },
           };
+          await persistDomainNotifications(tx, event);
           return { id: block.id, affectedReservationIds, event };
         },
       ).catch(reservationWriteError);
@@ -478,20 +483,12 @@ export class ReservationsService {
 
   private async audit(
     tx: Prisma.TransactionClient,
-    action: 'created' | 'cancelled' | 'approved' | 'rejected' | 'changed',
+    action: ReservationAuditAction,
     before: Reservation | null,
     after: Reservation,
     actor: AuthUser,
     reason?: string,
-  ): Promise<
-    DomainEvent<
-      | 'reservation.created'
-      | 'reservation.cancelled'
-      | 'reservation.approved'
-      | 'reservation.rejected'
-      | 'reservation.changed'
-    >
-  > {
+  ): Promise<ReservationMessage> {
     const changes = {
       reservation: { before, after },
       ...(reason ? { reason: { before: null, after: reason } } : {}),
@@ -506,7 +503,7 @@ export class ReservationsService {
         changes,
       },
     });
-    return {
+    const message: ReservationMessage = {
       id: audit.id,
       name: `reservation.${action}`,
       occurredAt: audit.createdAt.toISOString(),
@@ -523,11 +520,14 @@ export class ReservationsService {
             : changes,
       },
     };
+    if (action !== 'changed' || (before && !sameReservationSlot(before, after)))
+      await persistDomainNotifications(tx, message);
+    return message;
   }
 
   private publish(event: DomainEvent) {
     // The business transaction has committed. A listener failure must not undo it or return HTTP 500.
-    // Durable notification delivery/retry remains B-23; this bus alone is not an outbox.
+    // Notifications are already durable in the source transaction; the bus only wakes delivery.
     try {
       void this.events.emitAsync(event.name, event).catch(() => {
         this.logger.warn('Odběratel rezervační události selhal po commitu.');

@@ -37,7 +37,16 @@ function fixture(roomExists = true) {
             ],
       ),
     },
-    event: { update: vi.fn() },
+    event: {
+      update: vi.fn(),
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        title: 'Akce',
+        organizerId: organizer.id,
+        registrations: [],
+      })),
+    },
+    notification: { createMany: vi.fn() },
     auditLog: { create: vi.fn().mockResolvedValue({ id: 'audit-id', createdAt: new Date() }) },
   };
   const prisma = {
@@ -67,6 +76,7 @@ describe('room blocks', () => {
       data: { registrationOpen: false },
     });
     expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+    expect(tx.notification.createMany).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
     expect(handler.mock.calls[0]![0].payload).toMatchObject({
       blockId: 'blk',

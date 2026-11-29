@@ -3,6 +3,7 @@ import { RegistrationSchema, type Registration } from '@eventos/shared';
 import { unauthorized } from './auth';
 import { mockUser } from './data';
 import { mockEvents, type StoredEvent } from './event-data';
+import { mockRegistrationNotification } from './notification-data';
 
 const error = (status: number, message: string) =>
   HttpResponse.json({ statusCode: status, message }, { status });
@@ -22,8 +23,10 @@ function promote(event: StoredEvent) {
   for (const row of event.registrations
     .filter((row) => row.status === 'WAITLISTED')
     .sort(order)
-    .slice(0, Math.max(0, capacity(event) - occupied(event))))
+    .slice(0, Math.max(0, capacity(event) - occupied(event)))) {
     row.status = 'REGISTERED';
+    mockRegistrationNotification(event, row.userId, 'registration.created');
+  }
 }
 function readable(event: StoredEvent, user: NonNullable<ReturnType<typeof mockUser>>) {
   const participant = event.registrations.some((row) => row.userId === user.id);
@@ -73,6 +76,7 @@ export const registrationHandlers = [
       current = { id: crypto.randomUUID(), eventId: event.id, userId: user.id, ...data };
       event.registrations.push(current);
     }
+    mockRegistrationNotification(event, current.userId, 'registration.created');
     return HttpResponse.json(RegistrationSchema.parse(current), { status: 201 });
   }),
   http.delete('*/api/events/:eventId/registrations/me', ({ request, params }) => {
@@ -86,6 +90,7 @@ export const registrationHandlers = [
     if (event.status !== 'PUBLISHED') return error(409, 'Přihlášky lze měnit jen u publikované akce.');
     if (current.status === 'ATTENDED') return error(409, 'Zaznamenanou účast nelze odhlásit.');
     current.status = 'CANCELLED';
+    mockRegistrationNotification(event, current.userId, 'registration.cancelled');
     if (futureReservation(event)) promote(event);
     return HttpResponse.json(RegistrationSchema.parse(current));
   }),

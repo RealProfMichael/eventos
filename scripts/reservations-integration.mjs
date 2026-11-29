@@ -488,6 +488,11 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       (await call(`/events/${actualEvent.id}`, { registrationOpen: true }, actors.owner, 'PATCH')).status,
       200,
     );
+    const enrolled = await call(`/events/${actualEvent.id}/registrations`, {}, actors.member);
+    assert.equal(enrolled.status, 201, JSON.stringify(enrolled.data));
+    const enrollment = shared.RegistrationSchema.parse(enrolled.data);
+    const inbox = async () =>
+      shared.NotificationSchema.array().parse((await call('/notifications', undefined, actors.member)).data);
     const outage = await call(
       '/room-blocks',
       {
@@ -501,9 +506,12 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
     assert.equal(outage.status, 201, JSON.stringify(outage.data));
     assert.deepEqual(outage.data.affectedReservationIds, [actualBooking.id]);
     assert.equal((await call(`/events/${actualEvent.id}`)).data.registrationOpen, false);
-    const enrollment = await prisma.registration.create({
-      data: { eventId: actualEvent.id, userId: actors.member.id, status: 'REGISTERED' },
-    });
+    assert.equal(
+      (await inbox()).filter(
+        (notice) => notice.link === `/events/${actualEvent.id}` && notice.type === 'room.blocked',
+      ).length,
+      1,
+    );
     const path = `/reservations/${actualBooking.id}`;
     const patch = (body, actor = actors.owner) => call(path, body, actor, 'PATCH');
     const target = await makeRoom({ capacity: 10 });
@@ -534,9 +542,11 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       0,
     );
     const free = await makeRoom();
+    assert(!(await inbox()).some((notice) => notice.type === 'reservation.changed'));
     const moved = parse(await patch({ roomId: free.id }), 200);
     assert.equal(moved.roomId, free.id);
     assert.equal(moved.status, 'CONFIRMED');
+    assert.equal((await inbox()).filter((notice) => notice.type === 'reservation.changed').length, 1);
     assert.equal((await patch({ roomId: actualBooking.roomId, expectedSlot: actualBooking })).status, 409);
     assert.equal((await call(`/events/${actualEvent.id}`)).data.registrationOpen, false);
     assert.equal(

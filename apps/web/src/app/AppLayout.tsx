@@ -6,12 +6,15 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { AiChatPanel } from '@/features/ai-chat/AiChatPanel';
 import { useAuth } from '@/lib/auth';
+import { useNotificationInbox } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { navItems } from './navigation';
 
 export function AppLayout() {
   const { user, loading, notice, logout, hasRole } = useAuth();
   const location = useLocation();
+  const inbox = useNotificationInbox(user?.id);
+  const unread = inbox.data?.filter((item) => !item.readAt).length ?? 0;
   const [chatOpen, setChatOpen] = useState(false);
   function closeChat() {
     setChatOpen(false);
@@ -68,14 +71,21 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 md:px-8">
-          {/* Zvonek je zatím jen odkaz; počet nepřečtených a stránku notifikací řeší WP-FE-22. */}
           <NavLink
             to="/notifications"
-            aria-label="Notifikace"
+            aria-label={unread ? `Notifikace, nepřečtené: ${unread}` : 'Notifikace'}
             title="Notifikace"
-            className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
+            className="relative grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
             <Bell className="h-5 w-5" />
+            {unread > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 rounded-full bg-brand-700 px-1.5 text-xs text-white"
+              >
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </NavLink>
         </header>
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">

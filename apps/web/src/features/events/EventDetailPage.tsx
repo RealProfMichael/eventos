@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { eventLabels, registrationWritesAvailable, reservationLabels } from './event-view';
 import { EventRegistration } from './EventRegistration';
 import { ReservationMove } from './ReservationMove';
+import { NotifyParticipants } from './NotifyParticipants';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -166,6 +167,11 @@ export function EventDetailPage() {
                     </p>
                   )}
                 </Card>
+                {canManage &&
+                  (event.status === 'PUBLISHED' || event.status === 'CANCELLED') &&
+                  event.registeredCount + event.waitlistedCount > 0 && (
+                    <NotifyParticipants key={`${event.id}:${user.id}`} eventId={event.id} />
+                  )}
               </div>
               <EventRegistration
                 key={`${event.id}:${user.id}:${user.role}`}

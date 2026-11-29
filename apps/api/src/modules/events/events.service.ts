@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import {
   DomainEvents,
+  type DomainEvent,
   type ActorContext,
   type CalendarItem,
   type CalendarQuery,
@@ -30,6 +31,7 @@ import { lockResources, withResourceLocks } from '../../common/prisma/resource-l
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AvailabilityService } from '../availability/availability.service';
+import { persistDomainNotifications } from '../notifications/notification-writer';
 
 const eventInclude = {
   reservations: true,
@@ -375,7 +377,17 @@ export class EventsService {
         activeReservations(locked).map((reservation) => `room:${reservation.roomId}`),
       );
       const event = this.ensureManageable(this.ensureReadable(await this.load(tx, id), user), user);
-      return run(tx, event);
+      const result = await run(tx, event);
+      const messages = result.messages.map(
+        (message) => ({ ...message, id: randomUUID(), occurredAt: new Date().toISOString() }) as DomainEvent,
+      );
+      for (const message of messages) {
+        // Event cancellation already covers its child changes once per recipient.
+        if (messages.some((item) => item.name === 'event.cancelled') && message.name !== 'event.cancelled')
+          continue;
+        await persistDomainNotifications(tx, message);
+      }
+      return { event: result.event, messages };
     });
     for (const message of outcome.messages) this.emit(message);
     return outcome.event;
@@ -453,16 +465,10 @@ export class EventsService {
     return { name, payload: { actor: this.actor(user), eventId, changes } };
   }
 
-  private emit(message: PendingDomainEvent) {
-    const event = {
-      id: randomUUID(),
-      name: message.name,
-      occurredAt: new Date().toISOString(),
-      payload: message.payload,
-    };
+  private emit(event: DomainEvent) {
     // The transaction is committed. Listener failures must not turn a successful write into HTTP 500.
     try {
-      void this.bus.emitAsync(message.name, event).catch(() => {
+      void this.bus.emitAsync(event.name, event).catch(() => {
         this.logger.warn('Odběratel události akce selhal po commitu.');
       });
     } catch {

@@ -6,6 +6,7 @@ export const NotifyAttendeesSchema = z.object({
   eventId: z.string().min(1),
   message: z.string().min(1).max(2000),
 });
+export const NotifyAttendeesResponseSchema = z.object({ recipientCount: z.number().int().nonnegative() });
 export const AiOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }),
   z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }),

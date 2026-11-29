@@ -171,6 +171,7 @@ function memory() {
       },
     },
     notification: {
+      createMany: async () => ({ count: 0 }),
       count: async ({ where }: { where: { userId: string; readAt: null } }) =>
         notifications.filter((item) => item.userId === where.userId && item.readAt === null).length,
     },

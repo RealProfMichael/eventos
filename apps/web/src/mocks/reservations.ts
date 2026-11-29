@@ -22,6 +22,7 @@ import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
 import { mockEventRoomBlocks, mockEvents, type StoredEvent } from './event-data';
+import { mockDomainNotification } from './notification-data';
 
 // Event, reservation, publish and availability handlers all read the same records.
 const reservations = () => mockEvents.flatMap((event) => event.reservations);
@@ -145,6 +146,11 @@ const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
     row.status = status;
     row.decidedAt = new Date().toISOString();
     row.decidedById = user.id;
+    mockDomainNotification(
+      event,
+      action === 'approve' ? 'reservation.approved' : 'reservation.rejected',
+      action === 'approve' ? 'Rezervace schválena' : 'Rezervace zamítnuta',
+    );
     return response();
   }),
 );
@@ -202,6 +208,7 @@ export const reservationHandlers = [
         decidedById: null,
       });
       if (room.requiresApproval) closeRegistration(event);
+      mockDomainNotification(event, 'reservation.changed', 'Rezervace změněna');
     }
     if (body.data.note !== undefined) reservation.note = body.data.note;
     return HttpResponse.json(ReservationSchema.parse(reservation));
@@ -246,7 +253,10 @@ export const reservationHandlers = [
             Date.parse(row.startsAt) < Date.parse(endsAt) &&
             Date.parse(row.endsAt) > Math.max(Date.parse(startsAt), now),
         );
-        if (affected.length) closeRegistration(event);
+        if (affected.length) {
+          closeRegistration(event);
+          mockDomainNotification(event, 'room.blocked', 'Prostor nedostupný');
+        }
         return affected.map((row) => row.id);
       })
       .sort();
@@ -342,6 +352,7 @@ export const reservationHandlers = [
       event.updatedAt = new Date().toISOString();
     }
     event.reservations.push(reservation);
+    mockDomainNotification(event, 'reservation.created', 'Rezervace vytvořena');
     return HttpResponse.json(reservation, { status: 201 });
   }),
   http.post('*/api/reservations/:id/cancel', ({ request, params }) => {
@@ -358,6 +369,7 @@ export const reservationHandlers = [
     if (reservation.status === 'REJECTED' || Date.parse(reservation.endsAt) <= Date.now())
       return error(409, 'Historickou nebo zamítnutou rezervaci nelze zrušit.');
     reservation.status = 'CANCELLED';
+    mockDomainNotification(event, 'reservation.cancelled', 'Rezervace zrušena');
     if (event.registrationOpen) {
       event.registrationOpen = false;
       event.updatedAt = new Date().toISOString();

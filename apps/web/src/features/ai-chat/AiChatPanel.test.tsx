@@ -7,6 +7,8 @@ import { tokenStorage } from '@/lib/api';
 import { AiChatPanel } from './AiChatPanel';
 import { AppLayout } from '@/app/AppLayout';
 
+vi.mock('@/lib/notifications', () => ({ useNotificationInbox: () => ({ data: [] }) }));
+
 const session = vi.hoisted(() => ({ user: { id: 'A' } as { id: string } | null }));
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({

@@ -277,11 +277,28 @@ model Notification {
   link        String?
   readAt      DateTime?
   emailSentAt DateTime?
+  dedupeKey   String?
+  emailAttempts Int @default(0)
+  nextEmailAttemptAt DateTime @default(now())
+  emailClaimUntil DateTime?
+  emailClaimToken String?
+  lastEmailError String?
   createdAt   DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@unique([userId, dedupeKey])
+  @@index([emailSentAt, nextEmailAttemptAt])
+}
+
+model NotificationRequest {
+  sourceKey String @id
+  eventId String
+  actorId String
+  message String
+  recipientCount Int
+  createdAt DateTime @default(now())
 }
 
 model AuditLog {

@@ -28,10 +28,13 @@ function fixture(failAudit = false) {
     event: { organizerId: actor.id, status: 'DRAFT' },
   };
   const tx = {
+    notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     event: {
       findUnique: vi.fn().mockResolvedValue({
         id: 'event',
+        title: 'Test event',
+        registrations: [],
         organizerId: actor.id,
         status: 'DRAFT',
         expectedAttendees: 10,
