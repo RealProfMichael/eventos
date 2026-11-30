@@ -72,7 +72,7 @@ function open(actor = 'manager') {
 async function inspect() {
   await screen.findByRole('heading', { name: 'J / J3' });
   expect(screen.getByText('Požadovaná kapacita 12 míst')).toBeTruthy();
-  expect(screen.getByText(/18:00.*19:00.*Praha/)).toBeTruthy();
+  expect(screen.getByText(/18:00.*19:00/)).toBeTruthy();
   expect(screen.queryByText('Soukromý koncept')).toBeNull();
   expect(screen.queryByText('Poznámka organizátora')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Posoudit žádost' }));

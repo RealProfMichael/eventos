@@ -2,6 +2,7 @@ import {
   ApiContracts,
   EventQuerySchema,
   type EventStatus,
+  type EventVisibility,
   type RegistrationStatus,
   type ReservationStatus,
 } from '@eventos/shared';
@@ -11,6 +12,10 @@ export const eventLabels: Record<EventStatus, string> = {
   PUBLISHED: 'Zveřejněná',
   CANCELLED: 'Zrušená',
   COMPLETED: 'Dokončená',
+};
+export const visibilityLabels: Record<EventVisibility, string> = {
+  PUBLIC: 'Pro všechny přihlášené',
+  INTERNAL: 'Omezená viditelnost',
 };
 export const reservationLabels: Record<ReservationStatus, string> = {
   PENDING: 'Čeká na schválení',

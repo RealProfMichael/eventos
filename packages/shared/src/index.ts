@@ -15,4 +15,5 @@ export * from './prague-time';
 export * from './availability-rules';
 export * from './schemas/ai';
 export * from './domain-events';
+export * from './change-summary';
 export * from './contracts';

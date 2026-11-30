@@ -24,15 +24,20 @@ export class AiConversations {
     const busy = [...this.records.values()].filter((record) => record.busy);
     if (busy.length >= maxConcurrent || busy.some((record) => record.userId === userId))
       throw new HttpException('Asistent je nyní vytížený. Zkuste to později.', HttpStatus.TOO_MANY_REQUESTS);
-    if (
-      !existing &&
-      (this.records.size >= 100 ||
-        [...this.records.values()].filter((record) => record.userId === userId).length >= 10)
-    )
-      throw new HttpException(
-        'Kapacita konverzací je naplněná. Zkuste to později.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+    if (!existing) {
+      const own = [...this.records.entries()].filter(([, record]) => record.userId === userId);
+      if (own.length >= 10 || this.records.size >= 100) {
+        const oldest = own
+          .filter(([, record]) => !record.busy)
+          .sort((a, b) => a[1].expiresAt - b[1].expiresAt)[0];
+        if (!oldest)
+          throw new HttpException(
+            'Kapacita konverzací je naplněná. Zkuste to později.',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        this.records.delete(oldest[0]);
+      }
+    }
     const conversationId = id ?? randomUUID();
     const record: Conversation = existing ?? { userId, history: [], expiresAt: now + 600_000, busy: false };
     record.busy = true;

@@ -6,7 +6,7 @@ import { Badge, Card, PageHeader } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { eventLabels, registrationWritesAvailable, reservationLabels } from './event-view';
+import { eventLabels, registrationWritesAvailable, reservationLabels, visibilityLabels } from './event-view';
 import { EventRegistration } from './EventRegistration';
 import { ReservationMove } from './ReservationMove';
 import { NotifyParticipants } from './NotifyParticipants';
@@ -74,13 +74,13 @@ export function EventDetailPage() {
             </Button>
             <div className="flex flex-wrap gap-2">
               <Badge>{eventLabels[event.status]}</Badge>
-              <Badge>{event.visibility === 'PUBLIC' ? 'Veřejná pro přihlášené členy' : 'Interní'}</Badge>
+              <Badge>{visibilityLabels[event.visibility]}</Badge>
             </div>
             {canManage && (
               <div className="space-y-2">
                 {event.status === 'DRAFT' && hasFutureReservation && (
                   <Button disabled={manage.isPending} onClick={() => manage.mutate('publish')}>
-                    Zveřejnit akci
+                    Zveřejnit a otevřít přihlášky
                   </Button>
                 )}
                 {event.status === 'PUBLISHED' && (event.registrationOpen || hasFutureReservation) && (
@@ -115,7 +115,6 @@ export function EventDetailPage() {
                 </Card>
                 <Card>
                   <h2 className="text-lg font-semibold">Termín a místnost</h2>
-                  <p className="mt-1 text-sm text-slate-500">Časy jsou uvedené pro Prahu.</p>
                   {canManage &&
                     event.status === 'DRAFT' &&
                     !event.reservations.some(

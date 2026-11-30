@@ -9,7 +9,7 @@ describe('transactional notification allowlist', () => {
     name: 'reservation.created',
     occurredAt: new Date().toISOString(),
     payload: {
-      actor: { userId: 'owner', type: 'USER', correlationId: 'correlation' },
+      actor: { userId: 'owner', name: 'Pořadatel', type: 'USER', correlationId: 'correlation' },
       eventId: 'event',
       reservationId: 'reservation',
       roomId: 'room',
@@ -42,7 +42,10 @@ describe('transactional notification allowlist', () => {
     expect(call.skipDuplicates).toBe(true);
     expect(call.data.map((row: { userId: string }) => row.userId)).toEqual(['owner', 'member']);
     expect(JSON.stringify(call)).not.toContain('PRIVATE_NOTE_NEVER_SEND');
-    expect(call.data[0]).toMatchObject({ dedupeKey: message.id, body: 'Rezervace vytvořena: Public title.' });
+    expect(call.data[0]).toMatchObject({
+      dedupeKey: message.id,
+      body: expect.stringContaining('Provedl/a Pořadatel'),
+    });
   });
   it('propagates storage errors so the source transaction cannot return success', async () => {
     const f = fixture();
@@ -61,7 +64,7 @@ describe('transactional notification allowlist', () => {
     expect(f.tx.notification.createMany.mock.calls[0][0].data[0]).toMatchObject({
       dedupeKey: 'sync:run:event:event',
       type: 'stag.sync.finished',
-      body: 'Rozvrh změněn: Public title.',
+      body: expect.stringContaining('Provedl systém EventOS'),
     });
   });
 });

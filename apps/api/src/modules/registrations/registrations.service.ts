@@ -32,12 +32,14 @@ export class RegistrationsService {
       include: { registrations: { orderBy: order } },
     });
     if (!event || !canReadEventParticipants(actor, event.organizerId)) throw missing();
-    return event.registrations.map(toRegistrationDto);
+    return event.registrations.filter((row) => row.userId !== event.organizerId).map(toRegistrationDto);
   }
 
   async register(eventId: string, actor: AuthUser): Promise<Registration> {
     const outcome = await withResourceLocks(this.prisma, [`event:${eventId}`], async (tx) => {
       const event = await this.read(tx, eventId, actor);
+      if (event.organizerId === actor.id)
+        throw new ConflictException('Pořadatel je součástí akce bez přihlášky.');
       this.requirePublished(event);
       this.requireFutureReservation(event);
       if (!event.registrationOpen) throw new ConflictException('Přihlašování je zavřené.');
@@ -47,7 +49,9 @@ export class RegistrationsService {
 
       // Capacity increases must not let a newcomer overtake an existing waiter.
       const messages = await this.promote(tx, event, actor);
-      const occupied = event.registrations.filter(isOccupied).length;
+      const occupied = event.registrations.filter(
+        (row) => row.userId !== event.organizerId && isOccupied(row),
+      ).length;
       const status = occupied < capacity(event) ? 'REGISTERED' : 'WAITLISTED';
       // PostgreSQL now() is the transaction start, potentially BEFORE waiting for the lock.
       // Allocate the queue timestamp after locking and strictly after previous entries.
@@ -115,8 +119,9 @@ export class RegistrationsService {
   }
 
   private async promote(tx: Prisma.TransactionClient, event: LoadedEvent, actor: AuthUser) {
-    const vacancies = Math.max(0, capacity(event) - event.registrations.filter(isOccupied).length);
-    const waiting = event.registrations
+    const participants = event.registrations.filter((row) => row.userId !== event.organizerId);
+    const vacancies = Math.max(0, capacity(event) - participants.filter(isOccupied).length);
+    const waiting = participants
       .filter((row) => row.status === 'WAITLISTED')
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
       .slice(0, vacancies);
@@ -152,7 +157,7 @@ export class RegistrationsService {
       name: action === 'cancelled' ? 'registration.cancelled' : 'registration.created',
       occurredAt: log.createdAt.toISOString(),
       payload: {
-        actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+        actor: { userId: actor.id, name: actor.name, type: 'USER', correlationId: randomUUID() },
         eventId: after.eventId,
         registrationId: after.id,
         userId: after.userId,

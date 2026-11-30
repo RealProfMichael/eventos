@@ -60,7 +60,7 @@ function ApprovalQueue({ userId, role }: { userId: string; role: string }) {
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader
         title="Schvalování rezervací"
-        description="Žádosti o místnosti, které čekají na rozhodnutí správce."
+        description="Tady čekají žádosti o místnosti se schvalováním. U ostatních místností systém potvrzuje rezervaci po kontrole dostupnosti."
       />
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -98,7 +98,7 @@ function ApprovalQueue({ userId, role }: { userId: string; role: string }) {
                         </Link>
                       </h2>
                       <p className="mt-1 text-sm text-slate-700">
-                        {formatPrague(item.startsAt)} – {formatPrague(item.endsAt)} · Praha
+                        {formatPrague(item.startsAt)} – {formatPrague(item.endsAt)}
                       </p>
                       <p className="text-sm text-slate-600">
                         Požadovaná kapacita {item.requiredCapacity} míst
@@ -189,7 +189,7 @@ function DecisionForm({
                   {conflict.startsAt && conflict.endsAt && (
                     <>
                       {' '}
-                      · {formatPrague(conflict.startsAt)} – {formatPrague(conflict.endsAt)} Praha
+                      · {formatPrague(conflict.startsAt)} – {formatPrague(conflict.endsAt)}
                     </>
                   )}
                 </li>

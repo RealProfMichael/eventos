@@ -3,6 +3,7 @@ import { AdminPage } from '@/features/admin/AdminPage';
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
 import { AuditPage } from '@/features/audit/AuditPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { PasswordPage } from '@/features/auth/PasswordPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { RoomDetailPage } from '@/features/catalog/RoomDetailPage';
 import { RoomsPage } from '@/features/catalog/RoomsPage';
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'account/password', element: <PasswordPage /> },
       {
         path: 'search',
         element: (

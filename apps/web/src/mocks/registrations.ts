@@ -12,7 +12,9 @@ const missing = () => error(404, 'Akce nenalezena.');
 const order = (a: Registration, b: Registration) =>
   Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id);
 const occupied = (event: StoredEvent) =>
-  event.registrations.filter((row) => row.status === 'REGISTERED' || row.status === 'ATTENDED').length;
+  event.registrations.filter(
+    (row) => row.userId !== event.organizerId && (row.status === 'REGISTERED' || row.status === 'ATTENDED'),
+  ).length;
 const capacity = (event: StoredEvent) => event.capacityLimit ?? event.expectedAttendees;
 function futureReservation(event: StoredEvent) {
   const active = event.reservations.filter((row) => row.status === 'PENDING' || row.status === 'CONFIRMED');
@@ -22,7 +24,7 @@ function futureReservation(event: StoredEvent) {
 }
 function promote(event: StoredEvent, actor: User) {
   for (const row of event.registrations
-    .filter((row) => row.status === 'WAITLISTED')
+    .filter((row) => row.userId !== event.organizerId && row.status === 'WAITLISTED')
     .sort(order)
     .slice(0, Math.max(0, capacity(event) - occupied(event)))) {
     const before = { ...row };
@@ -49,13 +51,18 @@ export const registrationHandlers = [
     if (!user) return unauthorized();
     const event = mockEvents.find((row) => row.id === params.eventId);
     if (!event || (user.role !== 'ADMIN' && event.organizerId !== user.id)) return missing();
-    return HttpResponse.json(RegistrationSchema.array().parse([...event.registrations].sort(order)));
+    return HttpResponse.json(
+      RegistrationSchema.array().parse(
+        event.registrations.filter((row) => row.userId !== event.organizerId).sort(order),
+      ),
+    );
   }),
   http.post('*/api/events/:eventId/registrations', ({ request, params }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();
     const event = mockEvents.find((row) => row.id === params.eventId);
     if (!event || !readable(event, user)) return missing();
+    if (event.organizerId === user.id) return error(409, 'Pořadatel je součástí akce bez přihlášky.');
     if (event.status !== 'PUBLISHED') return error(409, 'Přihlášky lze měnit jen u publikované akce.');
     if (!futureReservation(event))
       return error(409, 'Přihlášení vyžaduje právě jednu budoucí potvrzenou rezervaci.');

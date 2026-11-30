@@ -24,7 +24,7 @@ type StoredEvent = EventRow & { reservations: ReservationRow[]; registrations: R
 
 function matchValue(actual: unknown, expected: unknown): boolean {
   if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
-    const record = expected as { in?: unknown[]; contains?: string; gt?: Date };
+    const record = expected as { in?: unknown[]; contains?: string; gt?: Date; not?: unknown };
     if (record.in) return record.in.includes(actual);
     if (record.contains !== undefined) {
       return String(actual ?? '')
@@ -32,6 +32,7 @@ function matchValue(actual: unknown, expected: unknown): boolean {
         .includes(record.contains.toLowerCase());
     }
     if (record.gt) return actual instanceof Date && actual > record.gt;
+    if (Object.hasOwn(record, 'not')) return !matchValue(actual, record.not);
     throw new Error(`Neznámý operátor filtru: ${Object.keys(record).join(',')}`);
   }
   return actual === expected;
@@ -419,7 +420,7 @@ describe('events service', () => {
     });
     const { service, availability, bus } = serviceFor(db);
     const published = await service.publish(event.id, organizer);
-    expect(published.status).toBe('PUBLISHED');
+    expect(published).toMatchObject({ status: 'PUBLISHED', registrationOpen: true });
     expect(availability.check).toHaveBeenCalledWith(
       expect.objectContaining({ ignoreReservationId: 'current', roomId: 'room-1', expectedAttendees: 10 }),
       organizer,

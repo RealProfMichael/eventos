@@ -54,12 +54,15 @@ function confirmed(event: StoredEvent) {
   const active = event.reservations.filter(
     (item) => item.status === 'PENDING' || item.status === 'CONFIRMED',
   );
-  return active.length === 1 && active[0].status === 'CONFIRMED';
+  return (
+    active.length === 1 && active[0].status === 'CONFIRMED' && Date.parse(active[0].startsAt) > Date.now()
+  );
 }
 
 function checkEvent(event: StoredEvent, expected = event.expectedAttendees, limit = event.capacityLimit) {
   const registered = event.registrations.filter(
-    (item) => item.status === 'REGISTERED' || item.status === 'ATTENDED',
+    (item) =>
+      item.userId !== event.organizerId && (item.status === 'REGISTERED' || item.status === 'ATTENDED'),
   ).length;
   if (registered > (limit ?? expected)) return conflict('Nový limit nepojme již přihlášené účastníky.');
   for (const booking of event.reservations.filter(
@@ -93,18 +96,18 @@ function checkEvent(event: StoredEvent, expected = event.expectedAttendees, limi
 }
 
 function detail(event: StoredEvent, user: User) {
+  const participants = event.registrations.filter((item) => item.userId !== event.organizerId);
   return EventDetailSchema.parse({
     ...EventSchema.parse(event),
     reservations: event.reservations.map((reservation) => ({
       ...reservation,
       note: canManage(user, event) ? reservation.note : null,
     })),
-    registeredCount: event.registrations.filter(
+    registeredCount: participants.filter(
       (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
     ).length,
-    waitlistedCount: event.registrations.filter((registration) => registration.status === 'WAITLISTED')
-      .length,
-    myRegistration: event.registrations.find((registration) => registration.userId === user.id) ?? null,
+    waitlistedCount: participants.filter((registration) => registration.status === 'WAITLISTED').length,
+    myRegistration: participants.find((registration) => registration.userId === user.id) ?? null,
   });
 }
 
@@ -147,6 +150,7 @@ export const eventHandlers = [
           .filter(
             (event) =>
               event.status === 'PUBLISHED' &&
+              event.organizerId !== user.id &&
               event.reservations.some((item) => item.status === 'CONFIRMED' && Date.parse(item.endsAt) > now),
           )
           .flatMap((event) =>
@@ -264,8 +268,10 @@ export const eventHandlers = [
     if (problem) return problem;
     recordMockAudit(user, 'Event', event.id, 'published', {
       status: { before: event.status, after: 'PUBLISHED' },
+      registrationOpen: { before: event.registrationOpen, after: true },
     });
     event.status = 'PUBLISHED';
+    event.registrationOpen = true;
     mockDomainNotification(event, 'event.updated', 'Akce změněna');
     event.updatedAt = new Date().toISOString();
     return json(EventSchema.parse(event), 201);

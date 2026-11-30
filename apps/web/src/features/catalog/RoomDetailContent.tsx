@@ -142,7 +142,7 @@ export function RoomDetailContent() {
         </div>
         <p className="mb-3 text-sm text-slate-600">
           {formatPrague(range.from, { dateStyle: 'long' })} až{' '}
-          {formatPrague(new Date(Date.parse(range.to) - 1), { dateStyle: 'long' })} · čas Praha
+          {formatPrague(new Date(Date.parse(range.to) - 1), { dateStyle: 'long' })}
         </p>
         {occupancy.isPending && <p role="status">Načítám obsazenost…</p>}
         {occupancy.error && (
@@ -171,7 +171,12 @@ export function RoomDetailContent() {
                     <h3 className="mb-2 text-sm font-semibold">
                       {formatPrague(dayFrom, { weekday: 'long', day: 'numeric', month: 'numeric' })}
                     </h3>
-                    <OccupancyTimeline items={items} from={dayFrom} to={dayTo} />
+                    <OccupancyTimeline
+                      items={items}
+                      from={dayFrom}
+                      to={dayTo}
+                      verified={occupancy.data.coverage.verified}
+                    />
                   </div>
                 );
               })}
@@ -192,7 +197,7 @@ export function RoomDetailContent() {
           <form key={bookingDate} onSubmit={reserve} className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="reserve-from" className="mb-1 block text-sm font-medium">
-                Začátek · Praha
+                Začátek
               </label>
               <Input
                 id="reserve-from"
@@ -205,7 +210,7 @@ export function RoomDetailContent() {
             </div>
             <div>
               <label htmlFor="reserve-to" className="mb-1 block text-sm font-medium">
-                Konec · Praha
+                Konec
               </label>
               <Input
                 id="reserve-to"

@@ -56,7 +56,12 @@ export function SearchResultCard({
             <li key={reason}>{reason}</li>
           ))}
       </ul>
-      <OccupancyTimeline items={result.occupancy} from={query.windowStart} to={query.windowEnd} />
+      <OccupancyTimeline
+        items={result.occupancy}
+        from={query.windowStart}
+        to={query.windowEnd}
+        verified={result.coverage.verified}
+      />
       <form onSubmit={select}>
         <fieldset disabled={busy} className="mt-4 border-t border-slate-100 pt-4">
           <legend className="font-medium">Volný úsek</legend>
@@ -83,15 +88,15 @@ export function SearchResultCard({
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1">
             <label htmlFor={`start-${result.room.id}`} className="mb-1 block text-sm font-medium">
-              Začátek akce v čase Praha
+              Začátek akce
             </label>
             <Input
               key={gap.startsAt}
               id={`start-${result.room.id}`}
               name="startsAt"
               type="datetime-local"
-              step="0.001"
-              defaultValue={toPragueInput(gap.startsAt, true)}
+
+              defaultValue={toPragueInput(gap.startsAt)}
               disabled={busy}
               required
             />

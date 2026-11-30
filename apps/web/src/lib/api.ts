@@ -1,13 +1,19 @@
 /**
- * Jednoduchý fetch klient na /api. Token se bere z localStorage (nastavuje AuthProvider).
+ * Přihlášení patří konkrétnímu oknu nebo kartě prohlížeče.
  * Používej přes TanStack Query: useQuery({ queryKey: ['rooms', q], queryFn: () => api.get<Room[]>('/rooms', q) })
  */
 const TOKEN_KEY = 'eventos.token';
 
 export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (t: string) => {
+    sessionStorage.setItem(TOKEN_KEY, t);
+    localStorage.removeItem(TOKEN_KEY);
+  },
+  clear: () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  },
 };
 
 export class ApiError extends Error {
@@ -49,7 +55,13 @@ async function request<T>(
     throw new ApiError(res.status, 'Server nevrátil očekávanou odpověď. Zkontrolujte běh API.');
   }
   if (!res.ok) {
-    if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('eventos:unauthorized'));
+    if (
+      res.status === 401 &&
+      token &&
+      token === tokenStorage.get() &&
+      !['/auth/login', '/auth/register'].includes(path)
+    )
+      window.dispatchEvent(new Event('eventos:unauthorized'));
     throw new ApiError(res.status, data?.message ?? res.statusText, data?.details);
   }
   return data as T;

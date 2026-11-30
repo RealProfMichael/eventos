@@ -31,6 +31,7 @@ import { CoverageNotice } from '@/features/search/CoverageNotice';
 import { OccupancyTimeline } from '@/features/search/OccupancyTimeline';
 import { wizardDefaults, wizardTime, type WizardValues } from './create-event-form';
 import { completeEvent, conflictDetails, UncertainEventError } from './create-event-submit';
+import { visibilityLabels } from './event-view';
 
 const steps = ['Detaily', 'Čas', 'Místnost', 'Souhrn'];
 
@@ -72,9 +73,13 @@ export function CreateEventPage() {
 function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
   const { state } = useLocation();
   const queryClient = useQueryClient();
+  const [selection] = useState(() => {
+    const parsed = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
+    return parsed.success ? parsed.data : undefined;
+  });
+  const [useSelection, setUseSelection] = useState(!!selection);
   const [defaults] = useState(() => {
-    const handoff = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
-    const defaults = wizardDefaults(handoff.success ? handoff.data : undefined);
+    const defaults = wizardDefaults(selection);
     return existing
       ? {
           ...defaults,
@@ -190,17 +195,20 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
     }
   }
 
-  async function recheck(assertActive: () => void) {
+  async function recheck(
+    assertActive: () => void,
+    target = selected ? { room: selected.room.id, query: searchInput } : undefined,
+  ) {
     assertActive();
-    if (!selected || !eventInput || !searchInput) throw new Error('Vyberte dostupnou místnost.');
+    if (!target?.query) throw new Error('Vyberte dostupnou místnost.');
     setCheck(null);
     setProgress('Ověřuji aktuální konflikty…');
     const result = ConflictCheckResultSchema.parse(
       await api.post('/availability/check', {
-        roomId,
-        startsAt: searchInput.windowStart,
-        endsAt: searchInput.windowEnd,
-        expectedAttendees: Math.max(eventInput.expectedAttendees, eventInput.capacityLimit ?? 0),
+        roomId: target.room,
+        startsAt: target.query.windowStart,
+        endsAt: target.query.windowEnd,
+        expectedAttendees: target.query.minCapacity,
       }),
     );
     assertActive();
@@ -234,6 +242,33 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
       }
       setEventInput(details.data);
       setCheck(null);
+      if (useSelection && selection) {
+        await run(async (assertActive) => {
+          setProgress('Ověřuji vybraný termín…');
+          if (Date.parse(selection.startsAt) <= Date.now())
+            throw new Error('Vybraný termín už začal. Zvolte jiný.');
+          const query = AvailabilitySearchSchema.parse({
+            windowStart: selection.startsAt,
+            windowEnd: selection.endsAt,
+            minCapacity: Math.max(details.data.expectedAttendees, details.data.capacityLimit ?? 0),
+          });
+          const path = `/rooms/${encodeURIComponent(selection.roomId)}`;
+          const [room, occupancy] = await Promise.all([
+            api.get(path).then((value) => RoomSchema.parse(value)),
+            api
+              .get(`${path}/occupancy`, { from: selection.startsAt, to: selection.endsAt })
+              .then((value) => OccupancyResponseSchema.parse(value)),
+          ]);
+          const result = await recheck(assertActive, { room: room.id, query });
+          const available = rankAvailability(room, occupancy.coverage, occupancy.items, query);
+          if (!result || !available)
+            throw new Error('Vybraný čas už nelze potvrdit. Zvolte jiný termín nebo místnost.');
+          setSearchInput(query);
+          setReviewRoom(available);
+          setStep(3);
+        });
+        return;
+      }
       setStep(1);
     } else if (step === 1) {
       try {
@@ -266,7 +301,11 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
         if (uncertainCreate || !eventInput || !searchInput || !selected) return;
         const result = await completeEvent({
           details: eventInput,
-          selection: { roomId, startsAt: searchInput.windowStart, endsAt: searchInput.windowEnd },
+          selection: {
+            roomId: selected.room.id,
+            startsAt: searchInput.windowStart,
+            endsAt: searchInput.windowEnd,
+          },
           saved: savedRef.current,
           assertActive,
           recheck: () => recheck(assertActive),
@@ -317,7 +356,7 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
     <div className="mx-auto max-w-3xl space-y-5 pb-12">
       <PageHeader
         title={existing ? 'Naplánovat uložený koncept' : 'Nová akce'}
-        description="Připravte koncept akce a rezervujte jednu místnost. Časy zadávejte v časovém pásmu Praha."
+        description="Připravte koncept akce a rezervujte místnost."
       />
       {import.meta.env.VITE_USE_MOCKS === 'true' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -363,6 +402,14 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
             </h2>
             {step === 0 && (
               <div className="space-y-4">
+                {useSelection && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 p-3 text-sm">
+                    <span>Použije se termín a místnost z vyhledávání.</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setUseSelection(false)}>
+                      Změnit termín nebo místnost
+                    </Button>
+                  </div>
+                )}
                 <Field label="Název akce" id="event-title" error={errors.title?.message}>
                   <Input
                     id="event-title"
@@ -387,13 +434,16 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                     {...register('visibility')}
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   >
-                    <option value="PUBLIC">Veřejná pro přihlášené členy</option>
-                    <option value="INTERNAL">Interní</option>
+                    <option value="PUBLIC">{visibilityLabels.PUBLIC}</option>
+                    <option value="INTERNAL">{visibilityLabels.INTERNAL}</option>
                   </select>
                 </Field>
+                <p className="text-sm text-slate-500">
+                  Omezenou akci uvidí pořadatel, správce prostor, administrátor a její účastníci.
+                </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Počet účastníků"
+                    label="Očekávaný počet účastníků"
                     id="event-attendees"
                     error={errors.expectedAttendees?.message}
                   >
@@ -426,7 +476,8 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   </Field>
                 </div>
                 <p className="text-sm text-slate-500">
-                  Bez limitu platí počet účastníků. Přihlašování zůstane při vytvoření konceptu zavřené.
+                  Očekávaný počet pomáhá vybrat místnost. Limit použijte, když chcete přijmout jiný počet
+                  přihlášek. Po jeho naplnění se další zájemci řadí na čekací listinu.
                 </p>
                 {savedEvent?.capacityLimit != null && (
                   <p className="text-sm text-slate-500">
@@ -441,14 +492,13 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   <Input id="event-date" type="date" {...register('date')} />
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Od · Praha" id="event-from">
-                    <Input id="event-from" type="time" step="0.001" {...register('from')} />
+                  <Field label="Od" id="event-from">
+                    <Input id="event-from" type="time" {...register('from')} />
                   </Field>
-                  <Field label="Do · Praha" id="event-to" error={errors.to?.message}>
+                  <Field label="Do" id="event-to" error={errors.to?.message}>
                     <Input
                       id="event-to"
                       type="time"
-                      step="0.001"
                       {...register('to')}
                       aria-invalid={!!errors.to}
                       aria-describedby={errors.to ? 'event-to-error' : undefined}
@@ -556,8 +606,8 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   <dt className="text-slate-500">Popis</dt>
                   <dd className="whitespace-pre-wrap">{eventInput.description || 'Bez popisu'}</dd>
                   <dt className="text-slate-500">Viditelnost</dt>
-                  <dd>{eventInput.visibility === 'PUBLIC' ? 'Veřejná pro přihlášené členy' : 'Interní'}</dd>
-                  <dt className="text-slate-500">Termín · Praha</dt>
+                  <dd>{visibilityLabels[eventInput.visibility]}</dd>
+                  <dt className="text-slate-500">Termín</dt>
                   <dd>
                     {formatPrague(searchInput.windowStart)} až {formatPrague(searchInput.windowEnd)}
                   </dd>
@@ -582,6 +632,7 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   items={selected.occupancy}
                   from={searchInput.windowStart}
                   to={searchInput.windowEnd}
+                  verified={selected.coverage.verified}
                 />
                 <p className="text-sm text-slate-600">
                   Vznikne koncept akce. Dostupnost se znovu ověří při rezervaci; tento souhrn místnost
@@ -627,7 +678,7 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
               variant="outline"
               disabled={step === 0}
               onClick={() => {
-                setStep(step - 1);
+                setStep(useSelection && step === 3 ? 0 : step - 1);
                 setCheck(null);
                 setMessage(null);
               }}

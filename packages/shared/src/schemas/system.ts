@@ -17,6 +17,7 @@ export const NotificationsReadAllResponseSchema = z.object({ updatedCount: z.num
 export const AuditLogSchema = z.object({
   id: z.string(),
   actorId: z.string().nullable(),
+  actorName: z.string().nullable().optional(),
   actorType: z.enum(ActorTypes),
   entityType: z.string(),
   entityId: z.string(),

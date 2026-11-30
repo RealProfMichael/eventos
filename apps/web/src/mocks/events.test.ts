@@ -46,7 +46,11 @@ it('publishes with verified availability and refuses blocked reopen without chan
   const event = await create();
   const published = await send(`/events/${event.id}/publish`, 'POST');
   expect(published.status).toBe(201);
-  expect(EventSchema.parse(await published.json()).status).toBe('PUBLISHED');
+  expect(EventSchema.parse(await published.json())).toMatchObject({
+    status: 'PUBLISHED',
+    registrationOpen: true,
+  });
+  expect((await send(`/events/${event.id}`, 'PATCH', { registrationOpen: false })).status).toBe(200);
   mockEventRoomBlocks.push({
     id: 'outage',
     roomId: 'r3',

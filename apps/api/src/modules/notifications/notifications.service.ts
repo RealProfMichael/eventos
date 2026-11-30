@@ -69,7 +69,9 @@ export class NotificationsService {
           throw new ConflictException('Idempotency-Key již patří jiné zprávě');
         return { recipientCount: existing.recipientCount };
       }
-      const recipients = [...new Set(event.registrations.map((row) => row.userId))];
+      const recipients = [...new Set(event.registrations.map((row) => row.userId))].filter(
+        (id) => id !== event.organizerId,
+      );
       await tx.notification.createMany({
         data: recipients.map((userId) => ({
           userId,

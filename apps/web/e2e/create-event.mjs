@@ -37,17 +37,17 @@ async function login(target, email) {
 }
 try {
   await login(page, 'organizator@eventos.local');
-  const token = await page.evaluate(() => globalThis.localStorage.getItem('eventos.token'));
+  const token = await page.evaluate(() => globalThis.sessionStorage.getItem('eventos.token'));
   const headers = { Authorization: `Bearer ${token}` };
   await page.goto(`${base}/events/new`);
   await page.getByLabel('Název akce', { exact: true }).fill(title);
   await page.getByLabel('Popis', { exact: true }).fill('Ověření průvodce proti skutečnému API.');
-  await page.getByLabel('Počet účastníků', { exact: true }).fill('10');
+  await page.getByLabel('Očekávaný počet účastníků', { exact: true }).fill('10');
   await page.getByLabel('Limit přihlášek (volitelný)', { exact: true }).fill('12');
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
   await page.getByLabel('Datum', { exact: true }).fill('2026-11-18');
-  await page.getByLabel('Od · Praha', { exact: true }).fill('21:00');
-  await page.getByLabel('Do · Praha', { exact: true }).fill('22:00');
+  await page.getByLabel('Od', { exact: true }).fill('21:00');
+  await page.getByLabel('Do', { exact: true }).fill('22:00');
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
   const radio = page.getByRole('radio').first();
   await radio.check();
@@ -115,7 +115,7 @@ try {
   await memberPage.goto(`${base}/events/new`);
   await memberPage.getByRole('heading', { name: 'Přístup není povolen' }).waitFor();
   assert.equal(await memberPage.getByRole('button', { name: 'Vytvořit akci a rezervaci' }).count(), 0);
-  const memberToken = await memberPage.evaluate(() => globalThis.localStorage.getItem('eventos.token'));
+  const memberToken = await memberPage.evaluate(() => globalThis.sessionStorage.getItem('eventos.token'));
   const denied = await memberPage.request.post(`${base}/api/events`, {
     headers: { Authorization: `Bearer ${memberToken}` },
     data: CreateEventSchema.parse({ title: 'Zakázaný zápis', expectedAttendees: 10 }),

@@ -110,8 +110,9 @@ describe('event publication controls', () => {
     tokenStorage.set('mock.organizer');
     const record = event({ status: 'DRAFT', registrationOpen: false });
     mount(<EventDetailPage />, '/events/e1');
-    await userEvent.click(await screen.findByRole('button', { name: 'Zveřejnit akci' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Otevřít přihlašování' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Zveřejnit a otevřít přihlášky' }));
+    await screen.findByRole('button', { name: 'Uzavřít přihlašování' });
+    expect(record.registrationOpen).toBe(true);
     await userEvent.click(await screen.findByRole('button', { name: 'Uzavřít přihlašování' }));
     await screen.findByRole('button', { name: 'Otevřít přihlašování' });
     expect(record.status).toBe('PUBLISHED');
@@ -124,7 +125,7 @@ describe('event publication controls', () => {
     event({ status: 'DRAFT', registrationOpen: false, reservations: [booking({ status: 'PENDING' })] });
     mount(<EventDetailPage />, '/events/e1');
     await screen.findByRole('heading', { name: 'Workshop Gitu' });
-    expect(screen.queryByRole('button', { name: 'Zveřejnit akci' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zveřejnit a otevřít přihlášky' })).toBeNull();
   });
 });
 
@@ -217,7 +218,7 @@ describe('event detail', () => {
     await screen.findByRole('heading', { name: 'Workshop Gitu' });
     expect(await screen.findByRole('link', { name: 'J / J3' })).toBeTruthy();
     expect(screen.getByText(/18\. 11\. 2026 18:00/)).toBeTruthy();
-    expect(screen.getByText('1 z 2')).toBeTruthy();
+    expect(screen.getByText('0 z 2')).toBeTruthy();
     expect(screen.getByText('Jste na čekací listině')).toBeTruthy();
     expect(screen.getByText('<script>untrusted</script>')).toBeTruthy();
     expect(document.querySelector('script')).toBeNull();
@@ -377,6 +378,8 @@ describe('B-14 client prepared with controlled write responses (not a real regis
   it.each(['draft', 'cancelled', 'pending', 'started', 'closed'])(
     'prevents joining when the event is %s',
     async (state) => {
+      auth.id = 'admin';
+      tokenStorage.set('mock.admin');
       event({
         status: state === 'draft' ? 'DRAFT' : state === 'cancelled' ? 'CANCELLED' : 'PUBLISHED',
         organizerId: 'member',

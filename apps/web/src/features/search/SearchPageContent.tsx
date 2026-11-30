@@ -48,7 +48,7 @@ export function SearchPageContent() {
     <div className="mx-auto max-w-5xl pb-16">
       <PageHeader
         title="Najít volnou místnost"
-        description="Vyberte časové okno a délku akce. Zobrazíme jen místnosti s ověřeným pokrytím rozvrhu. Všechny časy jsou v časovém pásmu Praha."
+        description="Vyberte časové okno a délku akce. Zobrazíme jen místnosti s ověřeným pokrytím rozvrhu."
       />
       {import.meta.env.VITE_USE_MOCKS === 'true' && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -59,13 +59,13 @@ export function SearchPageContent() {
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label htmlFor="search-from" className="mb-1 block text-sm font-medium">
-              Začátek okna · Praha
+              Začátek okna
             </label>
             <Input id="search-from" name="from" type="datetime-local" defaultValue={defaults.from} required />
           </div>
           <div>
             <label htmlFor="search-to" className="mb-1 block text-sm font-medium">
-              Konec okna · Praha
+              Konec okna
             </label>
             <Input id="search-to" name="to" type="datetime-local" defaultValue={defaults.to} required />
           </div>

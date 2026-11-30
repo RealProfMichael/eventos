@@ -5,14 +5,7 @@ import { safeReturnPath } from '@/app/return-path';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { useAuth } from '@/lib/auth';
-
-/** Demo účty ze seedu (apps/api/prisma/seed.ts) – rychlé přepínání rolí při vývoji a prezentaci. */
-const demoAccounts = [
-  { email: 'admin@eventos.local', label: 'Admin' },
-  { email: 'spravce@eventos.local', label: 'Správce prostor' },
-  { email: 'organizator@eventos.local', label: 'Organizátor' },
-  { email: 'student@eventos.local', label: 'Student' },
-];
+import { RegisterRequestSchema } from '@eventos/shared';
 
 function requestedReturnPath(state: unknown) {
   if (!state || typeof state !== 'object' || !('from' in state)) return undefined;
@@ -29,13 +22,15 @@ function sessionExpired(state: unknown) {
 }
 
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, register } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = safeReturnPath(requestedReturnPath(location.state));
   const expired = sessionExpired(location.state);
-  const [email, setEmail] = useState('organizator@eventos.local');
-  const [password, setPassword] = useState('eventos123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,7 +41,16 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email, password);
+      if (creating) {
+        const input = RegisterRequestSchema.safeParse({ email: email.trim(), name, password });
+        if (!input.success) {
+          setError(
+            'Zkontrolujte jméno, e-mail a heslo. Heslo musí mít alespoň 8 znaků a vejít se do 72 bajtů.',
+          );
+          return;
+        }
+        await register(input.data);
+      } else await login(email.trim(), password);
       navigate(returnTo, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Přihlášení selhalo');
@@ -70,35 +74,61 @@ export function LoginPage() {
           </p>
         )}
         <form onSubmit={onSubmit} className="space-y-4">
+          {creating && (
+            <label className="block text-sm font-medium">
+              Jméno
+              <Input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+          )}
           <div>
-            <label className="mb-1 block text-sm font-medium">E-mail</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium">
+              E-mail
+            </label>
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium">Heslo</label>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <label htmlFor="login-password" className="mb-1 block text-sm font-medium">
+              Heslo
+            </label>
+            <Input
+              id="login-password"
+              type="password"
+              autoComplete={creating ? 'new-password' : 'current-password'}
+              minLength={creating ? 8 : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Přihlašuji…' : 'Přihlásit se'}
+            {busy ? 'Zpracovávám…' : creating ? 'Vytvořit účet' : 'Přihlásit se'}
           </Button>
         </form>
-        <div className="mt-6 border-t border-slate-200 pt-4">
-          <p className="mb-2 text-xs text-slate-500">Demo účty (heslo eventos123):</p>
-          <div className="flex flex-wrap gap-2">
-            {demoAccounts.map((a) => (
-              <Button
-                key={a.email}
-                variant="outline"
-                size="sm"
-                type="button"
-                onClick={() => setEmail(a.email)}
-              >
-                {a.label}
-              </Button>
-            ))}
-          </div>
-        </div>
+        <Button
+          variant="ghost"
+          type="button"
+          disabled={busy}
+          className="mt-3 w-full"
+          onClick={() => {
+            setCreating(!creating);
+            setPassword('');
+            setError(null);
+          }}
+        >
+          {creating ? 'Zpět k přihlášení' : 'Založit účet účastníka'}
+        </Button>
       </Card>
     </div>
   );

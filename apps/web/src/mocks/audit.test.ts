@@ -38,7 +38,7 @@ describe('audit mock and client', () => {
   it('records USER writes and filters through the typed client', async () => {
     const event = await create();
     vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } });
-    vi.stubGlobal('localStorage', { getItem: () => 'mock.organizer' });
+    vi.stubGlobal('sessionStorage', { getItem: () => 'mock.organizer' });
     const rows = await auditApi.list({ entityType: 'Event', entityId: event.id });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ actorId: 'organizer', actorType: 'USER', action: 'created' });

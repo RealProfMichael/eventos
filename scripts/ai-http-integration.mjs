@@ -32,17 +32,28 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
   const building = await prisma.building.create({
     data: { code: `HTTP-AI-${randomUUID()}`, name: 'AI HTTP fixture', source: 'LOCAL' },
   });
-  await prisma.room.create({
+  const fit = await prisma.room.create({
     data: {
       buildingId: building.id,
       code: 'fit',
       type: 'AI HTTP',
       capacity: 60,
+      note: 'PRIVATE_MODEL_ROOM_NOTE',
       source: 'LOCAL',
       scheduleSource: 'FIXTURE',
       scheduleSyncedAt: new Date(),
       scheduleCoveredFrom: new Date('2026-11-18T00:00:00Z'),
       scheduleCoveredTo: new Date('2026-11-19T00:00:00Z'),
+    },
+  });
+  const blockOwner = await prisma.user.findUniqueOrThrow({ where: { email: 'spravce@eventos.local' } });
+  await prisma.roomBlock.create({
+    data: {
+      roomId: fit.id,
+      createdById: blockOwner.id,
+      startsAt: new Date('2026-11-18T07:00:00.000Z'),
+      endsAt: new Date('2026-11-18T08:00:00.000Z'),
+      reason: 'PRIVATE_MODEL_BLOCK_REASON',
     },
   });
   await prisma.room.create({
@@ -70,6 +81,8 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
         tokens.every((value) => !raw.includes(value)),
         'User token must not reach provider',
       );
+      assert(!raw.includes('PRIVATE_MODEL_ROOM_NOTE'));
+      assert(!raw.includes('PRIVATE_MODEL_BLOCK_REASON'));
       const data = JSON.parse(raw);
       const system = data.systemInstruction.parts[0].text;
       assert(system.includes('coverage.source'));
@@ -101,7 +114,19 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
           [{ functionCall: { id: 'call-1', name, args }, thoughtSignature: 'controlled-signature' }],
           'STOP',
         );
-      if (message.includes('NAVRH')) {
+      if (message.includes('SANITACE') && !reply) {
+        call('get_room_schedule', {
+          roomId: fit.id,
+          from: '2026-11-18T06:00:00.000Z',
+          to: '2026-11-18T09:00:00.000Z',
+        });
+      } else if (message.includes('SANITACE') && reply?.name === 'get_room_schedule') {
+        assert.equal(reply.response.result.items[0].title, 'Provozní blokace');
+        call('get_room_detail', { roomId: fit.id });
+      } else if (message.includes('SANITACE') && reply?.name === 'get_room_detail') {
+        assert.equal(reply.response.result.note, null);
+        send([{ text: 'Obsazenost ověřena.' }], 'STOP');
+      } else if (message.includes('NAVRH')) {
         if (!reply)
           call('propose_event_draft', { title: 'Ověření konceptu asistenta', expectedAttendees: 12 });
         else send([{ text: 'Koncept čeká na potvrzení v kartě.' }], 'STOP');
@@ -243,7 +268,15 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     const search = time.find((event) => event.type === 'tool' && event.name === 'find_available_rooms');
     assert(search);
     const manual = await request('/availability/search', { method: 'POST', token, body: expectedArgs });
-    assert.deepEqual(search.result, manual.data);
+    assert.equal(manual.data.items[0].room.note, 'PRIVATE_MODEL_ROOM_NOTE');
+    const publicAvailability = {
+      ...manual.data,
+      items: manual.data.items.map((item) => ({
+        ...item,
+        room: { ...item.room, note: null, department: null },
+      })),
+    };
+    assert.deepEqual(search.result, publicAvailability);
     assert.equal(search.result.summary.unverifiedRooms, 1);
     assert.equal(search.result.items[0].coverage.source, 'FIXTURE');
     assert.deepEqual(
@@ -253,7 +286,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
           .map((event) => event.delta)
           .join(''),
       ),
-      manual.data,
+      publicAvailability,
     );
     const uncovered = await collect({ message: 'PRAZDNE: hledání mimo ověřené pokrytí' });
     assert(!uncovered.some((event) => event.type === 'error'));
@@ -298,6 +331,8 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     await new Promise((done) => setTimeout(done, 100));
     assert(!(await collect({ message: 'po přerušení budovy' })).some((event) => event.type === 'error'));
     assert.deepEqual(await counts(), before, 'Read assistant must not mutate business tables');
+    const sanitized = await collect({ message: 'SANITACE rozvrhu a detailu' });
+    assert(sanitized.some((event) => event.type === 'text' && event.delta.includes('Obsazenost ověřena.')));
     const decide = async (id, action, bearer = token) => {
       const response = await fetch(`${aiBase}/ai/actions/${id}/${action}`, {
         method: 'POST',

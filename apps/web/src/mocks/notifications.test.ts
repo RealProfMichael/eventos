@@ -14,10 +14,15 @@ const headers = (actor: string) => ({
 });
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => server.close());
-beforeEach(() => resetMockEvents());
+beforeEach(() => {
+  resetMockEvents();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-02T20:00:00Z'));
+});
 afterEach(() => {
   resetMockEvents();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 async function fixture() {
   const created = await fetch(`${base}/events`, {
@@ -39,7 +44,7 @@ async function fixture() {
 }
 function asActor(actor: string) {
   vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } });
-  vi.stubGlobal('localStorage', { getItem: () => `mock.${actor}` });
+  vi.stubGlobal('sessionStorage', { getItem: () => `mock.${actor}` });
 }
 describe('notification mock and typed client', () => {
   it('sends idempotently and reads only the caller’s messages', async () => {

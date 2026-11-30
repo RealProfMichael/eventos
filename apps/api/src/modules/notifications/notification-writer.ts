@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { DomainEvent } from '@eventos/shared';
+import { changedRoomIds, formatPrague, summarizeChanges, type DomainEvent } from '@eventos/shared';
 
 /** Called and awaited BEFORE source commit. No SMTP or EventEmitter in this transaction. */
 export async function persistDomainNotifications(tx: Prisma.TransactionClient, message: DomainEvent) {
@@ -56,9 +56,44 @@ async function persistForEvent(tx: Prisma.TransactionClient, message: DomainEven
     'room.blocked': 'Prostor nedostupný',
     'stag.sync.finished': 'Rozvrh změněn',
   };
-  const title = titles[message.name];
+  const changes = 'changes' in payload ? payload.changes : undefined;
+  const registrationChange = message.name === 'event.updated' && message.payload.changes.registrationOpen;
+  const published = message.name === 'event.updated' && message.payload.changes.status?.after === 'PUBLISHED';
+  const title = published
+    ? 'Akce zveřejněna'
+    : registrationChange && typeof registrationChange.after === 'boolean'
+      ? registrationChange.after
+        ? 'Přihlašování otevřeno'
+        : 'Přihlašování uzavřeno'
+      : titles[message.name];
   if (!title) return;
-  const body = `${title}: ${event.title}.`;
+  const actor = 'actor' in payload ? payload.actor : undefined;
+  const actorName = actor?.name;
+  const ids = message.name === 'reservation.changed' ? changedRoomIds(changes) : [];
+  const rooms = ids.length
+    ? await tx.room.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, code: true, building: { select: { code: true } } },
+      })
+    : [];
+  const lines = summarizeChanges(
+    changes,
+    new Map(rooms.map((room) => [room.id, `${room.building.code} / ${room.code}`])),
+  );
+  const body = [
+    `${title}: ${event.title}.`,
+    actor?.type === 'AI'
+      ? `AI asistent${actorName ? ` · potvrdil/a ${actorName}` : ''}`
+      : actorName
+        ? `Provedl/a ${actorName}`
+        : actor?.type === 'USER'
+          ? 'Provedl uživatel EventOS'
+          : 'Provedl systém EventOS',
+    ...lines.map(({ label, before, after }) => `${label}: ${before} → ${after}`),
+    ...('reservationId' in payload && !lines.some((line) => ['Začátek', 'Konec'].includes(line.label))
+      ? [`Termín: ${formatPrague(payload.startsAt)} – ${formatPrague(payload.endsAt)}`]
+      : []),
+  ].join('\n');
   await tx.notification.createMany({
     data: [...users].map((userId) => ({
       userId,

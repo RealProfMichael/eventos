@@ -1,4 +1,4 @@
-import type { LoginResponse, Role, User } from '@eventos/shared';
+import { LoginResponseSchema, type RegisterRequest, type Role, type User } from '@eventos/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -20,6 +20,7 @@ interface AuthState {
   loading: boolean;
   notice: AuthNotice | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (input: RegisterRequest) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: Role[]) => boolean;
 }
@@ -61,9 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const res = await api.post<LoginResponse>('/auth/login', { email, password });
+  const signIn = useCallback(
+    async (
+      path: '/auth/login' | '/auth/register',
+      input: { email: string; password: string; name?: string },
+    ) => {
+      const res = LoginResponseSchema.parse(await api.post(path, input));
       await queryClient.cancelQueries();
       queryClient.clear();
       tokenStorage.set(res.accessToken);
@@ -72,6 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [queryClient],
   );
+  const login = useCallback(
+    (email: string, password: string) => signIn('/auth/login', { email, password }),
+    [signIn],
+  );
+  const register = useCallback((input: RegisterRequest) => signIn('/auth/register', input), [signIn]);
 
   const endSession = useCallback(
     (reason: AuthNotice | null) => {
@@ -137,8 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, notice, login, logout, hasRole }),
-    [user, loading, notice, login, logout, hasRole],
+    () => ({ user, loading, notice, login, register, logout, hasRole }),
+    [user, loading, notice, login, register, logout, hasRole],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

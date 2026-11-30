@@ -32,6 +32,7 @@ export function EventRegistration({ event, available }: { event: EventDetail; av
   const confirmed = active.length === 1 && active[0].status === 'CONFIRMED' ? active[0] : undefined;
   const future = !!confirmed && Date.parse(confirmed.startsAt) > now;
   const current = event.myRegistration?.status;
+  const organizer = user?.id === event.organizerId;
   const registered = current === 'REGISTERED' || current === 'WAITLISTED';
   const limit = event.capacityLimit ?? event.expectedAttendees;
   const free = Math.max(0, limit - event.registeredCount);
@@ -110,13 +111,19 @@ export function EventRegistration({ event, available }: { event: EventDetail; av
         </div>
         <div>
           <dt className="text-slate-500">Můj stav</dt>
-          <dd>{current ? registrationLabels[current] : 'Nejste přihlášeni'}</dd>
+          <dd>
+            {organizer ? 'Pořadatel akce' : current ? registrationLabels[current] : 'Nejste přihlášeni'}
+          </dd>
         </div>
       </dl>
       {current === 'WAITLISTED' && (
         <p className="mt-3 text-sm">Čekáte na uvolnění místa. O přidělení rozhoduje server.</p>
       )}
-      {!available || unavailable ? (
+      {organizer ? (
+        <p className="mt-3 text-sm text-slate-600">
+          Jako pořadatel jste součástí akce automaticky. Vaše místo se do limitu přihlášek nepočítá.
+        </p>
+      ) : !available || unavailable ? (
         <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           Přihlašování a odhlašování účastníků zatím není dostupné. Zobrazený stav přihlášky pochází z
           uložených údajů.

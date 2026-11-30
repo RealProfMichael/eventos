@@ -78,7 +78,10 @@ export async function verifyEvents({ prisma, request, token, shared, organizer, 
         requestedById: organizer.id,
       },
     });
-    assert.equal((await request(`/events/${event.id}/publish`, { method: 'POST', token })).status, 201);
+    const published = await request(`/events/${event.id}/publish`, { method: 'POST', token });
+    assert.equal(published.status, 201);
+    assert.equal(published.data.registrationOpen, true);
+    assert.equal((await patch(event.id, { registrationOpen: false })).status, 200);
     const block = await blockRoom();
     const check = await request('/availability/check', {
       method: 'POST',

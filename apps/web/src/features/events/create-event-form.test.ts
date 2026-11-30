@@ -3,7 +3,7 @@ import { wizardDefaults, wizardTime } from './create-event-form';
 
 const now = Date.parse('2026-01-01T00:00:00Z');
 describe('UC2 Prague time', () => {
-  it('keeps the exact instant and attendance from search, including milliseconds', () => {
+  it('shows search handoff time at minute precision if manually edited', () => {
     const selection = {
       roomId: 'r3',
       startsAt: '2026-11-18T17:00:12.345Z',
@@ -13,7 +13,10 @@ describe('UC2 Prague time', () => {
     const defaults = wizardDefaults(selection);
     expect(defaults.roomId).toBe('r3');
     expect(defaults.expectedAttendees).toBe(30);
-    expect(wizardTime(defaults, now)).toEqual({ startsAt: selection.startsAt, endsAt: selection.endsAt });
+    expect(wizardTime(defaults, now)).toEqual({
+      startsAt: '2026-11-18T17:00:00.000Z',
+      endsAt: '2026-11-18T18:00:00.000Z',
+    });
   });
   it.each(['2026-03-29', '2026-10-25'])('rejects missing or ambiguous Prague time on %s', (date) => {
     expect(() => wizardTime({ date, from: '02:30', to: '04:00' }, now)).toThrow();

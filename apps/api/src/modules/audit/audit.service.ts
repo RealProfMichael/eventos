@@ -74,8 +74,10 @@ export class AuditService {
         ))
       )`);
     }
-    const rows = await this.prisma.$queryRaw<AuditRow[]>(Prisma.sql`
-      SELECT a.* FROM "AuditLog" a WHERE ${Prisma.join(filters, ' AND ')}
+    const rows = await this.prisma.$queryRaw<(AuditRow & { actorName: string | null })[]>(Prisma.sql`
+      SELECT a.*, u.name AS "actorName" FROM "AuditLog" a
+      LEFT JOIN "User" u ON u.id = a."actorId"
+      WHERE ${Prisma.join(filters, ' AND ')}
       ORDER BY a."createdAt" DESC, a.id ASC
     `);
     return rows.map((row) => AuditLogSchema.parse({ ...row, createdAt: row.createdAt.toISOString() }));

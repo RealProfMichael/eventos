@@ -93,6 +93,14 @@ const row = (
 afterEach(() => vi.restoreAllMocks());
 
 describe('registrations transaction and domain events', () => {
+  it('keeps the organizer outside the participant limit, including a legacy registration', async () => {
+    const f = fixture();
+    const owner = { ...member, id: f.event.organizerId, role: 'ORGANIZER' as const };
+    f.event.registrations.push(row('old-organizer-registration', owner.id, 'REGISTERED'));
+    await expect(f.service.register('evt', owner)).rejects.toThrow('Pořadatel je součástí akce');
+    expect(await f.service.list('evt', owner)).toEqual([]);
+    expect(await f.service.register('evt', member)).toMatchObject({ status: 'REGISTERED' });
+  });
   it('locks the same event resource and emits only after audit and commit', async () => {
     const f = fixture();
     expect(await f.service.register('evt', member)).toMatchObject({

@@ -13,6 +13,7 @@ export function recordMockAudit(
     AuditLogSchema.parse({
       id: crypto.randomUUID(),
       actorId: actor.id,
+      actorName: actor.name,
       actorType: 'USER',
       entityType,
       entityId,

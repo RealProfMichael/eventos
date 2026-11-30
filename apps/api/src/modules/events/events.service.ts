@@ -213,7 +213,10 @@ export class EventsService {
       this.assertConfirmedReservation(event);
       this.assertRegistrationLimit(event, event.expectedAttendees, event.capacityLimit);
       await this.assertRoomsFit(tx, event, user, event.expectedAttendees, event.capacityLimit);
-      const saved = await tx.event.update({ where: { id: event.id }, data: { status: 'PUBLISHED' } });
+      const saved = await tx.event.update({
+        where: { id: event.id },
+        data: { status: 'PUBLISHED', registrationOpen: true },
+      });
       const before = toEventDto(event);
       const after = toEventDto(saved);
       const changes = fieldChanges(before, after);
@@ -340,6 +343,7 @@ export class EventsService {
           status: { in: ['REGISTERED', 'WAITLISTED'] },
           event: {
             status: 'PUBLISHED',
+            organizerId: { not: user.id },
             reservations: { some: { status: 'CONFIRMED', endsAt: { gt: now } } },
           },
         },
@@ -413,13 +417,15 @@ export class EventsService {
 
   private assertConfirmedReservation(event: LoadedEvent) {
     const active = activeReservations(event);
-    if (active.length !== 1 || active[0].status !== 'CONFIRMED')
-      throw conflict('Publikace a otevření přihlašování vyžadují právě jednu potvrzenou rezervaci.');
+    if (active.length !== 1 || active[0].status !== 'CONFIRMED' || active[0].startsAt.getTime() <= Date.now())
+      throw conflict('Zveřejnění a otevření přihlášek vyžadují budoucí potvrzenou rezervaci.');
   }
 
   private assertRegistrationLimit(event: LoadedEvent, expected: number, limit: number | null) {
     const seats = event.registrations.filter(
-      (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
+      (registration) =>
+        registration.userId !== event.organizerId &&
+        (registration.status === 'REGISTERED' || registration.status === 'ATTENDED'),
     ).length;
     if (seats > (limit ?? expected)) throw conflict('Nový limit nepojme již přihlášené účastníky.');
   }
@@ -448,7 +454,7 @@ export class EventsService {
   }
 
   private actor(user: AuthUser): ActorContext {
-    return { userId: user.id, type: 'USER', correlationId: randomUUID() };
+    return { userId: user.id, name: user.name, type: 'USER', correlationId: randomUUID() };
   }
 
   private eventMessage(
@@ -549,17 +555,19 @@ function toRegistrationDto(registration: RegistrationRow): Registration {
 
 function toEventDetail(event: LoadedEvent, user: AuthUser): EventDetail {
   const hideNote = !canManageEvent(user, event.organizerId);
-  const mine = event.registrations.find((registration) => registration.userId === user.id) ?? null;
+  const participants = event.registrations.filter(
+    (registration) => registration.userId !== event.organizerId,
+  );
+  const mine = participants.find((registration) => registration.userId === user.id) ?? null;
   return {
     ...toEventDto(event),
     reservations: [...event.reservations]
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id))
       .map((reservation) => toReservationDto(reservation, hideNote)),
-    registeredCount: event.registrations.filter(
+    registeredCount: participants.filter(
       (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
     ).length,
-    waitlistedCount: event.registrations.filter((registration) => registration.status === 'WAITLISTED')
-      .length,
+    waitlistedCount: participants.filter((registration) => registration.status === 'WAITLISTED').length,
     myRegistration: mine ? toRegistrationDto(mine) : null,
   };
 }

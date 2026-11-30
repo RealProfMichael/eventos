@@ -3,6 +3,7 @@ import type { DomainEventName } from './schemas/system';
 
 export interface ActorContext {
   userId: string | null;
+  name?: string;
   type: ActorType;
   correlationId: string;
 }

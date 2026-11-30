@@ -44,7 +44,9 @@ function closeRegistration(event: StoredEvent, user: User) {
 }
 
 function requiredCapacity(event: StoredEvent) {
-  const seats = event.registrations.filter((item) => ['REGISTERED', 'ATTENDED'].includes(item.status)).length;
+  const seats = event.registrations.filter(
+    (item) => item.userId !== event.organizerId && ['REGISTERED', 'ATTENDED'].includes(item.status),
+  ).length;
   return Math.max(event.expectedAttendees, event.capacityLimit ?? 0, seats);
 }
 
@@ -127,8 +129,8 @@ const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
     if (row.status !== 'PENDING') return error(409, 'Rozhodnout lze pouze čekající rezervaci.');
     if (action === 'approve') {
       if (Date.parse(row.startsAt) <= Date.now()) return error(409, 'Schválit lze pouze budoucí rezervaci.');
-      const registered = event.registrations.filter((item) =>
-        ['REGISTERED', 'ATTENDED'].includes(item.status),
+      const registered = event.registrations.filter(
+        (item) => item.userId !== event.organizerId && ['REGISTERED', 'ATTENDED'].includes(item.status),
       ).length;
       if (registered > (event.capacityLimit ?? event.expectedAttendees))
         return error(409, 'Limit akce musí pojmout všechny již přihlášené účastníky.');
@@ -340,7 +342,9 @@ export const reservationHandlers = [
       return error(409, 'Rezervaci lze vytvořit jen pro budoucí termín.');
     if (event.reservations.some((row) => ['PENDING', 'CONFIRMED'].includes(row.status)))
       return error(409, 'Akce už má aktivní rezervaci. Použijte změnu rezervace.');
-    const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
+    const registered = event.registrations.filter(
+      (row) => row.userId !== event.organizerId && ['REGISTERED', 'ATTENDED'].includes(row.status),
+    ).length;
     if (registered > (event.capacityLimit ?? event.expectedAttendees))
       return error(409, 'Limit akce musí pojmout všechny již přihlášené účastníky.');
     const room = rooms.find((item) => item.id === body.roomId);

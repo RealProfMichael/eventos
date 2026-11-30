@@ -1,5 +1,5 @@
 import { RoleLabels } from '@eventos/shared';
-import { Bell, Bot, CalendarCheck2, LogOut } from 'lucide-react';
+import { Bell, Bot, CalendarCheck2, KeyRound, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { LoadingState } from '@/components/states';
@@ -63,6 +63,15 @@ export function AppLayout() {
         <div className="border-t border-slate-200 p-2 text-sm md:p-4">
           <div className="hidden font-medium md:block">{user.name}</div>
           <div className="hidden text-slate-500 md:block">{RoleLabels[user.role]}</div>
+          <NavLink
+            to="/account/password"
+            className="mt-2 flex items-center justify-center gap-2 rounded-md p-2 text-sm text-slate-600 hover:bg-slate-100 md:justify-start"
+            aria-label="Změnit heslo"
+            title="Změnit heslo"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span className="hidden md:inline">Změnit heslo</span>
+          </NavLink>
           <Button variant="ghost" size="sm" className="mt-2 md:-ml-3" onClick={logout} aria-label="Odhlásit">
             <LogOut className="h-4 w-4" /> <span className="hidden md:inline">Odhlásit</span>
           </Button>
@@ -71,6 +80,18 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 md:px-8">
+          <Button
+            id="ai-chat-launcher"
+            aria-expanded={chatOpen}
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (chatOpen) closeChat();
+              else setChatOpen(true);
+            }}
+          >
+            <Bot className="h-4 w-4" /> AI asistent
+          </Button>
           <NavLink
             to="/notifications"
             aria-label={unread ? `Notifikace, nepřečtené: ${unread}` : 'Notifikace'}
@@ -94,15 +115,6 @@ export function AppLayout() {
       </div>
 
       {chatOpen && <AiChatPanel onClose={closeChat} />}
-      <Button
-        id="ai-chat-launcher"
-        hidden={chatOpen}
-        aria-expanded={chatOpen}
-        className={`fixed right-6 bottom-6 rounded-full shadow-lg ${chatOpen ? 'hidden' : ''}`}
-        onClick={() => setChatOpen(true)}
-      >
-        <Bot className="h-4 w-4" /> AI asistent
-      </Button>
     </div>
   );
 }

@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AuditQuerySchema, formatPrague, type AuditQuery } from '@eventos/shared';
+import {
+  AuditQuerySchema,
+  RoomSchema,
+  formatPrague,
+  summarizeChanges,
+  type AuditQuery,
+} from '@eventos/shared';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { auditApi } from '@/lib/audit';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const entities: Record<string, string> = {
@@ -41,6 +48,14 @@ function AuditHistory({ account, role }: { account: string; role: string }) {
     queryFn: () => auditApi.list(filter),
     retry: false,
   });
+  const rooms = useQuery({
+    queryKey: ['rooms', 'all'],
+    queryFn: async () => RoomSchema.array().parse(await api.get('/rooms')),
+    enabled: !!entries.data?.some(
+      (entry) => entry.entityType === 'Reservation' || entry.entityType === 'RoomBlock',
+    ),
+  });
+  const roomNames = new Map(rooms.data?.map((room) => [room.id, `${room.buildingCode} / ${room.code}`]));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,30 +119,50 @@ function AuditHistory({ account, role }: { account: string; role: string }) {
       {entries.isError && <ErrorState error={entries.error} onRetry={() => void entries.refetch()} />}
       {entries.data?.length === 0 && <EmptyState title="Pro tento výběr nejsou žádné změny" />}
       <ol className="space-y-3">
-        {entries.data?.map((entry) => (
-          <li key={entry.id}>
-            <Card>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold">
-                  {entities[entry.entityType] ?? entry.entityType} · {actions[entry.action] ?? entry.action}
-                </h2>
-                <Badge>
-                  {actors[entry.actorType]}
-                  {entry.actorId === account ? ' · vy' : ''}
-                </Badge>
-              </div>
-              <p className="mt-1 text-sm text-slate-600">{formatPrague(entry.createdAt)} · Praha</p>
-              <details className="mt-3 text-sm">
-                <summary className="cursor-pointer font-medium">Podrobnosti změny</summary>
-                <p className="mt-2 break-all">Záznam {entry.entityId}</p>
-                {entry.actorId && <p className="mb-2 break-all">Účet {entry.actorId}</p>}
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 text-xs">
-                  {JSON.stringify(entry.changes, null, 2)}
-                </pre>
-              </details>
-            </Card>
-          </li>
-        ))}
+        {entries.data?.map((entry) => {
+          const changes = summarizeChanges(entry.changes, roomNames);
+          return (
+            <li key={entry.id}>
+              <Card>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-semibold">
+                    {entities[entry.entityType] ?? entry.entityType} · {actions[entry.action] ?? entry.action}
+                  </h2>
+                  <Badge>
+                    {entry.actorId === account
+                      ? `${actors[entry.actorType]} · vy`
+                      : entry.actorName
+                        ? `${actors[entry.actorType]} · ${entry.actorName}`
+                        : actors[entry.actorType]}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">{formatPrague(entry.createdAt)}</p>
+                {changes.length > 0 && (
+                  <dl className="mt-3 space-y-2 text-sm">
+                    {changes.map(({ label, before, after }) => (
+                      <div key={label}>
+                        <dt className="font-medium">{label}</dt>
+                        <dd className="break-words text-slate-700">
+                          {before} → {after}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {role === 'ADMIN' && (
+                  <details className="mt-3 text-sm">
+                    <summary className="cursor-pointer font-medium">Technický záznam</summary>
+                    <p className="mt-2 break-all">Záznam {entry.entityId}</p>
+                    {entry.actorId && <p className="mb-2 break-all">Účet {entry.actorId}</p>}
+                    <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 text-xs">
+                      {JSON.stringify(entry.changes, null, 2)}
+                    </pre>
+                  </details>
+                )}
+              </Card>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );

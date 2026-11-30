@@ -94,7 +94,11 @@ export class ReservationsService {
         )
           throw new ConflictException('Akce už má aktivní rezervaci. Použijte změnu rezervace.');
         const registered = await tx.registration.count({
-          where: { eventId: event.id, status: 'REGISTERED' },
+          where: {
+            eventId: event.id,
+            userId: { not: event.organizerId },
+            status: { in: ['REGISTERED', 'ATTENDED'] },
+          },
         });
         if (registered > (event.capacityLimit ?? event.expectedAttendees))
           throw new ConflictException('Limit akce musí pojmout všechny již přihlášené účastníky.');
@@ -252,10 +256,14 @@ export class ReservationsService {
 
   private async requiredCapacity(
     tx: Prisma.TransactionClient,
-    event: { id: string; expectedAttendees: number; capacityLimit: number | null },
+    event: { id: string; organizerId: string; expectedAttendees: number; capacityLimit: number | null },
   ) {
     const registered = await tx.registration.count({
-      where: { eventId: event.id, status: { in: ['REGISTERED', 'ATTENDED'] } },
+      where: {
+        eventId: event.id,
+        userId: { not: event.organizerId },
+        status: { in: ['REGISTERED', 'ATTENDED'] },
+      },
     });
     return Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered);
   }
@@ -324,13 +332,17 @@ export class ReservationsService {
       roomId: string;
       startsAt: Date;
       endsAt: Date;
-      event: { expectedAttendees: number; capacityLimit: number | null };
+      event: { organizerId: string; expectedAttendees: number; capacityLimit: number | null };
     },
   ) {
     if (current.startsAt.getTime() <= Date.now())
       throw new ConflictException('Schválit lze pouze budoucí rezervaci.');
     const registered = await tx.registration.count({
-      where: { eventId: current.eventId, status: { in: ['REGISTERED', 'ATTENDED'] } },
+      where: {
+        eventId: current.eventId,
+        userId: { not: current.event.organizerId },
+        status: { in: ['REGISTERED', 'ATTENDED'] },
+      },
     });
     const { expectedAttendees, capacityLimit } = current.event;
     if (registered > (capacityLimit ?? expectedAttendees))
@@ -408,7 +420,7 @@ export class ReservationsService {
             name: 'room.blocked',
             occurredAt: audit.createdAt.toISOString(),
             payload: {
-              actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+              actor: { userId: actor.id, name: actor.name, type: 'USER', correlationId: randomUUID() },
               blockId: block.id,
               roomId: block.roomId,
               affectedReservationIds,
@@ -494,7 +506,7 @@ export class ReservationsService {
       name: `reservation.${action}`,
       occurredAt: audit.createdAt.toISOString(),
       payload: {
-        actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+        actor: { userId: actor.id, name: actor.name, type: 'USER', correlationId: randomUUID() },
         reservationId: after.id,
         eventId: after.eventId,
         roomId: after.roomId,

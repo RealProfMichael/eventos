@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { eventLabels, eventQuery } from './event-view';
+import { eventLabels, eventQuery, visibilityLabels } from './event-view';
 
 export function EventsPage() {
   const { user, hasRole } = useAuth();
@@ -40,6 +40,7 @@ export function EventsPage() {
       <Card>
         <form
           key={params.toString()}
+          autoComplete="off"
           className="flex flex-wrap items-end gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -57,7 +58,13 @@ export function EventsPage() {
             <label htmlFor="event-search" className="mb-1 block text-sm">
               Hledat v názvu a popisu
             </label>
-            <Input id="event-search" name="q" type="search" defaultValue={params.get('q') ?? ''} />
+            <Input
+              id="event-search"
+              name="q"
+              type="search"
+              autoComplete="off"
+              defaultValue={params.get('q') ?? ''}
+            />
           </div>
           <div>
             <label htmlFor="event-status" className="mb-1 block text-sm">
@@ -112,7 +119,7 @@ export function EventsPage() {
                   <Card key={event.id} className="min-w-0">
                     <div className="mb-3 flex flex-wrap gap-2">
                       <Badge>{eventLabels[event.status]}</Badge>
-                      <Badge>{event.visibility === 'PUBLIC' ? 'Veřejná' : 'Interní'}</Badge>
+                      <Badge>{visibilityLabels[event.visibility]}</Badge>
                     </div>
                     <h2 className="break-words text-lg font-semibold">
                       <Link

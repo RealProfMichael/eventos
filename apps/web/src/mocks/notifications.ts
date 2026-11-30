@@ -53,7 +53,9 @@ export const notificationHandlers = [
       return existing.message === body.data.message
         ? HttpResponse.json({ recipientCount: existing.recipientCount }, { status: 201 })
         : error(409, 'Idempotency-Key již patří jiné zprávě');
-    const recipients = event.registrations.filter((r) => r.status !== 'CANCELLED').map((r) => r.userId);
+    const recipients = event.registrations
+      .filter((r) => r.userId !== event.organizerId && r.status !== 'CANCELLED')
+      .map((r) => r.userId);
     saveMockNotifications(
       recipients,
       sourceKey,

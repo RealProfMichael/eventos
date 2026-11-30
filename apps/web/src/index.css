@@ -31,3 +31,7 @@ body {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.fc {
+  --fc-today-bg-color: #f1f5f9;
+}

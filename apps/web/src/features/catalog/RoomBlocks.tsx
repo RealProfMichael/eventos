@@ -90,11 +90,11 @@ export function RoomBlocks({ room, date }: { room: Room; date: string }) {
           <form key={date} onSubmit={submit} className="mt-4 space-y-3">
             <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
-                Začátek · Praha
+                Začátek
                 <Input name="from" type="datetime-local" defaultValue={`${date}T13:00`} required />
               </label>
               <label className="block text-sm">
-                Konec · Praha
+                Konec
                 <Input name="to" type="datetime-local" defaultValue={`${date}T14:00`} required />
               </label>
               <label className="block text-sm sm:col-span-2">
@@ -138,7 +138,7 @@ export function RoomBlocks({ room, date }: { room: Room; date: string }) {
           <li key={item.id} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
             <p className="break-words font-medium">{item.reason}</p>
             <p>
-              {formatPrague(item.startsAt)} až {formatPrague(item.endsAt)} · Praha
+              {formatPrague(item.startsAt)} až {formatPrague(item.endsAt)}
             </p>
             {confirmDelete === item.id ? (
               <div className="space-y-2">

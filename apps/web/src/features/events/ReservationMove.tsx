@@ -197,7 +197,7 @@ export function ReservationMove({
                 {selected.room.buildingCode} / {selected.room.code} · {selected.room.capacity} míst
               </p>
               <p>
-                {formatPrague(selected.startsAt)} až {formatPrague(selected.endsAt)} · Praha
+                {formatPrague(selected.startsAt)} až {formatPrague(selected.endsAt)}
               </p>
               <p>
                 Přihlášení: {event.registeredCount} · Čekající: {event.waitlistedCount}
@@ -288,22 +288,22 @@ export function ReservationMove({
                 </label>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="block text-sm">
-                    Začátek · Praha
+                    Začátek
                     <Input
                       name="from"
                       type="datetime-local"
-                      step="0.001"
-                      defaultValue={toPragueInput(reservation.startsAt, true)}
+
+                      defaultValue={toPragueInput(reservation.startsAt)}
                       required
                     />
                   </label>
                   <label className="block text-sm">
-                    Konec · Praha
+                    Konec
                     <Input
                       name="to"
                       type="datetime-local"
-                      step="0.001"
-                      defaultValue={toPragueInput(reservation.endsAt, true)}
+
+                      defaultValue={toPragueInput(reservation.endsAt)}
                       required
                     />
                   </label>

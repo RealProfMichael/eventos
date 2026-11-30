@@ -21,7 +21,7 @@ const patch = (body: unknown, id = 'member', actor = 'admin') =>
 describe('users mock contract', () => {
   it('uses the typed client against the same HTTP contract', async () => {
     vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } });
-    vi.stubGlobal('localStorage', { getItem: () => 'mock.admin' });
+    vi.stubGlobal('sessionStorage', { getItem: () => 'mock.admin' });
     expect(await usersApi.list()).toHaveLength(initial.length);
     expect(await usersApi.updateRole('member', { role: 'ORGANIZER' })).toEqual({
       ...initial.find((user) => user.id === 'member'),

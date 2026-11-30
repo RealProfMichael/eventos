@@ -159,6 +159,15 @@ export function CalendarPage() {
           headerToolbar={{ left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' }}
           height="auto"
           dayMaxEvents={3}
+          dayCellContent={({ dayNumberText, isToday }) =>
+            isToday ? (
+              <span className="rounded-md bg-slate-700 px-1.5 py-0.5 text-xs font-medium text-white">
+                {dayNumberText} · Dnes
+              </span>
+            ) : (
+              dayNumberText
+            )
+          }
           nowIndicator
           eventInteractive
           eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}

@@ -156,7 +156,7 @@ export function DashboardPage() {
                   key={reservation.id}
                   to={`/events/${reservation.eventId}`}
                   title={eventTitle(reservation.eventId)}
-                  meta={`${formatPrague(reservation.startsAt)} – ${formatPrague(reservation.endsAt)} · Praha`}
+                  meta={`${formatPrague(reservation.startsAt)} – ${formatPrague(reservation.endsAt)}`}
                   status={ReservationStatusText[reservation.status]}
                 />
               ))}
