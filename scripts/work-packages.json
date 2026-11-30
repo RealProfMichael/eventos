@@ -684,7 +684,7 @@
       "title": "Blokace místností (výpadek) a zasažené rezervace",
       "depends": ["B-13"],
       "desc": "CRUD /room-blocks, nalezení kolidujících rezervací, emit room.blocked s jejich seznamem (→ notifikace s alternativami).",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/api/src/modules/reservations/"],
       "acceptance": [
         "CRUD /room-blocks, nalezení kolidujících rezervací, emit room.blocked s jejich seznamem (→ notifikace s alternativami).",

@@ -5,6 +5,7 @@ import {
   EventDetailSchema,
   EventSchema,
   ReservationSchema,
+  RoomBlockSchema,
 } from '@eventos/shared';
 import { handlers } from './handlers';
 import { rooms } from './data';
@@ -188,5 +189,57 @@ describe('reservation mock and shared availability', () => {
         await (await request('/availability/check', { ...body, expectedAttendees: 10 }, 'member')).json(),
       ).ok,
     ).toBe(true);
+  });
+});
+
+describe('room block mock (WP-B-22)', () => {
+  const block = {
+    roomId: 'r3',
+    startsAt: '2026-11-18T16:00:00Z',
+    endsAt: '2026-11-18T17:30:00Z',
+    reason: 'Výpadek topení',
+  };
+
+  it('reports overlapping reservations, blocks availability and releases it after delete', async () => {
+    const created = ReservationSchema.parse(await (await request('/reservations', body)).json());
+    const edge = { ...block, startsAt: '2026-11-18T18:00:00Z', endsAt: '2026-11-18T19:00:00Z' };
+    const touching = await request('/room-blocks', edge, 'manager');
+    expect(touching.status).toBe(201);
+    expect((await touching.json()).affectedReservationIds).toEqual([]);
+
+    const response = await request('/room-blocks', block, 'manager');
+    expect(response.status).toBe(201);
+    const { id, affectedReservationIds } = (await response.json()) as {
+      id: string;
+      affectedReservationIds: string[];
+    };
+    expect(affectedReservationIds).toEqual([created.id]);
+    // Blokace nemění rezervaci, jen ji nahlásí.
+    expect(reservations().find((row) => row.id === created.id)?.status).toBe(created.status);
+
+    const listed = RoomBlockSchema.array().parse(
+      await (await request('/room-blocks', undefined, 'member')).json(),
+    );
+    expect(listed.map((row) => row.id)).toEqual([id, listed[1].id]);
+
+    const free = { ...block, eventId: 'reservation-demo-manager', expectedAttendees: 10 };
+    const blocked = ConflictCheckResultSchema.parse(
+      await (await request('/availability/check', free, 'manager')).json(),
+    );
+    expect(blocked.conflicts.some((conflict) => conflict.kind === 'BLOCK')).toBe(true);
+
+    expect((await request(`/room-blocks/${id}`, undefined, 'manager', 'DELETE')).status).toBe(200);
+    expect((await request(`/room-blocks/${id}`, undefined, 'manager', 'DELETE')).status).toBe(404);
+    expect(mockEventRoomBlocks.map((row) => row.id)).not.toContain(id);
+  });
+
+  it('enforces roles and validates input', async () => {
+    expect((await request('/room-blocks', block, 'organizer')).status).toBe(403);
+    expect((await request('/room-blocks', block, 'member')).status).toBe(403);
+    expect((await request('/room-blocks', block, '')).status).toBe(401);
+    expect((await request('/room-blocks', { ...block, roomId: 'missing' }, 'admin')).status).toBe(404);
+    expect((await request('/room-blocks', { ...block, endsAt: block.startsAt }, 'admin')).status).toBe(400);
+    expect((await request('/room-blocks/missing', undefined, 'organizer', 'DELETE')).status).toBe(403);
+    expect((await request('/room-blocks/missing', undefined, 'admin', 'DELETE')).status).toBe(404);
   });
 });
