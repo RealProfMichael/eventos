@@ -93,9 +93,9 @@ function ChatSession({ onClose }: { onClose: () => void }) {
       >
         {chat.messages.length === 0 && (
           <div className="rounded-lg bg-slate-100 p-3">
-            <p>Pomohu najít volnou místnost nebo ukázat akce z kalendáře EventOS.</p>
+            <p>Pomohu vyhledat akce, najít volný prostor a připravit rezervaci k potvrzení.</p>
             <p className="mt-2 text-slate-600">
-              Zkus třeba: „Jaké máme budovy?“ nebo uveď datum, čas a počet lidí.
+              Napište mi, co plánujete. Místnost, termín a počet lidí můžete upřesnit v další zprávě.
             </p>
           </div>
         )}

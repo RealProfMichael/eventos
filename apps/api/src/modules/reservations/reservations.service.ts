@@ -33,7 +33,7 @@ import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
 import { evaluateRoomConflicts } from '../availability/availability.engine';
 import { readReservationAlternatives } from './reservation-alternatives';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, type AuditActor } from '../audit/audit.service';
 import { reservationWriteError } from './reservation-errors';
 import { persistDomainNotifications } from '../notifications/notification-writer';
 
@@ -80,63 +80,74 @@ export class ReservationsService {
     const outcome = await withResourceLocks(
       this.prisma,
       [`event:${body.eventId}`, `room:${body.roomId}`],
-      async (tx) => {
-        const event = await tx.event.findUnique({ where: { id: body.eventId } });
-        if (!event || !canManageEvent(actor, event.organizerId))
-          throw new NotFoundException('Akce nenalezena.');
-        this.requireEditableEvent(event.status);
-        if (new Date(body.startsAt).getTime() <= Date.now())
-          throw new ConflictException('Rezervaci lze vytvořit jen pro budoucí termín.');
-        if (
-          await tx.reservation.count({
-            where: { eventId: event.id, status: { in: ['PENDING', 'CONFIRMED'] } },
-          })
-        )
-          throw new ConflictException('Akce už má aktivní rezervaci. Použijte změnu rezervace.');
-        const registered = await tx.registration.count({
-          where: {
-            eventId: event.id,
-            userId: { not: event.organizerId },
-            status: { in: ['REGISTERED', 'ATTENDED'] },
-          },
-        });
-        if (registered > (event.capacityLimit ?? event.expectedAttendees))
-          throw new ConflictException('Limit akce musí pojmout všechny již přihlášené účastníky.');
-        const result = await this.availability.check(
-          {
-            roomId: body.roomId,
-            startsAt: body.startsAt,
-            endsAt: body.endsAt,
-            expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered),
-          },
-          actor,
-          tx,
-        );
-        if (!result.ok)
-          throw new ConflictException({
-            message: 'Místnost nelze pro daný termín rezervovat.',
-            details: result,
-          });
-        // Re-read under the same room lock as availability and all STAG/operational writers.
-        const room = await tx.room.findUniqueOrThrow({ where: { id: body.roomId } });
-        const saved = await tx.reservation.create({
-          data: {
-            eventId: event.id,
-            roomId: room.id,
-            startsAt: new Date(body.startsAt),
-            endsAt: new Date(body.endsAt),
-            note: body.note,
-            requestedById: actor.id,
-            status: room.requiresApproval ? 'PENDING' : 'CONFIRMED',
-          },
-        });
-        const reservation = toReservationDto(saved);
-        await this.closeRegistration(tx, event, actor);
-        return { reservation, event: await this.audit(tx, 'created', null, reservation, actor) };
-      },
+      (tx) => this.createInTransaction(tx, body, actor),
     ).catch(reservationWriteError);
     this.publish(outcome.event);
     return outcome.reservation;
+  }
+
+  /** Caller holds the event and room locks through the transaction and publishes after commit. */
+  async createInTransaction(
+    tx: Prisma.TransactionClient,
+    body: CreateReservation,
+    actor: AuthUser,
+    auditActor: AuditActor = actor,
+  ) {
+    this.requireOrganizer(actor);
+    const event = await tx.event.findUnique({ where: { id: body.eventId } });
+    if (!event || !canManageEvent(actor, event.organizerId)) throw new NotFoundException('Akce nenalezena.');
+    this.requireEditableEvent(event.status);
+    if (new Date(body.startsAt).getTime() <= Date.now())
+      throw new ConflictException('Rezervaci lze vytvořit jen pro budoucí termín.');
+    if (
+      await tx.reservation.count({
+        where: { eventId: event.id, status: { in: ['PENDING', 'CONFIRMED'] } },
+      })
+    )
+      throw new ConflictException('Akce už má aktivní rezervaci. Použijte změnu rezervace.');
+    const registered = await tx.registration.count({
+      where: {
+        eventId: event.id,
+        userId: { not: event.organizerId },
+        status: { in: ['REGISTERED', 'ATTENDED'] },
+      },
+    });
+    if (registered > (event.capacityLimit ?? event.expectedAttendees))
+      throw new ConflictException('Limit akce musí pojmout všechny již přihlášené účastníky.');
+    const result = await this.availability.check(
+      {
+        roomId: body.roomId,
+        startsAt: body.startsAt,
+        endsAt: body.endsAt,
+        expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered),
+      },
+      actor,
+      tx,
+    );
+    if (!result.ok)
+      throw new ConflictException({
+        message: 'Místnost nelze pro daný termín rezervovat.',
+        details: result,
+      });
+    // Re-read under the same room lock as availability and all STAG/operational writers.
+    const room = await tx.room.findUniqueOrThrow({ where: { id: body.roomId } });
+    const saved = await tx.reservation.create({
+      data: {
+        eventId: event.id,
+        roomId: room.id,
+        startsAt: new Date(body.startsAt),
+        endsAt: new Date(body.endsAt),
+        note: body.note,
+        requestedById: actor.id,
+        status: room.requiresApproval ? 'PENDING' : 'CONFIRMED',
+      },
+    });
+    const reservation = toReservationDto(saved);
+    await this.closeRegistration(tx, event, actor, auditActor);
+    return {
+      reservation,
+      event: await this.audit(tx, 'created', null, reservation, actor, undefined, auditActor),
+    };
   }
 
   async cancel(id: string, actor: AuthUser): Promise<Reservation> {
@@ -472,10 +483,11 @@ export class ReservationsService {
     tx: Prisma.TransactionClient,
     event: { id: string; registrationOpen: boolean },
     actor: AuthUser,
+    auditActor: AuditActor = actor,
   ) {
     if (!event.registrationOpen) return;
     await tx.event.update({ where: { id: event.id }, data: { registrationOpen: false } });
-    await this.auditService.record(tx, actor, {
+    await this.auditService.record(tx, auditActor, {
       entityType: 'Event',
       entityId: event.id,
       action: 'updated',
@@ -490,12 +502,13 @@ export class ReservationsService {
     after: Reservation,
     actor: AuthUser,
     reason?: string,
+    auditActor: AuditActor = actor,
   ): Promise<ReservationMessage> {
     const changes = {
       reservation: { before, after },
       ...(reason ? { reason: { before: null, after: reason } } : {}),
     };
-    const audit = await this.auditService.record(tx, actor, {
+    const audit = await this.auditService.record(tx, auditActor, {
       entityType: 'Reservation',
       entityId: after.id,
       action,
@@ -506,7 +519,12 @@ export class ReservationsService {
       name: `reservation.${action}`,
       occurredAt: audit.createdAt.toISOString(),
       payload: {
-        actor: { userId: actor.id, name: actor.name, type: 'USER', correlationId: randomUUID() },
+        actor: {
+          userId: actor.id,
+          name: actor.name,
+          type: 'type' in auditActor && auditActor.type === 'AI' ? 'AI' : 'USER',
+          correlationId: randomUUID(),
+        },
         reservationId: after.id,
         eventId: after.eventId,
         roomId: after.roomId,
@@ -523,7 +541,7 @@ export class ReservationsService {
     return message;
   }
 
-  private publish(event: DomainEvent) {
+  publish(event: DomainEvent) {
     // The business transaction has committed. A listener failure must not undo it or return HTTP 500.
     // Notifications are already durable in the source transaction; the bus only wakes delivery.
     try {

@@ -10,6 +10,9 @@ export const usersApi = {
   create: async (body: AdminCreateUser) => AdminUserSchema.parse(await api.post('/users', body)),
   resetPassword: async (id: string, newPassword: string) =>
     AdminUserSchema.parse(await api.patch(`${userPath(id)}/password`, { newPassword })),
+  updateEmail: async (id: string, email: string) =>
+    AdminUserSchema.parse(await api.patch(`${userPath(id)}/email`, { email })),
+  remove: (id: string) => api.delete<{ removed: true }>(userPath(id)),
   setActive: async (id: string, active: boolean) =>
     AdminUserSchema.parse(await api.patch(`${userPath(id)}/status`, { active })),
 };

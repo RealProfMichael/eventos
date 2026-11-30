@@ -131,11 +131,6 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
     queryFn: async () => BuildingSchema.array().parse(await api.get('/buildings')),
     enabled: step === 2,
   });
-  const roomCatalog = useQuery({
-    queryKey: ['rooms', 'all'],
-    queryFn: async () => RoomSchema.array().parse(await api.get('/rooms')),
-    enabled: step === 2,
-  });
   const search = useQuery({
     queryKey: ['event-wizard', 'rooms', searchInput, building],
     queryFn: async () =>
@@ -532,7 +527,7 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   >
                     <option value="">Všechny budovy</option>
-                    {orderBuildings(buildings.data ?? [], roomCatalog.data).map((item) => (
+                    {orderBuildings(buildings.data ?? []).map((item) => (
                       <option key={item.id} value={item.code}>
                         {buildingLabel(item)}
                       </option>

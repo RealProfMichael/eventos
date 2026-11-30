@@ -20,6 +20,8 @@ import {
   type Event,
   type EventDetail,
   type EventImageType,
+  type EventImagePosition,
+  DEFAULT_IMAGE_POSITION,
   type EventQuery,
   type Registration,
   type Reservation,
@@ -29,6 +31,7 @@ import { randomUUID } from 'node:crypto';
 import { canManageEvent, canOrganize, canReadEvent } from '../../common/auth/policies';
 import type { AuthUser } from '../../common/auth/decorators';
 import { lockResources, withResourceLocks } from '../../common/prisma/resource-locks';
+import { campusBuildingScope } from '../../common/campus-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService, type AuditActor } from '../audit/audit.service';
 import { AvailabilityService } from '../availability/availability.service';
@@ -110,23 +113,45 @@ export class EventsService {
   }
 
   /** Reservations overlapping [from, to) of events the user may read; same visibility and `mine` rules as list(). */
-  async calendar(query: CalendarQuery, user: AuthUser): Promise<CalendarItem[]> {
+  async calendar(query: CalendarQuery, user: AuthUser, forAssistant = false): Promise<CalendarItem[]> {
+    const campus = forAssistant ? campusBuildingScope() : undefined;
     const rows = await this.prisma.reservation.findMany({
       where: {
         status: { in: ['PENDING', 'CONFIRMED'] },
         startsAt: { lt: new Date(query.to) },
         endsAt: { gt: new Date(query.from) },
         roomId: query.roomId,
-        room: query.buildingId ? { buildingId: query.buildingId } : undefined,
-        event: { AND: [eventVisibilityWhere(user), query.mine ? { organizerId: user.id } : {}] },
+        room:
+          query.buildingId || campus
+            ? {
+                buildingId: query.buildingId,
+                ...(campus ? { building: { code: { in: campus } } } : {}),
+              }
+            : undefined,
+        event: {
+          AND: [
+            eventVisibilityWhere(user),
+            query.mine ? { organizerId: user.id } : {},
+            forAssistant && !query.mine
+              ? { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'COMPLETED'] } }
+              : {},
+          ],
+        },
       },
-      include: { event: { select: { title: true } }, room: { select: { code: true } } },
+      include: {
+        event: { select: { title: true, visibility: true, status: true } },
+        room: { select: { code: true } },
+      },
+      take: forAssistant ? 31 : undefined,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map((r) => ({
       id: r.id,
       eventId: r.eventId,
-      title: r.event.title,
+      title:
+        forAssistant && (r.event.visibility !== 'PUBLIC' || r.event.status === 'DRAFT')
+          ? 'Vlastní neveřejná akce'
+          : r.event.title,
       roomCode: r.room.code,
       startsAt: r.startsAt.toISOString(),
       endsAt: r.endsAt.toISOString(),
@@ -145,17 +170,54 @@ export class EventsService {
         this.ensureReadable(await this.load(tx, id), user);
         const image = await tx.eventImage.findUnique({ where: { eventId: id } });
         if (!image) throw new NotFoundException('Náhledový obrázek nenalezen.');
-        return { contentType: image.contentType, base64: Buffer.from(image.content).toString('base64') };
+        return {
+          contentType: image.contentType,
+          base64: Buffer.from(image.content).toString('base64'),
+          position: { x: image.positionX, y: image.positionY },
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
 
-  async setImage(id: string, user: AuthUser, image?: { contentType: EventImageType; content: Buffer }) {
+  async positionImage(id: string, user: AuthUser, { x, y }: EventImagePosition) {
+    return this.withEventLock(id, user, async (tx, event) => {
+      this.assertMutable(event);
+      const current = await tx.eventImage.findUnique({
+        where: { eventId: id },
+        select: { positionX: true, positionY: true },
+      });
+      if (!current) throw new NotFoundException('Náhledový obrázek nenalezen.');
+      if (current.positionX === x && current.positionY === y)
+        return { event: toEventDto(event), messages: [] };
+      await tx.eventImage.update({ where: { eventId: id }, data: { positionX: x, positionY: y } });
+      await this.audit.record(tx, user, {
+        entityType: 'Event',
+        entityId: id,
+        action: 'image_changed',
+        changes: {
+          imagePosition: { before: { x: current.positionX, y: current.positionY }, after: { x, y } },
+        },
+      });
+      return { event: toEventDto(event), messages: [] };
+    });
+  }
+
+  async setImage(
+    id: string,
+    user: AuthUser,
+    image?: { contentType: EventImageType; content: Buffer; position?: EventImagePosition },
+  ) {
     return this.withEventLock(id, user, async (tx, event) => {
       this.assertMutable(event);
       if (image) {
-        const data = { contentType: image.contentType, content: Uint8Array.from(image.content) };
+        const { x, y } = image.position ?? DEFAULT_IMAGE_POSITION;
+        const data = {
+          contentType: image.contentType,
+          content: Uint8Array.from(image.content),
+          positionX: x,
+          positionY: y,
+        };
         await tx.eventImage.upsert({
           where: { eventId: id },
           create: { eventId: id, ...data },

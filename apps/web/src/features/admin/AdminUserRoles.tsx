@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AdminCreateUserSchema,
+  AdminUpdateUserEmailSchema,
   NewPasswordSchema,
   RoleLabels,
   Roles,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { usersApi } from '@/lib/users';
+import { useAuth } from '@/lib/auth';
 
 export function AdminUserRoles({ account }: { account: string }) {
   const [open, setOpen] = useState(false);
@@ -123,7 +125,7 @@ function RoleRow({ user, account }: { user: AdminUser; account: string }) {
           )}
         </form>
       )}
-      {user.id !== account && <AccountActions user={user} account={account} />}
+      <AccountActions key={user.email} user={user} account={account} />
     </li>
   );
 }
@@ -197,23 +199,47 @@ function NewAccount({ account }: { account: string }) {
   );
 }
 
+type AccountChange = { password: string } | { email: string } | 'remove' | 'restore';
+
 function AccountActions({ user, account }: { user: AdminUser; account: string }) {
   const client = useQueryClient();
+  const { logout } = useAuth();
+  const ownAccount = user.id === account;
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const changed = useMutation({
-    mutationFn: (input: { password: string } | { active: boolean }) =>
-      'password' in input
-        ? usersApi.resetPassword(user.id, input.password)
-        : usersApi.setActive(user.id, input.active),
-    onSuccess: async () => {
+    mutationFn: async (input: AccountChange) => {
+      if (input === 'remove') return usersApi.remove(user.id);
+      if (input === 'restore') return usersApi.setActive(user.id, true);
+      if ('password' in input) return usersApi.resetPassword(user.id, input.password);
+      return usersApi.updateEmail(user.id, input.email);
+    },
+    onSuccess: async (_result, input) => {
+      if (typeof input === 'object' && 'email' in input && ownAccount) {
+        logout();
+        return;
+      }
       setConfirm(false);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['admin-users', account] }),
-        client.invalidateQueries({ queryKey: ['audit'] }),
-      ]);
+      if (input === 'remove') {
+        client.setQueryData<AdminUser[]>(['admin-users', account], (users) =>
+          users?.filter((item) => item.id !== user.id),
+        );
+      } else {
+        setSuccess(input === 'restore' ? 'Přístup byl obnoven.' : 'Změna byla uložena.');
+      }
+      await Promise.all(
+        ['admin-users', 'audit', 'events', 'dashboard'].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
   });
+  const start = () => {
+    setError('');
+    setSuccess('');
+    changed.reset();
+  };
   return (
     <details className="sm:col-span-2">
       <summary className="cursor-pointer text-sm text-brand-700">Správa účtu</summary>
@@ -223,61 +249,103 @@ function AccountActions({ user, account }: { user: AdminUser; account: string })
         className="flex flex-wrap items-end gap-2 py-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = event.currentTarget;
-          const parsed = NewPasswordSchema.safeParse(new FormData(form).get('password'));
-          setError('');
-          changed.reset();
+          start();
+          const parsed = AdminUpdateUserEmailSchema.safeParse(
+            Object.fromEntries(new FormData(event.currentTarget)),
+          );
           if (!parsed.success) return setError(parsed.error.issues[0].message);
-          changed.mutate({ password: parsed.data }, { onSuccess: () => form.reset() });
+          if (parsed.data.email === user.email) return;
+          changed.mutate(parsed.data);
         }}
       >
         <label className="text-sm">
-          Nové heslo pro {user.name}
-          <Input type="password" name="password" required />
+          E-mail účtu
+          <Input type="email" name="email" defaultValue={user.email} required />
         </label>
         <Button type="submit" size="sm" variant="outline" disabled={changed.isPending}>
-          Nastavit heslo
+          Uložit e-mail
         </Button>
+        {ownAccount && <p className="w-full text-xs text-slate-600">Po změně se přihlaste novým e-mailem.</p>}
       </form>
-      {confirm ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <p>Zneplatnit účet a ukončit jeho aktivní přihlášení?</p>
-          <Button
-            type="button"
-            size="sm"
-            disabled={changed.isPending}
-            onClick={() => changed.mutate({ active: false })}
+      {!ownAccount && (
+        <>
+          <form
+            autoComplete="off"
+            noValidate
+            className="flex flex-wrap items-end gap-2 py-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              start();
+              const form = event.currentTarget;
+              const parsed = NewPasswordSchema.safeParse(new FormData(form).get('password'));
+              if (!parsed.success) return setError(parsed.error.issues[0].message);
+              changed.mutate({ password: parsed.data }, { onSuccess: () => form.reset() });
+            }}
           >
-            Zneplatnit účet
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>
-            Zpět
-          </Button>
-        </div>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={changed.isPending}
-          onClick={() => {
-            changed.reset();
-            setError('');
-            if (user.disabledAt) changed.mutate({ active: true });
-            else setConfirm(true);
-          }}
-        >
-          {user.disabledAt ? 'Obnovit přístup' : 'Zrušit přístup'}
-        </Button>
+            <label className="text-sm">
+              Nové heslo pro {user.name}
+              <Input type="password" name="password" required />
+            </label>
+            <Button type="submit" size="sm" variant="outline" disabled={changed.isPending}>
+              Nastavit heslo
+            </Button>
+          </form>
+          {user.disabledAt && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={changed.isPending}
+              onClick={() => {
+                start();
+                changed.mutate('restore');
+              }}
+            >
+              Obnovit přístup
+            </Button>
+          )}
+          {confirm ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p>
+                Zrušit účet {user.name}? Přihlášení a údaje účtu se odstraní. Historie akcí zůstane bez jména
+                tohoto uživatele.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                disabled={changed.isPending}
+                onClick={() => changed.mutate('remove')}
+              >
+                Potvrdit zrušení účtu
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>
+                Zpět
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={changed.isPending}
+              onClick={() => {
+                start();
+                setConfirm(true);
+              }}
+            >
+              Zrušit účet
+            </Button>
+          )}
+        </>
       )}
       {(error || changed.error) && (
         <p role="alert" className="mt-2 text-sm text-rose-800">
           {error || changed.error?.message}
         </p>
       )}
-      {changed.isSuccess && (
+      {success && (
         <p role="status" className="mt-2 text-sm">
-          {'password' in changed.variables ? 'Heslo bylo změněno.' : 'Přístup k účtu byl změněn.'}
+          {success}
         </p>
       )}
     </details>

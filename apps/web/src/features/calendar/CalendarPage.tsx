@@ -121,7 +121,7 @@ export function CalendarPage() {
           label="Budova"
           value={buildingId}
           allLabel="Všechny budovy"
-          options={orderBuildings(buildings.data ?? [], rooms.data).map((b) => ({
+          options={orderBuildings(buildings.data ?? []).map((b) => ({
             value: b.id,
             label: buildingLabel(b),
           }))}

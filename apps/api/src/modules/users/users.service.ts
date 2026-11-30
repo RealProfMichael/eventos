@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import type { AdminCreateUser, AdminUser, UpdateUserRole } from '@eventos/shared';
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { BCRYPT_ROUNDS } from '../auth/auth.service';
 import type { AuthUser } from '../../common/auth/decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -20,6 +21,7 @@ export class UsersService {
 
   async list(): Promise<AdminUser[]> {
     const rows = await this.prisma.user.findMany({
+      where: { removedAt: null },
       select: userSelect,
       orderBy: [{ email: 'asc' }, { id: 'asc' }],
     });
@@ -49,6 +51,70 @@ export class UsersService {
         throw new ConflictException('Účet s tímto e-mailem už existuje.');
       throw error;
     }
+  }
+
+  async updateEmail(id: string, email: string, actor: AuthUser): Promise<AdminUser> {
+    try {
+      return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        await this.assertAdmin(tx, actor);
+        const account = await this.find(tx, id);
+        if (account.email === email) return toAdminUser(account);
+        const updated = await tx.user.update({
+          where: { id },
+          data: {
+            email,
+            sessionVersion: { increment: 1 },
+            passwordResetHash: null,
+            passwordResetExpiresAt: null,
+          },
+          select: userSelect,
+        });
+        await this.audit.record(tx, actor, {
+          entityType: 'User',
+          entityId: id,
+          action: 'email_changed',
+          changes: {},
+        });
+        return toAdminUser(updated);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Účet s tímto e-mailem už existuje.');
+      throw error;
+    }
+  }
+
+  async remove(id: string, actor: AuthUser) {
+    return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+      await this.assertAdmin(tx, actor);
+      this.assertOtherAccount(id, actor);
+      await this.find(tx, id);
+      const now = new Date();
+      // Keep the foreign key for past events and audit while erasing the login identity.
+      await tx.user.update({
+        where: { id },
+        data: {
+          name: 'Zrušený účet',
+          email: `${randomUUID()}@removed.invalid`,
+          passwordHash: '',
+          disabledAt: now,
+          removedAt: now,
+          role: 'MEMBER',
+          sessionVersion: { increment: 1 },
+          passwordResetHash: null,
+          passwordResetExpiresAt: null,
+        },
+      });
+      await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.aiAction.deleteMany({ where: { userId: id } });
+      await this.audit.record(tx, actor, {
+        entityType: 'User',
+        entityId: id,
+        action: 'account_removed',
+        changes: {},
+      });
+      return { removed: true as const };
+    });
   }
 
   async setActive(id: string, active: boolean, actor: AuthUser): Promise<AdminUser> {
@@ -130,7 +196,7 @@ export class UsersService {
   }
 
   private async find(tx: Prisma.TransactionClient, id: string) {
-    const user = await tx.user.findUnique({ where: { id }, select: userSelect });
+    const user = await tx.user.findUnique({ where: { id, removedAt: null }, select: userSelect });
     if (!user) throw new NotFoundException('Uživatel nenalezen.');
     return user;
   }

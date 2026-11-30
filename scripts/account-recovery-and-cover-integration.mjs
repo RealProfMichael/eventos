@@ -19,6 +19,8 @@ export async function verifyAccountRecoveryAndCover({ prisma, request, shared, s
   assert(admin && member && owner.accessToken);
   let userId;
   let eventId;
+  let otherUserId;
+  let archivedEventId;
   try {
     const create = (token) =>
       request('/users', {
@@ -89,6 +91,50 @@ export async function verifyAccountRecoveryAndCover({ prisma, request, shared, s
     assert.equal((await status(true)).status, 200);
     assert.equal((await request('/auth/me', { token: beforeDisabled })).status, 401);
     assert.equal((await login(userEmail, 'spravcovske-heslo')).status, 201);
+    const revisedEmail = `updated-${randomUUID()}@eventos.local`;
+    const currentToken = (await login(userEmail, 'spravcovske-heslo')).data.accessToken;
+    const updateEmail = (email, token = admin) =>
+      request(`/users/${userId}/email`, {
+        method: 'PATCH',
+        token,
+        body: { email },
+      });
+    assert.equal((await updateEmail(revisedEmail, member)).status, 403);
+    assert.equal((await updateEmail('admin@eventos.local')).status, 409);
+    assert.equal((await updateEmail(revisedEmail.toUpperCase())).data.email, revisedEmail);
+    assert.equal((await request('/auth/me', { token: currentToken })).status, 401);
+    assert.equal((await login(userEmail, 'spravcovske-heslo')).status, 401);
+    const revisedToken = (await login(revisedEmail, 'spravcovske-heslo')).data.accessToken;
+    assert(revisedToken);
+    const archived = await request('/events', {
+      method: 'POST',
+      token: revisedToken,
+      body: { title: 'Historie s anonymním pořadatelem', expectedAttendees: 20 },
+    });
+    assert.equal(archived.status, 201);
+    archivedEventId = archived.data.id;
+    assert.equal((await request(`/users/${adminId}`, { method: 'DELETE', token: admin })).status, 409);
+    assert.equal((await request(`/users/${userId}`, { method: 'DELETE', token: member })).status, 403);
+    assert.deepEqual((await request(`/users/${userId}`, { method: 'DELETE', token: admin })).data, {
+      removed: true,
+    });
+    assert.equal((await request('/auth/me', { token: revisedToken })).status, 401);
+    assert(!(await request('/users', { token: admin })).data.some(({ id }) => id === userId));
+    assert.equal(
+      (await request(`/events/${archivedEventId}`, { token: admin })).data.organizerName,
+      'Zrušený účet',
+    );
+    assert.equal((await status(true)).status, 404);
+    const removedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    assert.equal(removedUser.passwordHash, '');
+    assert.notEqual(removedUser.email, revisedEmail);
+    const reuse = await request('/users', {
+      method: 'POST',
+      token: admin,
+      body: { email: revisedEmail, name: 'Nový účet', role: 'MEMBER', password: 'jine-heslo' },
+    });
+    assert.equal(reuse.status, 201);
+    otherUserId = reuse.data.id;
 
     const created = await request('/events', {
       method: 'POST',
@@ -108,11 +154,19 @@ export async function verifyAccountRecoveryAndCover({ prisma, request, shared, s
     assert.equal((await request(path)).status, 401);
     assert.deepEqual(
       shared.EventImageSchema.parse((await request(path, { token: owner.accessToken })).data),
-      { contentType: 'image/png', base64: png },
+      { contentType: 'image/png', base64: png, position: { x: 50, y: 50 } },
     );
     assert.equal((await request(`/events/${eventId}`, { token: owner.accessToken })).data.hasImage, true);
     await prisma.event.update({ where: { id: eventId }, data: { status: 'PUBLISHED' } });
     assert.equal((await request(path, { token: member })).status, 200);
+    const position = (x, y, token = owner.accessToken) =>
+      request(path, { method: 'PATCH', token, body: { x, y } });
+    assert.equal((await position(101, 30)).status, 400);
+    assert.equal((await position(5, 96, member)).status, 403);
+    assert.equal((await position(5, 96)).status, 200);
+    assert.deepEqual((await request(path, { token: member })).data.position, { x: 5, y: 96 });
+    assert.equal((await request(path, { token: member })).data.base64, png);
+
     assert.equal(
       (await request(`/events/${eventId}`, { token: member })).data.organizerName,
       owner.user.name,
@@ -126,12 +180,20 @@ export async function verifyAccountRecoveryAndCover({ prisma, request, shared, s
       await prisma.auditLog.deleteMany({ where: { entityType: 'Event', entityId: eventId } });
       await prisma.event.delete({ where: { id: eventId } });
     }
+    if (archivedEventId) {
+      await prisma.auditLog.deleteMany({ where: { entityType: 'Event', entityId: archivedEventId } });
+      await prisma.event.delete({ where: { id: archivedEventId } });
+    }
+    if (otherUserId) {
+      await prisma.auditLog.deleteMany({ where: { entityType: 'User', entityId: otherUserId } });
+      await prisma.user.delete({ where: { id: otherUserId } });
+    }
     if (userId) {
       await prisma.auditLog.deleteMany({ where: { entityType: 'User', entityId: userId } });
       await prisma.user.delete({ where: { id: userId } });
     }
   }
   console.log(
-    'Účty, obnovovací e-mail a náhledy OK: jednorázový odkaz, ukončení relací, role a viditelnost.',
+    'Účty, obnovovací e-mail a náhledy OK: jednorázový odkaz, změna e-mailu, anonymizace účtu, relace, pozice náhledu a viditelnost.',
   );
 }

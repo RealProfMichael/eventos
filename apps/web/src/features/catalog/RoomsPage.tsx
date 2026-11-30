@@ -180,7 +180,7 @@ export function RoomsPage() {
           label="Budova"
           value={buildingCode}
           onChange={setBuildingCode}
-          options={orderBuildings(buildings.data ?? [], allRooms.data).map(({ code }) => code)}
+          options={orderBuildings(buildings.data ?? []).map(({ code }) => code)}
           optionLabel={(code) => {
             const building = buildings.data?.find((item) => item.code === code);
             return building ? buildingLabel(building) : code;

@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { Link } from 'react-router';
 import {
   AvailabilityResponseSchema,
+  CalendarItemSchema,
+  FreeSlotSchema,
+  ScheduleCoverageSchema,
   BuildingSchema,
   ConflictCheckResultSchema,
   OccupancyResponseSchema,
@@ -28,6 +31,12 @@ const searchResult = z.object({
 });
 const toolLabels: Record<string, string> = {
   list_buildings: 'Přehled budov',
+  list_event_calendar: 'Kalendář EventOS',
+  list_my_events: 'Moje akce',
+  get_event_overview: 'Přehled akce',
+  inspect_room: 'Rozvrh a volné úseky',
+  search_room_options: 'Ověřené možnosti',
+  propose_reservation: 'Kontrola návrhu rezervace',
   search_rooms: 'Katalog místností',
   get_room_detail: 'Detail místnosti',
   find_available_rooms: 'Ověření dostupnosti',
@@ -59,8 +68,188 @@ function RoomCard({
   );
 }
 
+const calendarResult = z.object({ items: CalendarItemSchema.array(), truncated: z.boolean() });
+const optionsResult = z.object({
+  checkedDays: z.number(),
+  unverifiedRoomDays: z.number(),
+  options: z.array(
+    z.object({
+      roomId: z.string(),
+      roomCode: z.string(),
+      buildingCode: z.string(),
+      capacity: z.number(),
+      requiresApproval: z.boolean(),
+      free: FreeSlotSchema.array(),
+    }),
+  ),
+});
+const roomInspection = z.object({
+  room: RoomSchema.pick({ id: true, code: true, buildingCode: true, capacity: true }),
+  coverage: ScheduleCoverageSchema,
+  free: FreeSlotSchema.array(),
+});
+const ownEventsResult = z.object({
+  items: z.array(
+    z.object({
+      eventId: z.string(),
+      title: z.string(),
+      status: z.string(),
+      expectedAttendees: z.number(),
+    }),
+  ),
+});
+const toolErrors: Record<string, string> = {
+  TOOL_INVALID_ARGUMENTS: 'Vyhledávání potřebuje doplnit údaje.',
+  TIME_NEEDS_CLARIFICATION: 'Datum nebo čas není jednoznačný.',
+  ROOM_NOT_FOUND: 'Místnost nebyla nalezena.',
+  AMBIGUOUS_ROOM: 'Kód odpovídá více místnostem. Upřesněte budovu.',
+  BUILDING_NOT_FOUND: 'Budova nebyla nalezena.',
+  RECOMMENDATION_NOT_FOUND: 'Nejdřív je potřeba najít ověřený termín.',
+  RECOMMENDATION_PARAMETERS_CONFLICT: 'Upřesněte, zda chcete doporučený termín nebo jiný přesný čas.',
+  ROOM_UNAVAILABLE: 'Pro tento termín se nepodařilo potvrdit dostupnost.',
+  EVENT_DETAILS_REQUIRED: 'Vyberte vlastní akci nebo doplňte název a počet účastníků nové akce.',
+  EVENT_ALREADY_RESERVED: 'Akce už má aktivní rezervaci.',
+  OWN_EVENT_NOT_FOUND: 'Vlastní akce nebyla nalezena.',
+  EVENT_NOT_FOUND: 'Akce nebyla nalezena.',
+  TERM_NOT_FUTURE: 'Pro rezervaci zvolte budoucí termín.',
+};
+
+function SlotTimes({ free }: { free: z.infer<typeof FreeSlotSchema>[] }) {
+  return (
+    <ul className="space-y-1">
+      {free.slice(0, 6).map(({ startsAt, endsAt }) => (
+        <li key={startsAt}>
+          {formatPrague(startsAt)} – {formatPrague(endsAt, { timeStyle: 'short' })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Result({ name, result }: ChatToolResult) {
+  const problem = z.object({ error: z.string() }).safeParse(result);
+  if (problem.success) return <p>{toolErrors[problem.data.error] ?? 'Tento údaj se nepodařilo ověřit.'}</p>;
   switch (name) {
+    case 'list_event_calendar': {
+      const parsed = calendarResult.safeParse(result);
+      if (!parsed.success) return invalid;
+      return parsed.data.items.length ? (
+        <ul className="space-y-2">
+          {parsed.data.items.map((item) => (
+            <li key={item.id}>
+              <Link
+                className="font-medium text-brand-700 underline"
+                to={`/events/${encodeURIComponent(item.eventId)}`}
+              >
+                {item.title}
+              </Link>
+              <p>
+                {formatPrague(item.startsAt)} – {formatPrague(item.endsAt, { timeStyle: 'short' })} ·{' '}
+                {item.roomCode}
+              </p>
+              {item.status === 'PENDING' && <p>Čeká na schválení</p>}
+            </li>
+          ))}
+          {parsed.data.truncated && (
+            <li>
+              <Link className="underline" to="/calendar">
+                Další akce v kalendáři
+              </Link>
+            </li>
+          )}
+        </ul>
+      ) : (
+        <p>V tomto období nejsou dostupné žádné akce v kalendáři.</p>
+      );
+    }
+    case 'get_event_overview': {
+      const parsed = ownEventsResult.shape.items.element
+        .extend({
+          registrationOpen: z.boolean(),
+          registeredCount: z.number().optional(),
+          reservations: z.array(FreeSlotSchema),
+        })
+        .safeParse(result);
+      if (!parsed.success) return invalid;
+      return (
+        <div className="space-y-2">
+          <Link
+            className="font-medium text-brand-700 underline"
+            to={`/events/${encodeURIComponent(parsed.data.eventId)}`}
+          >
+            {parsed.data.title}
+          </Link>
+          <p>Přihlášky {parsed.data.registrationOpen ? 'otevřené' : 'uzavřené'}</p>
+          {parsed.data.registeredCount !== undefined && <p>Přihlášených: {parsed.data.registeredCount}</p>}
+          <SlotTimes free={parsed.data.reservations} />
+        </div>
+      );
+    }
+    case 'list_my_events': {
+      const parsed = ownEventsResult.safeParse(result);
+      if (!parsed.success) return invalid;
+      return parsed.data.items.length ? (
+        <ul className="space-y-2">
+          {parsed.data.items.map((item) => (
+            <li key={item.eventId}>
+              <Link
+                className="font-medium text-brand-700 underline"
+                to={`/events/${encodeURIComponent(item.eventId)}`}
+              >
+                {item.title}
+              </Link>
+              <p>
+                {item.status === 'DRAFT' ? 'Koncept' : 'Zveřejněná'} · {item.expectedAttendees} účastníků
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Žádná odpovídající vlastní akce.</p>
+      );
+    }
+    case 'inspect_room': {
+      const parsed = roomInspection.safeParse(result);
+      if (!parsed.success) return invalid;
+      const { room, coverage, free } = parsed.data;
+      return (
+        <div className="space-y-2">
+          <Link className="font-medium text-brand-700 underline" to={`/rooms/${encodeURIComponent(room.id)}`}>
+            {room.buildingCode} · {room.code}
+          </Link>
+          <CoverageNotice coverage={coverage} />
+          {coverage.verified &&
+            (free.length ? <SlotTimes free={free} /> : <p>Žádný volný úsek v ověřeném období.</p>)}
+        </div>
+      );
+    }
+    case 'search_room_options': {
+      const parsed = optionsResult.safeParse(result);
+      if (!parsed.success) return invalid;
+      return (
+        <div className="space-y-2">
+          <p>
+            Prověřené dny: {parsed.data.checkedDays}.{' '}
+            {parsed.data.unverifiedRoomDays > 0 && ' U části místností rozvrh chybí.'}
+          </p>
+          {!parsed.data.options.length && <p>Žádné ověřené volné varianty.</p>}
+          {parsed.data.options.slice(0, 8).map((room) => (
+            <div className="rounded border border-slate-200 p-2" key={room.roomId + room.free[0]?.startsAt}>
+              <Link
+                className="font-medium text-brand-700 underline"
+                to={`/rooms/${encodeURIComponent(room.roomId)}`}
+              >
+                {room.buildingCode} · {room.roomCode}
+              </Link>
+              <p>
+                {room.capacity} míst{room.requiresApproval ? ' · schvaluje správce prostor' : ''}
+              </p>
+              <SlotTimes free={room.free} />
+            </div>
+          ))}
+        </div>
+      );
+    }
     case 'list_buildings': {
       const parsed = BuildingSchema.array().safeParse(result);
       if (!parsed.success) return invalid;

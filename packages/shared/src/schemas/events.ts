@@ -28,9 +28,16 @@ export const EventSchema = z.object({
 export type Event = z.infer<typeof EventSchema>;
 export const EVENT_IMAGE_MAX_BYTES = 1024 * 1024;
 export const EventImageTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const DEFAULT_IMAGE_POSITION = { x: 50, y: 50 };
+export const EventImagePositionSchema = z.object({
+  x: z.number().int().min(0).max(100),
+  y: z.number().int().min(0).max(100),
+});
+export type EventImagePosition = z.infer<typeof EventImagePositionSchema>;
 export const EventImageSchema = z.object({
   contentType: EventImageTypeSchema,
   base64: z.string().max(1_398_104),
+  position: EventImagePositionSchema.default(DEFAULT_IMAGE_POSITION),
 });
 export type EventImage = z.infer<typeof EventImageSchema>;
 export type EventImageType = z.infer<typeof EventImageTypeSchema>;

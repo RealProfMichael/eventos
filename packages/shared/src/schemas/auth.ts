@@ -61,9 +61,18 @@ export const PasswordResetSchema = z.object({
 export const AdminUserSchema = UserSchema.extend({ disabledAt: z.string().datetime().nullable().optional() });
 export const AdminCreateUserSchema = RegisterRequestSchema.extend({ role: z.enum(Roles) });
 export const AdminUpdateUserStatusSchema = z.object({ active: z.boolean() });
+export const AdminUpdateUserEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email('Zadejte platný e-mail.')
+    .max(254)
+    .transform((email) => email.toLowerCase()),
+});
 export const AdminResetPasswordSchema = z.object({ newPassword: NewPasswordSchema });
 export type PasswordReset = z.infer<typeof PasswordResetSchema>;
 export type AdminUser = z.infer<typeof AdminUserSchema>;
 export type AdminCreateUser = z.infer<typeof AdminCreateUserSchema>;
 export type AdminUpdateUserStatus = z.infer<typeof AdminUpdateUserStatusSchema>;
+export type AdminUpdateUserEmail = z.infer<typeof AdminUpdateUserEmailSchema>;
 export type AdminResetPassword = z.infer<typeof AdminResetPasswordSchema>;

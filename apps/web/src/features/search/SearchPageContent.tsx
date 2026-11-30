@@ -109,7 +109,7 @@ export function SearchPageContent() {
               className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
             >
               <option value="">Všechny budovy</option>
-              {orderBuildings(buildings.data ?? [], rooms.data).map((building) => (
+              {orderBuildings(buildings.data ?? []).map((building) => (
                 <option key={building.id} value={building.code}>
                   {buildingLabel(building)}
                 </option>

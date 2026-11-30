@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import {
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
   AdminUpdateUserStatusSchema,
+  AdminUpdateUserEmailSchema,
+  type AdminUpdateUserEmail,
   UpdateUserRoleSchema,
   type AdminCreateUser,
   type AdminResetPassword,
@@ -32,6 +34,20 @@ export class UsersController {
     @CurrentUser() actor: AuthUser,
   ) {
     return this.users.create(body, actor);
+  }
+
+  @Patch(':id/email')
+  updateEmail(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(AdminUpdateUserEmailSchema)) body: AdminUpdateUserEmail,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.users.updateEmail(id, body.email, actor);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
+    return this.users.remove(id, actor);
   }
 
   @Patch(':id/status')

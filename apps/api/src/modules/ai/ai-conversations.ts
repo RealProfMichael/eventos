@@ -5,6 +5,7 @@ import type { HistoryMessage } from '@eventos/ai-core';
 interface Conversation {
   userId: string;
   history: HistoryMessage[];
+  evidence: Record<string, unknown>;
   expiresAt: number;
   busy: boolean;
 }
@@ -39,17 +40,25 @@ export class AiConversations {
       }
     }
     const conversationId = id ?? randomUUID();
-    const record: Conversation = existing ?? { userId, history: [], expiresAt: now + 600_000, busy: false };
+    const record: Conversation = existing ?? {
+      userId,
+      history: [],
+      evidence: {},
+      expiresAt: now + 600_000,
+      busy: false,
+    };
     record.busy = true;
     this.records.set(conversationId, record);
     let released = false;
     return {
       conversationId,
       history: [...record.history],
-      release: (turn?: { message: string; answer: string }) => {
+      evidence: { ...record.evidence },
+      release: (turn?: { message: string; answer: string; evidence?: Record<string, unknown> }) => {
         if (released) return;
         released = true;
         if (turn) {
+          if (turn.evidence) record.evidence = turn.evidence;
           record.history.push({ role: 'user', text: turn.message }, { role: 'model', text: turn.answer });
           while (record.history.length > 24 || Buffer.byteLength(JSON.stringify(record.history)) > 32 * 1024)
             record.history.splice(0, 2);

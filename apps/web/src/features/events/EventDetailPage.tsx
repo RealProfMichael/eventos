@@ -74,7 +74,10 @@ export function EventDetailPage() {
               description={event.organizerName ? `Pořadatel: ${event.organizerName}` : undefined}
             />
             {event.hasImage && (
-              <EventCover eventId={event.id} className="max-h-72 w-full rounded-xl object-cover" />
+              <EventCover
+                eventId={event.id}
+                className="aspect-video w-full max-w-3xl rounded-xl object-cover"
+              />
             )}
             {canManage && ['DRAFT', 'PUBLISHED'].includes(event.status) && (
               <ManageEventCover key={event.id} eventId={event.id} hasImage={!!event.hasImage} />

@@ -2,6 +2,7 @@ import {
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
   AdminUpdateUserStatusSchema,
+  AdminUpdateUserEmailSchema,
   AdminUserSchema,
   UpdateUserRoleSchema,
 } from '@eventos/shared';
@@ -42,6 +43,36 @@ export const userHandlers = [
     users.push(user);
     mockPasswords.set(email, password);
     return HttpResponse.json(user, { status: 201 });
+  }),
+  http.patch('*/api/users/:id/email', async ({ request, params }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const user = users.find((item) => item.id === params.id);
+    if (!user) return message(404, 'Uživatel nenalezen.');
+    const input = AdminUpdateUserEmailSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) return message(400, 'Neplatný vstup.');
+    const { email } = input.data;
+    if (users.some((item) => item.id !== user.id && item.email === email))
+      return message(409, 'Účet s tímto e-mailem už existuje.');
+    if (email !== user.email) {
+      const password = mockPasswords.get(user.email);
+      mockPasswords.delete(user.email);
+      if (password) mockPasswords.set(email, password);
+      user.email = email;
+      expireMockSessions(user.id);
+    }
+    return HttpResponse.json(AdminUserSchema.parse(user));
+  }),
+  http.delete('*/api/users/:id', ({ request, params }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const index = users.findIndex((item) => item.id === params.id);
+    if (index < 0) return message(404, 'Uživatel nenalezen.');
+    if (users[index].id === mockUser(request)?.id) return message(409, 'Vlastní účet zde nelze zrušit.');
+    mockPasswords.delete(users[index].email);
+    expireMockSessions(users[index].id);
+    users.splice(index, 1);
+    return HttpResponse.json({ removed: true });
   }),
   http.patch('*/api/users/:id/status', async ({ request, params }) => {
     const denied = authorize(request);

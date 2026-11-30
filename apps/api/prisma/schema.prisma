@@ -75,6 +75,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   disabledAt            DateTime?
+  removedAt             DateTime?
   sessionVersion        Int       @default(0)
   passwordResetHash     String?   @unique
   passwordResetExpiresAt DateTime?
@@ -238,6 +239,8 @@ model EventImage {
   eventId     String @id
   contentType String
   content     Bytes
+  positionX   Int @default(50)
+  positionY   Int @default(50)
   event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 

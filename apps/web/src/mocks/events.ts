@@ -6,6 +6,8 @@ import {
   EventDetailSchema,
   EVENT_IMAGE_MAX_BYTES,
   EventImageTypeSchema,
+  EventImagePositionSchema,
+  DEFAULT_IMAGE_POSITION,
   type EventImage,
   EventQuerySchema,
   EventSchema,
@@ -337,14 +339,35 @@ export const eventHandlers = [
     if (!canManage(user, event)) return forbidden();
     if (event.status === 'CANCELLED' || event.status === 'COMPLETED')
       return conflict('Tuto akci nelze měnit.');
-    const image = (await request.formData().catch(() => null))?.get('image');
+    const fields = await request.formData().catch(() => null);
+    const image = fields?.get('image');
     if (!(image instanceof Blob) || !image.size || image.size > EVENT_IMAGE_MAX_BYTES) return invalid();
     const type = EventImageTypeSchema.safeParse(image.type);
     if (!type.success) return invalid();
     const bytes = new Uint8Array(await image.arrayBuffer());
     const base64 = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
-    covers.set(event.id, { contentType: type.data, base64 });
+    const position = EventImagePositionSchema.safeParse({
+      x: Number(fields?.get('x') ?? DEFAULT_IMAGE_POSITION.x),
+      y: Number(fields?.get('y') ?? DEFAULT_IMAGE_POSITION.y),
+    });
+    if (!position.success) return invalid();
+    covers.set(event.id, { contentType: type.data, base64, position: position.data });
     return json(eventDto(event), 201);
+  }),
+  http.patch('*/api/events/:id/image', async ({ request, params }) => {
+    const user = requireUser(request);
+    if (!user) return unauthorized();
+    const event = events.find((item) => item.id === params.id);
+    if (!event || !canSee(user, event)) return missing();
+    if (!canManage(user, event)) return forbidden();
+    if (event.status === 'CANCELLED' || event.status === 'COMPLETED')
+      return conflict('Tuto akci nelze měnit.');
+    const cover = covers.get(event.id);
+    if (!cover) return missing();
+    const position = EventImagePositionSchema.safeParse(await request.json().catch(() => null));
+    if (!position.success) return invalid();
+    covers.set(event.id, { ...cover, position: position.data });
+    return json(eventDto(event), 200);
   }),
   http.delete('*/api/events/:id/image', ({ request, params }) => {
     const user = requireUser(request);

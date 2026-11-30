@@ -18,6 +18,9 @@ import {
   CalendarQuerySchema,
   CreateEventSchema,
   EVENT_IMAGE_MAX_BYTES,
+  EventImagePositionSchema,
+  DEFAULT_IMAGE_POSITION,
+  type EventImagePosition,
   EventQuerySchema,
   NotifyAttendeesSchema,
   UpdateEventSchema,
@@ -66,19 +69,40 @@ export class EventsController {
     schema: {
       type: 'object',
       required: ['image'],
-      properties: { image: { type: 'string', format: 'binary' } },
+      properties: {
+        image: { type: 'string', format: 'binary' },
+        x: { type: 'integer', minimum: 0, maximum: 100 },
+        y: { type: 'integer', minimum: 0, maximum: 100 },
+      },
     },
   })
   @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: EVENT_IMAGE_MAX_BYTES + 1, fields: 0, files: 1 } }),
+    FileInterceptor('image', {
+      limits: { fileSize: EVENT_IMAGE_MAX_BYTES + 1, fields: 2, fieldSize: 12, files: 1 },
+    }),
   )
   uploadImage(
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
+    @Body() fields: { x?: string; y?: string },
     @UploadedFile() file?: { buffer: Buffer },
   ) {
     const contentType = identifyEventImage(file?.buffer);
-    return this.events.setImage(id, user, { contentType, content: file!.buffer });
+    const position = new ZodValidationPipe(EventImagePositionSchema).transform({
+      x: fields?.x === undefined ? DEFAULT_IMAGE_POSITION.x : Number(fields.x),
+      y: fields?.y === undefined ? DEFAULT_IMAGE_POSITION.y : Number(fields.y),
+    });
+    return this.events.setImage(id, user, { contentType, content: file!.buffer, position });
+  }
+
+  @Roles('ORGANIZER', 'SPACE_MANAGER')
+  @Patch('events/:id/image')
+  positionImage(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(EventImagePositionSchema)) position: EventImagePosition,
+  ) {
+    return this.events.positionImage(id, user, position);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')

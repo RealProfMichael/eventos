@@ -7,6 +7,7 @@ import {
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
   AdminUpdateUserStatusSchema,
+  AdminUpdateUserEmailSchema,
   PasswordResetRequestSchema,
   PasswordResetSchema,
   LoginRequestSchema,
@@ -31,6 +32,7 @@ import {
 import {
   EventSchema,
   EventImageSchema,
+  EventImagePositionSchema,
   ReservationSchema,
   RegistrationSchema,
   CalendarItemSchema,
@@ -164,6 +166,7 @@ export const ApiContracts: readonly Contract[] = [
   { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema },
   { method: 'get', path: '/events/{id}/image', response: EventImageSchema },
   { method: 'post', path: '/events/{id}/image', response: EventSchema },
+  { method: 'patch', path: '/events/{id}/image', request: EventImagePositionSchema, response: EventSchema },
   { method: 'delete', path: '/events/{id}/image', response: EventSchema },
   {
     method: 'patch',
@@ -269,6 +272,13 @@ export const ApiContracts: readonly Contract[] = [
   },
   { method: 'get', path: '/users', response: z.array(AdminUserSchema), status: 200 },
   { method: 'post', path: '/users', request: AdminCreateUserSchema, response: AdminUserSchema },
+  {
+    method: 'patch',
+    path: '/users/{id}/email',
+    request: AdminUpdateUserEmailSchema,
+    response: AdminUserSchema,
+  },
+  { method: 'delete', path: '/users/{id}', response: z.object({ removed: z.literal(true) }) },
   {
     method: 'patch',
     path: '/users/{id}/status',

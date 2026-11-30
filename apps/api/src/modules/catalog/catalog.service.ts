@@ -7,6 +7,7 @@ import {
   type OccupancyQuery,
   type OccupancyResponse,
 } from '@eventos/shared';
+import { campusBuildingScope } from '../../common/campus-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { readOccupancy } from './occupancy-reader';
 import { coverageFor, readLiveCoverage } from './schedule-coverage-reader';
@@ -17,15 +18,25 @@ type RoomWithBuilding = Prisma.RoomGetPayload<{ include: { building: true } }>;
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
   async listBuildings(): Promise<Building[]> {
-    return this.prisma.building.findMany({ orderBy: { code: 'asc' } });
+    const codes = campusBuildingScope();
+    return this.prisma.building.findMany({
+      where: codes ? { code: { in: codes } } : undefined,
+      orderBy: { code: 'asc' },
+    });
   }
   async listRooms(query: RoomQuery): Promise<Room[]> {
     const search = query.q?.trim();
+    const codes = campusBuildingScope();
+    if (query.buildingCode && codes && !codes.includes(query.buildingCode)) return [];
     const rooms = await this.prisma.room.findMany({
       where: {
         isActive: true,
         buildingId: query.buildingId,
-        building: query.buildingCode ? { code: query.buildingCode } : undefined,
+        building: query.buildingCode
+          ? { code: query.buildingCode }
+          : codes
+            ? { code: { in: codes } }
+            : undefined,
         capacity: query.minCapacity ? { gte: query.minCapacity } : undefined,
         type: query.type ? { equals: query.type, mode: 'insensitive' } : undefined,
         features: query.feature ? { has: query.feature } : undefined,

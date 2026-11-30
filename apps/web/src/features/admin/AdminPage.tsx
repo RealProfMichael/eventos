@@ -54,7 +54,7 @@ function StagPanel({ account }: { account: string }) {
     launch.reset();
     const values = new FormData(event.currentTarget);
     const buildingCodes = values.getAll('building');
-    if (!buildingCodes.length || buildingCodes.length > 8) return setError('Vyberte jednu až osm budov.');
+    if (!buildingCodes.length || buildingCodes.length > 4) return setError('Vyberte jednu až čtyři budovy.');
     try {
       const request = StagSyncRequestSchema.safeParse({
         kind: 'full',
