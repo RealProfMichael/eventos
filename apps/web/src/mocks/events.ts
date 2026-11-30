@@ -168,7 +168,13 @@ export const eventHandlers = [
       .filter((event) => canSee(user, event) && (!mine || event.organizerId === user.id))
       .flatMap((event) =>
         event.reservations
-          .filter((r) => r.status === 'PENDING' || r.status === 'CONFIRMED')
+          // Zrušená akce zůstává vidět i se zrušenými rezervacemi (UC3 6b), stejně jako v API.
+          .filter(
+            (r) =>
+              r.status === 'PENDING' ||
+              r.status === 'CONFIRMED' ||
+              (r.status === 'CANCELLED' && event.status === 'CANCELLED'),
+          )
           .filter((r) => Date.parse(r.startsAt) < Date.parse(to) && Date.parse(r.endsAt) > Date.parse(from))
           .filter((r) => !roomId || r.roomId === roomId)
           .flatMap((r) => {

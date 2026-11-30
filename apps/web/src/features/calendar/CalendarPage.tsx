@@ -1,4 +1,4 @@
-import type { DatesSetArg, EventClickArg, EventInput } from '@fullcalendar/core';
+import type { DatesSetArg, EventClickArg } from '@fullcalendar/core';
 import csLocale from '@fullcalendar/core/locales/cs';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import listPlugin from '@fullcalendar/list';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, PageHeader } from '@/components/ui/primitives';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { toEvent } from './calendar-event';
 import { toInstant } from './calendar-range';
 
 /** Select nemůže mít prázdnou hodnotu, "žádný filtr" proto značí tento zástupce. */
@@ -56,21 +57,6 @@ function Filter({
       </Select>
     </div>
   );
-}
-
-/** Potvrzená rezervace je plná indigo barva, čekající na schválení je světlá s oranžovým okrajem. */
-function toEvent(item: CalendarItem): EventInput {
-  const pending = item.status === 'PENDING';
-  return {
-    id: item.id,
-    title: `${item.title} · ${item.roomCode}`,
-    start: item.startsAt,
-    end: item.endsAt,
-    extendedProps: { eventId: item.eventId },
-    backgroundColor: pending ? '#fef3c7' : '#4f46e5',
-    borderColor: pending ? '#d97706' : '#4338ca',
-    textColor: pending ? '#78350f' : '#ffffff',
-  };
 }
 
 /** Na úzkém displeji (< 640 px) mřížka nepobere názvy akcí, proto se místo ní ukáže seznam. */
@@ -226,6 +212,8 @@ export function CalendarPage() {
         <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-brand-600" /> potvrzeno
         <span className="ml-3 mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-amber-600 bg-amber-100" />{' '}
         čeká na schválení
+        <span className="ml-3 mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-slate-400 bg-slate-200" />{' '}
+        <span className="line-through">zrušeno</span> (akce byla zrušena)
       </p>
     </div>
   );
