@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { AiChatPanel } from '@/features/ai-chat/AiChatPanel';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
-import { navItems } from './navigation';
+import { navItems, pageTitle } from './navigation';
 
 export function AppLayout() {
   const { user, loading, notice, logout, hasRole } = useAuth();
@@ -15,10 +15,7 @@ export function AppLayout() {
   const [chatOpen, setChatOpen] = useState(false);
   // Titulek záložky podle aktuální stránky (čtečky a historie prohlížeče).
   useEffect(() => {
-    const current = navItems.find((item) =>
-      item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to),
-    );
-    document.title = current ? ` – EventOS` : 'EventOS';
+    document.title = pageTitle(location.pathname);
   }, [location.pathname]);
   function closeChat() {
     setChatOpen(false);
