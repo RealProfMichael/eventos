@@ -1,8 +1,23 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiHeader, ApiTags } from '@nestjs/swagger';
 import {
   CalendarQuerySchema,
   CreateEventSchema,
+  EVENT_IMAGE_MAX_BYTES,
   EventQuerySchema,
   NotifyAttendeesSchema,
   UpdateEventSchema,
@@ -16,6 +31,7 @@ import { ZodValidationPipe } from '../../common/zod';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationEmailWorker } from '../notifications/notification-email.worker';
 import { EventsService } from './events.service';
+import { identifyEventImage } from './event-image';
 
 @ApiTags('events')
 @ApiBearerAuth()
@@ -35,6 +51,40 @@ export class EventsController {
   @Get('events/:id')
   get(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.events.get(id, user);
+  }
+
+  @Get('events/:id/image')
+  @Header('Cache-Control', 'private, no-store')
+  image(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.events.getImage(id, user);
+  }
+
+  @Roles('ORGANIZER', 'SPACE_MANAGER')
+  @Post('events/:id/image')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: { image: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('image', { limits: { fileSize: EVENT_IMAGE_MAX_BYTES + 1, fields: 0, files: 1 } }),
+  )
+  uploadImage(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file?: { buffer: Buffer },
+  ) {
+    const contentType = identifyEventImage(file?.buffer);
+    return this.events.setImage(id, user, { contentType, content: file!.buffer });
+  }
+
+  @Roles('ORGANIZER', 'SPACE_MANAGER')
+  @Delete('events/:id/image')
+  removeImage(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.events.setImage(id, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')

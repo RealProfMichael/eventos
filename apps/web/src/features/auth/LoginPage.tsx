@@ -1,11 +1,13 @@
 import { CalendarCheck2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { safeReturnPath } from '@/app/return-path';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { useAuth } from '@/lib/auth';
 import { RegisterRequestSchema } from '@eventos/shared';
+
+const localLogin = import.meta.env.VITE_LOCAL_LOGIN === 'true';
 
 function requestedReturnPath(state: unknown) {
   if (!state || typeof state !== 'object' || !('from' in state)) return undefined;
@@ -73,21 +75,21 @@ export function LoginPage() {
             Vaše přihlášení vypršelo. Přihlaste se znovu.
           </p>
         )}
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} autoComplete="off" className="space-y-4">
           {creating && (
             <label className="block text-sm font-medium">
               Jméno
-              <Input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </label>
           )}
           <div>
             <label htmlFor="login-email" className="mb-1 block text-sm font-medium">
-              E-mail
+              {localLogin && !creating ? 'E-mail nebo přihlašovací jméno' : 'E-mail'}
             </label>
             <Input
               id="login-email"
-              type="email"
-              autoComplete="username"
+              type={localLogin && !creating ? 'text' : 'email'}
+              autoCapitalize="none"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -100,7 +102,6 @@ export function LoginPage() {
             <Input
               id="login-password"
               type="password"
-              autoComplete={creating ? 'new-password' : 'current-password'}
               minLength={creating ? 8 : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -116,6 +117,14 @@ export function LoginPage() {
             {busy ? 'Zpracovávám…' : creating ? 'Vytvořit účet' : 'Přihlásit se'}
           </Button>
         </form>
+        {!creating && (
+          <Link
+            className="mt-4 block text-center text-sm font-medium text-brand-700 underline"
+            to="/forgot-password"
+          >
+            Zapomenuté heslo
+          </Link>
+        )}
         <Button
           variant="ghost"
           type="button"

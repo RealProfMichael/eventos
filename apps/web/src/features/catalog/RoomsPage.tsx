@@ -8,16 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { buildingLabel, facultyBuildings, orderBuildings } from '@/lib/buildings';
 import { cn } from '@/lib/utils';
 
 /** Select nemůže mít prázdnou hodnotu, "žádný filtr" proto značí tento zástupce. */
 const ALL = '__all__';
-const facultyBuildings = [
-  { code: 'J', label: 'Fakulta informatiky a managementu' },
-  { code: 'C', label: 'Pedagogická fakulta' },
-  { code: 'S', label: 'Přírodovědecká fakulta' },
-  { code: 'B', label: 'Filozofická fakulta' },
-];
 
 function FilterSelect({
   id,
@@ -28,6 +23,7 @@ function FilterSelect({
   allLabel,
   disabled = false,
   hint,
+  optionLabel = (option) => option,
 }: {
   id: string;
   label: string;
@@ -38,6 +34,7 @@ function FilterSelect({
   /** Nabídka není k dispozici (např. nenačtený katalog), výběr je zakázaný. */
   disabled?: boolean;
   hint?: string;
+  optionLabel?: (value: string) => string;
 }) {
   // Už vybraná hodnota musí zůstat v nabídce, i když se katalog nenačetl.
   const shown = value && !options.includes(value) ? [value, ...options] : options;
@@ -54,7 +51,7 @@ function FilterSelect({
           <SelectItem value={ALL}>{allLabel}</SelectItem>
           {shown.map((o) => (
             <SelectItem key={o} value={o}>
-              {o}
+              {optionLabel(o)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -183,13 +180,11 @@ export function RoomsPage() {
           label="Budova"
           value={buildingCode}
           onChange={setBuildingCode}
-          options={
-            buildings.data
-              ?.filter(
-                (b) => facultyBuildings.some(({ code }) => code === b.code) || countByBuilding.has(b.code),
-              )
-              .map((b) => b.code) ?? []
-          }
+          options={orderBuildings(buildings.data ?? [], allRooms.data).map(({ code }) => code)}
+          optionLabel={(code) => {
+            const building = buildings.data?.find((item) => item.code === code);
+            return building ? buildingLabel(building) : code;
+          }}
           allLabel="Všechny dostupné"
         />
         <FilterSelect

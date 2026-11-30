@@ -10,6 +10,7 @@ import { eventLabels, registrationWritesAvailable, reservationLabels, visibility
 import { EventRegistration } from './EventRegistration';
 import { ReservationMove } from './ReservationMove';
 import { NotifyParticipants } from './NotifyParticipants';
+import { EventCover, ManageEventCover } from './EventCover';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -68,7 +69,16 @@ export function EventDetailPage() {
       ) : (
         event && (
           <>
-            <PageHeader title={event.title} />
+            <PageHeader
+              title={event.title}
+              description={event.organizerName ? `Pořadatel: ${event.organizerName}` : undefined}
+            />
+            {event.hasImage && (
+              <EventCover eventId={event.id} className="max-h-72 w-full rounded-xl object-cover" />
+            )}
+            {canManage && ['DRAFT', 'PUBLISHED'].includes(event.status) && (
+              <ManageEventCover key={event.id} eventId={event.id} hasImage={!!event.hasImage} />
+            )}
             <Button variant="outline" disabled={detail.isFetching} onClick={() => void detail.refetch()}>
               Obnovit údaje
             </Button>
@@ -105,11 +115,6 @@ export function EventDetailPage() {
                   <h2 className="text-lg font-semibold">O akci</h2>
                   <p className="mt-3 whitespace-pre-wrap break-words">
                     {event.description || 'Pořadatel zatím nepřidal popis.'}
-                  </p>
-                  <p className="mt-4 text-sm text-slate-600">
-                    {event.organizerId === user.id
-                      ? 'Pořadatel: vy'
-                      : 'Jméno pořadatele není v dostupných údajích uvedené.'}
                   </p>
                   <p className="mt-2 text-sm">Plánovaný počet účastníků: {event.expectedAttendees}</p>
                 </Card>

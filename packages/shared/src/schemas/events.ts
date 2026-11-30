@@ -15,6 +15,8 @@ export const EventSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   organizerId: z.string(),
+  organizerName: z.string().optional(),
+  hasImage: z.boolean().optional(),
   status: z.enum(EventStatuses),
   visibility: z.enum(EventVisibilities),
   expectedAttendees: z.number().int(),
@@ -24,13 +26,34 @@ export const EventSchema = z.object({
   updatedAt: isoDateTime,
 });
 export type Event = z.infer<typeof EventSchema>;
+export const EVENT_IMAGE_MAX_BYTES = 1024 * 1024;
+export const EventImageTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const EventImageSchema = z.object({
+  contentType: EventImageTypeSchema,
+  base64: z.string().max(1_398_104),
+});
+export type EventImage = z.infer<typeof EventImageSchema>;
+export type EventImageType = z.infer<typeof EventImageTypeSchema>;
 
 export const CreateEventSchema = z.object({
-  title: z.string().min(3).max(200),
-  description: z.string().max(5000).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Název akce musí mít alespoň 3 znaky.')
+    .max(200, 'Název akce může mít nejvýše 200 znaků.'),
+  description: z.string().max(5000, 'Popis může mít nejvýše 5 000 znaků.').optional(),
   visibility: z.enum(EventVisibilities).default('PUBLIC'),
-  expectedAttendees: z.number().int().min(1).max(2_147_483_647),
-  capacityLimit: z.number().int().min(1).max(2_147_483_647).optional(),
+  expectedAttendees: z
+    .number({ invalid_type_error: 'Zadejte počet.' })
+    .int('Zadejte celé číslo.')
+    .min(1, 'Zadejte alespoň 1.')
+    .max(2_147_483_647, 'Zadané číslo je příliš vysoké.'),
+  capacityLimit: z
+    .number({ invalid_type_error: 'Zadejte počet.' })
+    .int('Zadejte celé číslo.')
+    .min(1, 'Zadejte alespoň 1.')
+    .max(2_147_483_647, 'Zadané číslo je příliš vysoké.')
+    .optional(),
   registrationOpen: z.boolean().default(false),
 });
 export type CreateEvent = z.infer<typeof CreateEventSchema>;

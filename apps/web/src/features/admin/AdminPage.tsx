@@ -14,6 +14,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
+import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { useAuth } from '@/lib/auth';
 import { addCalendarDays } from '../search/search-time';
 import { AdminUserRoles } from './AdminUserRoles';
@@ -45,7 +46,7 @@ function StagPanel({ account }: { account: string }) {
     onSuccess: () => client.invalidateQueries({ queryKey: runsKey }),
   });
   const disabled = launch.isPending || runs.data?.some((run) => run.status === 'running');
-  const catalog = buildings.data?.filter((building) => building.source === 'STAG');
+  const catalog = orderBuildings(buildings.data?.filter((building) => building.source === 'STAG') ?? []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +86,7 @@ function StagPanel({ account }: { account: string }) {
               {catalog?.map((building) => (
                 <label key={building.id} className="flex gap-2 text-sm">
                   <input type="checkbox" name="building" value={building.code} />
-                  {building.code} · {building.name}
+                  {buildingLabel(building)}
                 </label>
               ))}
             </div>

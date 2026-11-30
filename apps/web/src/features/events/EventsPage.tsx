@@ -7,6 +7,7 @@ import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { eventLabels, eventQuery, visibilityLabels } from './event-view';
+import { EventCover } from './EventCover';
 
 export function EventsPage() {
   const { user, hasRole } = useAuth();
@@ -117,6 +118,12 @@ export function EventsPage() {
               <div className="grid gap-4 lg:grid-cols-2">
                 {events.data.items.map((event) => (
                   <Card key={event.id} className="min-w-0">
+                    {event.hasImage && (
+                      <EventCover
+                        eventId={event.id}
+                        className="mb-4 aspect-video w-full rounded-lg object-cover"
+                      />
+                    )}
                     <div className="mb-3 flex flex-wrap gap-2">
                       <Badge>{eventLabels[event.status]}</Badge>
                       <Badge>{visibilityLabels[event.visibility]}</Badge>
@@ -129,6 +136,9 @@ export function EventsPage() {
                         {event.title}
                       </Link>
                     </h2>
+                    {event.organizerName && (
+                      <p className="text-sm text-slate-600">Pořadatel: {event.organizerName}</p>
+                    )}
                     <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm text-slate-600">
                       {event.description || 'Bez popisu'}
                     </p>

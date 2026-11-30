@@ -93,7 +93,7 @@ function ChatSession({ onClose }: { onClose: () => void }) {
       >
         {chat.messages.length === 0 && (
           <div className="rounded-lg bg-slate-100 p-3">
-            <p>Pomohu najít místnost a ověřit dostupnost. Rezervace zde nevytvářím.</p>
+            <p>Pomohu najít volnou místnost nebo ukázat akce z kalendáře EventOS.</p>
             <p className="mt-2 text-slate-600">
               Zkus třeba: „Jaké máme budovy?“ nebo uveď datum, čas a počet lidí.
             </p>
@@ -144,6 +144,8 @@ function ChatSession({ onClose }: { onClose: () => void }) {
           Zpráva asistentovi
         </label>
         <textarea
+          autoComplete="off"
+          spellCheck={false}
           ref={input}
           id="ai-chat-message"
           rows={3}

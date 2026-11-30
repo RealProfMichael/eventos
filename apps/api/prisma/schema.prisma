@@ -74,6 +74,11 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  disabledAt            DateTime?
+  sessionVersion        Int       @default(0)
+  passwordResetHash     String?   @unique
+  passwordResetExpiresAt DateTime?
+
   organizedEvents       Event[]        @relation("EventOrganizer")
   requestedReservations Reservation[]  @relation("ReservationRequester")
   decidedReservations   Reservation[]  @relation("ReservationDecider")
@@ -224,8 +229,16 @@ model Event {
   organizer     User           @relation("EventOrganizer", fields: [organizerId], references: [id])
   reservations  Reservation[]
   registrations Registration[]
+  image         EventImage?
 
   @@index([status])
+}
+
+model EventImage {
+  eventId     String @id
+  contentType String
+  content     Bytes
+  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
 model Reservation {

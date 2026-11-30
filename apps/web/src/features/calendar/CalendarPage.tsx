@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/states';
 import { Card, PageHeader } from '@/components/ui/primitives';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { toInstant } from './calendar-range';
 
 /** Select nemůže mít prázdnou hodnotu, "žádný filtr" proto značí tento zástupce. */
@@ -120,7 +121,10 @@ export function CalendarPage() {
           label="Budova"
           value={buildingId}
           allLabel="Všechny budovy"
-          options={(buildings.data ?? []).map((b) => ({ value: b.id, label: `${b.code} – ${b.name}` }))}
+          options={orderBuildings(buildings.data ?? [], rooms.data).map((b) => ({
+            value: b.id,
+            label: buildingLabel(b),
+          }))}
           onChange={(value) => {
             setBuildingId(value);
             setRoomId('');

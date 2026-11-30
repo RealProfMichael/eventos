@@ -22,6 +22,8 @@ import { verifyRoomBlocks } from './room-blocks-integration.mjs';
 import { verifyNotifications } from './notifications-integration.mjs';
 import { verifyAudit } from './audit-integration.mjs';
 import { verifyUsers } from './users-integration.mjs';
+import { createNotificationSmtp } from './notification-smtp-fixture.mjs';
+import { verifyAccountRecoveryAndCover } from './account-recovery-and-cover-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -34,6 +36,7 @@ assert(
   'Integrační test smí použít pouze PostgreSQL DB s názvem končícím _test.',
 );
 const syncSource = await createSyncSource();
+const recoverySmtp = await createNotificationSmtp();
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
@@ -46,6 +49,13 @@ const env = {
   STAG_HTTP_MAX_ATTEMPTS: '1',
   STAG_SYNC_ENABLED: 'false',
   NOTIFICATIONS_EMAIL_ENABLED: 'false',
+  PASSWORD_RESET_ORIGIN: 'http://127.0.0.1:5173',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(recoverySmtp.port),
+  SMTP_USER: '',
+  SMTP_PASSWORD: '',
+  SMTP_SECURE: 'false',
+  LOCAL_LOGIN_DOMAIN: 'eventos.local',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
@@ -110,10 +120,10 @@ const request = async (path, { token, body, headers, ...options } = {}) => {
     ...options,
     headers: {
       ...headers,
-      'Content-Type': 'application/json',
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, data: await response.json() };
 };
@@ -134,6 +144,7 @@ try {
   await verifyNotifications({ prisma, request, shared, requireApi });
   await verifyAudit({ prisma, request, shared, requireApi });
   await verifyUsers({ prisma, request, shared });
+  await verifyAccountRecoveryAndCover({ prisma, request, shared, smtp: recoverySmtp });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },
@@ -604,6 +615,7 @@ try {
   );
 } finally {
   await syncSource.close();
+  await recoverySmtp.close();
   if (mcp) await mcp.close();
   child.kill();
   await new Promise((done) => {

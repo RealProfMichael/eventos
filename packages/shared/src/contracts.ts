@@ -3,6 +3,12 @@ import { EventQuerySchema, ReservationQuerySchema, RoomBlockSchema } from './sch
 import { ApiErrorSchema, paginated } from './schemas/common';
 import {
   ChangePasswordSchema,
+  AdminUserSchema,
+  AdminCreateUserSchema,
+  AdminResetPasswordSchema,
+  AdminUpdateUserStatusSchema,
+  PasswordResetRequestSchema,
+  PasswordResetSchema,
   LoginRequestSchema,
   LoginResponseSchema,
   RegisterRequestSchema,
@@ -24,6 +30,7 @@ import {
 } from './schemas/availability';
 import {
   EventSchema,
+  EventImageSchema,
   ReservationSchema,
   RegistrationSchema,
   CalendarItemSchema,
@@ -110,6 +117,20 @@ export const ApiContracts: readonly Contract[] = [
     request: ChangePasswordSchema,
     response: UserSchema,
   },
+  {
+    method: 'post',
+    path: '/auth/password/forgot',
+    status: 202,
+    request: PasswordResetRequestSchema,
+    response: z.object({ ok: z.literal(true) }),
+  },
+  {
+    method: 'post',
+    path: '/auth/password/reset',
+    status: 200,
+    request: PasswordResetSchema,
+    response: z.object({ ok: z.literal(true) }),
+  },
   { method: 'get', path: '/buildings', response: z.array(BuildingSchema) },
   { method: 'get', path: '/rooms', query: RoomQuerySchema, response: z.array(RoomSchema) },
   { method: 'get', path: '/rooms/{id}', response: RoomSchema },
@@ -141,6 +162,9 @@ export const ApiContracts: readonly Contract[] = [
   },
   { method: 'get', path: '/events/{id}', response: EventDetailSchema },
   { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema },
+  { method: 'get', path: '/events/{id}/image', response: EventImageSchema },
+  { method: 'post', path: '/events/{id}/image', response: EventSchema },
+  { method: 'delete', path: '/events/{id}/image', response: EventSchema },
   {
     method: 'patch',
     path: '/events/{id}',
@@ -243,12 +267,25 @@ export const ApiContracts: readonly Contract[] = [
     path: '/notifications/read-all',
     response: NotificationsReadAllResponseSchema,
   },
-  { method: 'get', path: '/users', response: z.array(UserSchema), status: 200 },
+  { method: 'get', path: '/users', response: z.array(AdminUserSchema), status: 200 },
+  { method: 'post', path: '/users', request: AdminCreateUserSchema, response: AdminUserSchema },
+  {
+    method: 'patch',
+    path: '/users/{id}/status',
+    request: AdminUpdateUserStatusSchema,
+    response: AdminUserSchema,
+  },
+  {
+    method: 'patch',
+    path: '/users/{id}/password',
+    request: AdminResetPasswordSchema,
+    response: AdminUserSchema,
+  },
   {
     method: 'patch',
     path: '/users/{id}',
     request: UpdateUserRoleSchema,
-    response: UserSchema,
+    response: AdminUserSchema,
     status: 200,
   },
   {

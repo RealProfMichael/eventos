@@ -1,7 +1,11 @@
+import { czechValidation } from '@eventos/shared';
+import { z } from 'zod';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import './index.css';
+
+z.setErrorMap(czechValidation);
 
 async function enableMocks() {
   if (import.meta.env.VITE_USE_MOCKS !== 'true') return;

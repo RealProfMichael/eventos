@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RoleLabels, Roles, type Role, type User } from '@eventos/shared';
+import {
+  AdminCreateUserSchema,
+  NewPasswordSchema,
+  RoleLabels,
+  Roles,
+  type AdminUser,
+  type Role,
+} from '@eventos/shared';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/primitives';
+import { Card, Input } from '@/components/ui/primitives';
 import { usersApi } from '@/lib/users';
 
 export function AdminUserRoles({ account }: { account: string }) {
@@ -18,11 +25,12 @@ export function AdminUserRoles({ account }: { account: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">Uživatelé a role</h2>
         <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Skrýt uživatele' : 'Spravovat role'}
+          {open ? 'Skrýt uživatele' : 'Spravovat účty'}
         </Button>
       </div>
       {open && (
         <>
+          <NewAccount account={account} />
           {users.isPending && (
             <p role="status" className="mt-3 text-sm">
               Načítám uživatele…
@@ -49,7 +57,7 @@ export function AdminUserRoles({ account }: { account: string }) {
   );
 }
 
-function RoleRow({ user, account }: { user: User; account: string }) {
+function RoleRow({ user, account }: { user: AdminUser; account: string }) {
   const client = useQueryClient();
   const [selection, setSelection] = useState<Role>();
   const save = useMutation({
@@ -67,6 +75,7 @@ function RoleRow({ user, account }: { user: User; account: string }) {
       <div className="min-w-0">
         <p className="break-words font-medium">{user.name}</p>
         <p className="break-all text-sm text-slate-600">{user.email}</p>
+        {user.disabledAt && <p className="text-sm text-rose-800">Zneplatněný účet</p>}
       </div>
       {user.id === account ? (
         <p className="text-sm">{RoleLabels[user.role]} · Váš účet</p>
@@ -114,6 +123,163 @@ function RoleRow({ user, account }: { user: User; account: string }) {
           )}
         </form>
       )}
+      {user.id !== account && <AccountActions user={user} account={account} />}
     </li>
+  );
+}
+
+function NewAccount({ account }: { account: string }) {
+  const client = useQueryClient();
+  const [error, setError] = useState('');
+  const create = useMutation({
+    mutationFn: usersApi.create,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin-users', account] }),
+  });
+  return (
+    <details className="mt-4 rounded-lg border border-slate-200 p-3">
+      <summary className="cursor-pointer font-medium">Založit účet</summary>
+      <form
+        autoComplete="off"
+        noValidate
+        className="mt-3 grid gap-3 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const fields = new FormData(form);
+          const parsed = AdminCreateUserSchema.safeParse(Object.fromEntries(fields));
+          setError('');
+          create.reset();
+          if (!parsed.success) return setError(parsed.error.issues[0].message);
+          create.mutate(parsed.data, { onSuccess: () => form.reset() });
+        }}
+      >
+        <label className="text-sm">
+          Jméno
+          <Input name="name" required />
+        </label>
+        <label className="text-sm">
+          E-mail
+          <Input name="email" type="email" required />
+        </label>
+        <label className="text-sm">
+          Počáteční heslo
+          <Input type="password" name="password" required />
+        </label>
+        <label className="text-sm">
+          Role nového účtu
+          <select
+            name="role"
+            defaultValue="MEMBER"
+            className="block h-10 w-full rounded-lg border border-slate-300 px-2"
+          >
+            {Roles.map((role) => (
+              <option key={role} value={role}>
+                {RoleLabels[role]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" disabled={create.isPending}>
+          Vytvořit účet
+        </Button>
+        {(error || create.error) && (
+          <p role="alert" className="text-sm text-rose-800">
+            {error || create.error?.message}
+          </p>
+        )}
+        {create.isSuccess && (
+          <p role="status" className="text-sm">
+            Účet byl založen.
+          </p>
+        )}
+      </form>
+    </details>
+  );
+}
+
+function AccountActions({ user, account }: { user: AdminUser; account: string }) {
+  const client = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState('');
+  const changed = useMutation({
+    mutationFn: (input: { password: string } | { active: boolean }) =>
+      'password' in input
+        ? usersApi.resetPassword(user.id, input.password)
+        : usersApi.setActive(user.id, input.active),
+    onSuccess: async () => {
+      setConfirm(false);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-users', account] }),
+        client.invalidateQueries({ queryKey: ['audit'] }),
+      ]);
+    },
+  });
+  return (
+    <details className="sm:col-span-2">
+      <summary className="cursor-pointer text-sm text-brand-700">Správa účtu</summary>
+      <form
+        autoComplete="off"
+        noValidate
+        className="flex flex-wrap items-end gap-2 py-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const parsed = NewPasswordSchema.safeParse(new FormData(form).get('password'));
+          setError('');
+          changed.reset();
+          if (!parsed.success) return setError(parsed.error.issues[0].message);
+          changed.mutate({ password: parsed.data }, { onSuccess: () => form.reset() });
+        }}
+      >
+        <label className="text-sm">
+          Nové heslo pro {user.name}
+          <Input type="password" name="password" required />
+        </label>
+        <Button type="submit" size="sm" variant="outline" disabled={changed.isPending}>
+          Nastavit heslo
+        </Button>
+      </form>
+      {confirm ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p>Zneplatnit účet a ukončit jeho aktivní přihlášení?</p>
+          <Button
+            type="button"
+            size="sm"
+            disabled={changed.isPending}
+            onClick={() => changed.mutate({ active: false })}
+          >
+            Zneplatnit účet
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setConfirm(false)}>
+            Zpět
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={changed.isPending}
+          onClick={() => {
+            changed.reset();
+            setError('');
+            if (user.disabledAt) changed.mutate({ active: true });
+            else setConfirm(true);
+          }}
+        >
+          {user.disabledAt ? 'Obnovit přístup' : 'Zrušit přístup'}
+        </Button>
+      )}
+      {(error || changed.error) && (
+        <p role="alert" className="mt-2 text-sm text-rose-800">
+          {error || changed.error?.message}
+        </p>
+      )}
+      {changed.isSuccess && (
+        <p role="status" className="mt-2 text-sm">
+          {'password' in changed.variables ? 'Heslo bylo změněno.' : 'Přístup k účtu byl změněn.'}
+        </p>
+      )}
+    </details>
   );
 }

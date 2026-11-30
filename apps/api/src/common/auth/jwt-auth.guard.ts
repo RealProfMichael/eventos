@@ -25,19 +25,21 @@ export class JwtAuthGuard implements CanActivate {
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     if (!token) throw new UnauthorizedException('Chybí přihlašovací token');
 
-    let payload: { sub: string };
+    let payload: { sub: string; ver?: number };
     try {
-      payload = await this.jwt.verifyAsync<{ sub: string }>(token);
+      payload = await this.jwt.verifyAsync<{ sub: string; ver?: number }>(token);
     } catch {
       throw new UnauthorizedException('Neplatný nebo expirovaný token');
     }
     if (!payload.sub) throw new UnauthorizedException();
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, name: true, role: true },
+      select: { id: true, email: true, name: true, role: true, disabledAt: true, sessionVersion: true },
     });
-    if (!user) throw new UnauthorizedException();
-    req.user = user satisfies AuthUser;
+    if (!user || user.disabledAt || user.sessionVersion !== (payload.ver ?? 0))
+      throw new UnauthorizedException('Přihlášení už není platné.');
+    const { id, email, name, role } = user;
+    req.user = { id, email, name, role } satisfies AuthUser;
     return true;
   }
 }

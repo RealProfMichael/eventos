@@ -4,6 +4,7 @@
  */
 export * from './enums';
 export * from './schemas/common';
+export * from './schemas/czech-validation';
 export * from './schemas/auth';
 export * from './schemas/catalog';
 export * from './schemas/availability';

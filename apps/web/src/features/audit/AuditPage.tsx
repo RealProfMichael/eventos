@@ -22,6 +22,11 @@ const entities: Record<string, string> = {
   User: 'Uživatel',
 };
 const actions: Record<string, string> = {
+  account_created: 'Založení účtu',
+  account_disabled: 'Zneplatnění účtu',
+  account_reactivated: 'Obnovení účtu',
+  password_reset: 'Změna hesla administrátorem',
+  image_changed: 'Změna náhledového obrázku',
   created: 'Vytvořeno',
   updated: 'Upraveno',
   changed: 'Přesunuto nebo upraveno',

@@ -1,12 +1,15 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { UpdateUserRole, User } from '@eventos/shared';
+import type { AdminCreateUser, AdminUser, UpdateUserRole } from '@eventos/shared';
+import { Prisma } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+import { BCRYPT_ROUNDS } from '../auth/auth.service';
 import type { AuthUser } from '../../common/auth/decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { AuditService } from '../audit/audit.service';
 
 // Select only public DTO fields; never expose password hashes.
-const userSelect = { id: true, email: true, name: true, role: true } as const;
+const userSelect = { id: true, email: true, name: true, role: true, disabledAt: true } as const;
 
 @Injectable()
 export class UsersService {
@@ -15,17 +18,96 @@ export class UsersService {
     private readonly audit: AuditService,
   ) {}
 
-  list(): Promise<User[]> {
-    return this.prisma.user.findMany({ select: userSelect, orderBy: [{ email: 'asc' }, { id: 'asc' }] });
+  async list(): Promise<AdminUser[]> {
+    const rows = await this.prisma.user.findMany({
+      select: userSelect,
+      orderBy: [{ email: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toAdminUser);
   }
 
-  async updateRole(id: string, { role }: UpdateUserRole, actor: AuthUser): Promise<User> {
+  async create(input: AdminCreateUser, actor: AuthUser): Promise<AdminUser> {
+    const { password, ...inputFields } = input;
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    try {
+      return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        await this.assertAdmin(tx, actor);
+        const user = await tx.user.create({
+          data: { ...inputFields, email: input.email.toLowerCase(), passwordHash },
+          select: userSelect,
+        });
+        await this.audit.record(tx, actor, {
+          entityType: 'User',
+          entityId: user.id,
+          action: 'account_created',
+          changes: { role: { after: user.role } },
+        });
+        return toAdminUser(user);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Účet s tímto e-mailem už existuje.');
+      throw error;
+    }
+  }
+
+  async setActive(id: string, active: boolean, actor: AuthUser): Promise<AdminUser> {
     return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
-      const admin = await tx.user.findUnique({ where: { id: actor.id }, select: { role: true } });
-      if (admin?.role !== 'ADMIN') throw new ForbiddenException('Spravovat role může pouze administrátor.');
-      const before = await tx.user.findUnique({ where: { id }, select: userSelect });
-      if (!before) throw new NotFoundException('Uživatel nenalezen');
-      if (before.role === role) return before;
+      await this.assertAdmin(tx, actor);
+      this.assertOtherAccount(id, actor);
+      const current = await this.find(tx, id);
+      if (active === !current.disabledAt) return toAdminUser(current);
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          disabledAt: active ? null : new Date(),
+          sessionVersion: { increment: 1 },
+          passwordResetHash: null,
+          passwordResetExpiresAt: null,
+        },
+        select: userSelect,
+      });
+      await this.audit.record(tx, actor, {
+        entityType: 'User',
+        entityId: id,
+        action: active ? 'account_reactivated' : 'account_disabled',
+        changes: { active: { before: !active, after: active } },
+      });
+      return toAdminUser(user);
+    });
+  }
+
+  async resetPassword(id: string, password: string, actor: AuthUser): Promise<AdminUser> {
+    this.assertOtherAccount(id, actor);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+      await this.assertAdmin(tx, actor);
+      await this.find(tx, id);
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          passwordHash,
+          sessionVersion: { increment: 1 },
+          passwordResetHash: null,
+          passwordResetExpiresAt: null,
+        },
+        select: userSelect,
+      });
+      await this.audit.record(tx, actor, {
+        entityType: 'User',
+        entityId: id,
+        action: 'password_reset',
+        changes: {},
+      });
+      return toAdminUser(user);
+    });
+  }
+
+  async updateRole(id: string, { role }: UpdateUserRole, actor: AuthUser): Promise<AdminUser> {
+    return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+      await this.assertAdmin(tx, actor);
+      const before = await this.find(tx, id);
+      if (before.role === role) return toAdminUser(before);
       if (actor.id === id) throw new ConflictException('Roli vlastního účtu může změnit jiný administrátor.');
       const updated = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await this.audit.record(tx, actor, {
@@ -34,7 +116,32 @@ export class UsersService {
         action: 'role_changed',
         changes: { role: { before: before.role, after: role } },
       });
-      return updated;
+      return toAdminUser(updated);
     });
   }
+
+  private async assertAdmin(tx: Prisma.TransactionClient, actor: AuthUser) {
+    const admin = await tx.user.findUnique({
+      where: { id: actor.id },
+      select: { role: true, disabledAt: true },
+    });
+    if (admin?.role !== 'ADMIN' || admin.disabledAt)
+      throw new ForbiddenException('Účty může spravovat pouze aktivní administrátor.');
+  }
+
+  private async find(tx: Prisma.TransactionClient, id: string) {
+    const user = await tx.user.findUnique({ where: { id }, select: userSelect });
+    if (!user) throw new NotFoundException('Uživatel nenalezen.');
+    return user;
+  }
+
+  private assertOtherAccount(id: string, actor: AuthUser) {
+    if (id === actor.id)
+      throw new ConflictException('Tuto operaci na vašem účtu musí provést jiný administrátor.');
+  }
+}
+
+function toAdminUser(user: Prisma.UserGetPayload<{ select: typeof userSelect }>): AdminUser {
+  const { disabledAt, ...dto } = user;
+  return { ...dto, disabledAt: disabledAt?.toISOString() ?? null };
 }

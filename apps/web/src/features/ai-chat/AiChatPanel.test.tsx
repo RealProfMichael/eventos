@@ -89,7 +89,7 @@ describe('AI chat panel', () => {
     await screen.findByText('<img src=x onerror=alert(1)>');
     expect(container.querySelector('img')).toBeNull();
     fireEvent.click(screen.getByText('Přehled budov'));
-    expect(screen.getByText('J · Budova J')).toBeTruthy();
+    expect(screen.getByText('J – Fakulta informatiky a managementu')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Asistent odpovídá…')).toBeNull());
   });
 

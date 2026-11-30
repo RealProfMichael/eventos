@@ -4,6 +4,9 @@ import {
   CreateEventSchema,
   DashboardSchema,
   EventDetailSchema,
+  EVENT_IMAGE_MAX_BYTES,
+  EventImageTypeSchema,
+  type EventImage,
   EventQuerySchema,
   EventSchema,
   UpdateEventSchema,
@@ -12,16 +15,18 @@ import {
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
 import { unauthorized } from './auth';
-import { mockUser, rooms } from './data';
+import { mockUser, rooms, users } from './data';
 import { mockEvents as events, mockEventRoomBlocks, type StoredEvent } from './event-data';
 import { mockOccupancy } from './occupancy';
 import { mockNotifications, mockNotificationRequests, mockDomainNotification } from './notification-data';
 import { mockAuditLogs, recordMockAudit } from './audit-data';
 
 let sequence = 1;
+const covers = new Map<string, EventImage>();
 
 export function resetMockEvents() {
   sequence = 1;
+  covers.clear();
   events.splice(0, events.length);
   mockEventRoomBlocks.length = 0;
   mockNotifications.length = 0;
@@ -95,10 +100,18 @@ function checkEvent(event: StoredEvent, expected = event.expectedAttendees, limi
   return null;
 }
 
+function eventDto(event: StoredEvent) {
+  return EventSchema.parse({
+    ...event,
+    organizerName: users.find((user) => user.id === event.organizerId)?.name,
+    hasImage: covers.has(event.id),
+  });
+}
+
 function detail(event: StoredEvent, user: User) {
   const participants = event.registrations.filter((item) => item.userId !== event.organizerId);
   return EventDetailSchema.parse({
-    ...EventSchema.parse(event),
+    ...eventDto(event),
     reservations: event.reservations.map((reservation) => ({
       ...reservation,
       note: canManage(user, event) ? reservation.note : null,
@@ -135,7 +148,7 @@ export const eventHandlers = [
           })
           .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
           .slice(0, 50)
-          .map((event) => EventSchema.parse(event)),
+          .map((event) => eventDto(event)),
         reservations: events
           .flatMap((event) => event.reservations)
           .filter(
@@ -220,7 +233,7 @@ export const eventHandlers = [
     const start = (parsed.data.page - 1) * parsed.data.pageSize;
     return json(
       {
-        items: visible.slice(start, start + parsed.data.pageSize).map((event) => EventSchema.parse(event)),
+        items: visible.slice(start, start + parsed.data.pageSize).map((event) => eventDto(event)),
         total: visible.length,
         page: parsed.data.page,
         pageSize: parsed.data.pageSize,
@@ -251,8 +264,8 @@ export const eventHandlers = [
       registrations: [],
     };
     events.push(event);
-    recordMockAudit(user, 'Event', event.id, 'created', { after: EventSchema.parse(event) });
-    return json(EventSchema.parse(event), 201);
+    recordMockAudit(user, 'Event', event.id, 'created', { after: eventDto(event) });
+    return json(eventDto(event), 201);
   }),
   http.post('*/api/events/:id/publish', ({ request, params }) => {
     const user = requireUser(request);
@@ -274,7 +287,7 @@ export const eventHandlers = [
     event.registrationOpen = true;
     mockDomainNotification(event, 'event.updated', 'Akce změněna');
     event.updatedAt = new Date().toISOString();
-    return json(EventSchema.parse(event), 201);
+    return json(eventDto(event), 201);
   }),
   http.post('*/api/events/:id/cancel', ({ request, params }) => {
     const user = requireUser(request);
@@ -307,7 +320,42 @@ export const eventHandlers = [
         registration.status = 'CANCELLED';
       }
     }
-    return json(EventSchema.parse(event), 201);
+    return json(eventDto(event), 201);
+  }),
+  http.get('*/api/events/:id/image', ({ request, params }) => {
+    const user = requireUser(request);
+    if (!user) return unauthorized();
+    const event = events.find((item) => item.id === params.id);
+    const image = event && canSee(user, event) ? covers.get(event.id) : undefined;
+    return image ? json(image, 200) : missing();
+  }),
+  http.post('*/api/events/:id/image', async ({ request, params }) => {
+    const user = requireUser(request);
+    if (!user) return unauthorized();
+    const event = events.find((item) => item.id === params.id);
+    if (!event || !canSee(user, event)) return missing();
+    if (!canManage(user, event)) return forbidden();
+    if (event.status === 'CANCELLED' || event.status === 'COMPLETED')
+      return conflict('Tuto akci nelze měnit.');
+    const image = (await request.formData().catch(() => null))?.get('image');
+    if (!(image instanceof Blob) || !image.size || image.size > EVENT_IMAGE_MAX_BYTES) return invalid();
+    const type = EventImageTypeSchema.safeParse(image.type);
+    if (!type.success) return invalid();
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    const base64 = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+    covers.set(event.id, { contentType: type.data, base64 });
+    return json(eventDto(event), 201);
+  }),
+  http.delete('*/api/events/:id/image', ({ request, params }) => {
+    const user = requireUser(request);
+    if (!user) return unauthorized();
+    const event = events.find((item) => item.id === params.id);
+    if (!event || !canSee(user, event)) return missing();
+    if (!canManage(user, event)) return forbidden();
+    if (event.status === 'CANCELLED' || event.status === 'COMPLETED')
+      return conflict('Tuto akci nelze měnit.');
+    covers.delete(event.id);
+    return json(eventDto(event), 200);
   }),
   http.get('*/api/events/:id', ({ request, params }) => {
     const user = requireUser(request);
@@ -341,7 +389,7 @@ export const eventHandlers = [
     const changed = Object.entries(parsed.data).some(
       ([key, value]) => value !== event[key as keyof StoredEvent],
     );
-    if (!changed) return json(EventSchema.parse(event), 200);
+    if (!changed) return json(eventDto(event), 200);
     const changes = Object.fromEntries(
       Object.entries(parsed.data)
         .filter(([key, value]) => value !== event[key as keyof StoredEvent])
@@ -350,6 +398,6 @@ export const eventHandlers = [
     Object.assign(event, parsed.data, { updatedAt: new Date().toISOString() });
     mockDomainNotification(event, 'event.updated', 'Akce změněna');
     recordMockAudit(user, 'Event', event.id, 'updated', changes);
-    return json(EventSchema.parse(event), 200);
+    return json(eventDto(event), 200);
   }),
 ];

@@ -19,6 +19,7 @@ import {
   type DomainEventPayloads,
   type Event,
   type EventDetail,
+  type EventImageType,
   type EventQuery,
   type Registration,
   type Reservation,
@@ -33,12 +34,19 @@ import { AuditService, type AuditActor } from '../audit/audit.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { persistDomainNotifications } from '../notifications/notification-writer';
 
+const eventPresentation = {
+  organizer: { select: { name: true } },
+  image: { select: { eventId: true } },
+} satisfies Prisma.EventInclude;
+
 const eventInclude = {
+  ...eventPresentation,
   reservations: true,
   registrations: true,
 } satisfies Prisma.EventInclude;
 
-type LoadedEvent = EventRow & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
+type PresentedEvent = EventRow & Partial<Prisma.EventGetPayload<{ include: typeof eventPresentation }>>;
+type LoadedEvent = PresentedEvent & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
 
 type PendingDomainEvent = {
   [Name in DomainEventName]: { name: Name; payload: DomainEventPayloads[Name] };
@@ -94,6 +102,7 @@ export class EventsService {
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
+        include: eventPresentation,
       }),
       this.prisma.event.count({ where }),
     ]);
@@ -130,6 +139,46 @@ export class EventsService {
     return toEventDetail(event, user);
   }
 
+  async getImage(id: string, user: AuthUser) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        this.ensureReadable(await this.load(tx, id), user);
+        const image = await tx.eventImage.findUnique({ where: { eventId: id } });
+        if (!image) throw new NotFoundException('Náhledový obrázek nenalezen.');
+        return { contentType: image.contentType, base64: Buffer.from(image.content).toString('base64') };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  async setImage(id: string, user: AuthUser, image?: { contentType: EventImageType; content: Buffer }) {
+    return this.withEventLock(id, user, async (tx, event) => {
+      this.assertMutable(event);
+      if (image) {
+        const data = { contentType: image.contentType, content: Uint8Array.from(image.content) };
+        await tx.eventImage.upsert({
+          where: { eventId: id },
+          create: { eventId: id, ...data },
+          update: data,
+        });
+      } else if (!(await tx.eventImage.deleteMany({ where: { eventId: id } })).count) {
+        return { event: toEventDto(event), messages: [] };
+      }
+      const updated = await tx.event.update({
+        where: { id },
+        data: { updatedAt: new Date() },
+        include: eventPresentation,
+      });
+      await this.audit.record(tx, user, {
+        entityType: 'Event',
+        entityId: id,
+        action: 'image_changed',
+        changes: { hasImage: { before: !!event.image, after: !!image } },
+      });
+      return { event: toEventDto(updated), messages: [] };
+    });
+  }
+
   async create(input: CreateEvent, user: AuthUser): Promise<Event> {
     return this.prisma.$transaction((tx) => this.createInTransaction(tx, input, user));
   }
@@ -152,6 +201,7 @@ export class EventsService {
         capacityLimit: input.capacityLimit ?? null,
         registrationOpen: input.registrationOpen,
       },
+      include: eventPresentation,
     });
     const dto = toEventDto(event);
     await this.audit.record(tx, actor, {
@@ -191,7 +241,7 @@ export class EventsService {
         data.registrationOpen = input.registrationOpen;
       }
       if (Object.keys(data).length === 0) return { event: toEventDto(event), messages: [] };
-      const saved = await tx.event.update({ where: { id: event.id }, data });
+      const saved = await tx.event.update({ where: { id: event.id }, data, include: eventPresentation });
       const before = toEventDto(event);
       const after = toEventDto(saved);
       await this.audit.record(tx, user, {
@@ -216,6 +266,7 @@ export class EventsService {
       const saved = await tx.event.update({
         where: { id: event.id },
         data: { status: 'PUBLISHED', registrationOpen: true },
+        include: eventPresentation,
       });
       const before = toEventDto(event);
       const after = toEventDto(saved);
@@ -256,6 +307,7 @@ export class EventsService {
       const saved = await tx.event.update({
         where: { id: event.id },
         data: { status: 'CANCELLED', registrationOpen: false },
+        include: eventPresentation,
       });
       const actor = this.actor(user);
       const before = toEventDto(event);
@@ -331,6 +383,7 @@ export class EventsService {
         },
         orderBy: { updatedAt: 'desc' },
         take: 50,
+        include: eventPresentation,
       }),
       this.prisma.reservation.findMany({
         where: { requestedById: user.id, status: { in: ['PENDING', 'CONFIRMED'] }, endsAt: { gt: now } },
@@ -512,12 +565,13 @@ function fieldChanges(before: Event, after: Event) {
   return changes;
 }
 
-function toEventDto(event: EventRow): Event {
+function toEventDto(event: PresentedEvent): Event {
   return {
     id: event.id,
     title: event.title,
     description: event.description,
     organizerId: event.organizerId,
+    ...(event.organizer ? { organizerName: event.organizer.name, hasImage: !!event.image } : {}),
     status: event.status,
     visibility: event.visibility,
     expectedAttendees: event.expectedAttendees,

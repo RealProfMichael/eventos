@@ -33,6 +33,8 @@ export function NotifyParticipants({ eventId }: { eventId: string }) {
         <label className="block text-sm">
           Text zprávy
           <textarea
+            autoComplete="off"
+            spellCheck={false}
             value={message}
             onChange={(event) => setMessage(event.currentTarget.value)}
             disabled={send.isPending}

@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api, tokenStorage } from '@/lib/api';
+import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { useAuth } from '@/lib/auth';
 import { CoverageNotice } from '@/features/search/CoverageNotice';
 import { OccupancyTimeline } from '@/features/search/OccupancyTimeline';
@@ -128,6 +129,11 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
   const buildings = useQuery({
     queryKey: ['buildings'],
     queryFn: async () => BuildingSchema.array().parse(await api.get('/buildings')),
+    enabled: step === 2,
+  });
+  const roomCatalog = useQuery({
+    queryKey: ['rooms', 'all'],
+    queryFn: async () => RoomSchema.array().parse(await api.get('/rooms')),
     enabled: step === 2,
   });
   const search = useQuery({
@@ -423,6 +429,8 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   <textarea
                     id="event-description"
                     {...register('description')}
+                    autoComplete="off"
+                    spellCheck={false}
                     rows={4}
                     maxLength={5000}
                     className="w-full rounded-lg border border-slate-300 p-3 text-sm"
@@ -524,9 +532,9 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   >
                     <option value="">Všechny budovy</option>
-                    {buildings.data?.map((item) => (
+                    {orderBuildings(buildings.data ?? [], roomCatalog.data).map((item) => (
                       <option key={item.id} value={item.code}>
-                        {item.code} – {item.name}
+                        {buildingLabel(item)}
                       </option>
                     ))}
                   </select>

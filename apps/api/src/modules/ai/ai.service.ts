@@ -7,6 +7,7 @@ import { AiDraftActions } from './ai-draft-actions';
 import { AI_RUNTIME, type AiRuntime } from './ai.config';
 import { AiConversations } from './ai-conversations';
 import { connectHttpReadTools } from './mcp-http-tools';
+import { LocalPlanning, planLocalQuery } from './local-planning';
 
 type ConversationHandle = ReturnType<AiConversations['acquire']>;
 
@@ -17,14 +18,16 @@ export class AiService implements OnModuleDestroy {
     @Inject(AI_RUNTIME) private readonly runtime: AiRuntime,
     private readonly conversations: AiConversations,
     private readonly drafts: AiDraftActions,
+    private readonly localPlanning: LocalPlanning,
   ) {}
 
   prepare(userId: string, body: AiChatRequest): ConversationHandle {
-    if (!this.runtime.configured)
-      throw new ServiceUnavailableException(
-        'AI není nakonfigurovaná. Doplňte klíč providera v backend .env.',
-      );
-    return this.conversations.acquire(userId, body.conversationId, this.runtime.config.maxConcurrent);
+    const handle = this.conversations.acquire(userId, body.conversationId, this.runtime.config.maxConcurrent);
+    if (!this.runtime.configured && !planLocalQuery(body.message, handle.history, new Date())) {
+      handle.release();
+      throw new ServiceUnavailableException('Pro tento dotaz je potřeba nastavený klíč Gemini.');
+    }
+    return handle;
   }
 
   async chat(
@@ -45,6 +48,17 @@ export class AiService implements OnModuleDestroy {
     let mcp: Awaited<ReturnType<typeof connectHttpReadTools>> | undefined;
     try {
       abort.throwIfAborted();
+      const intent = planLocalQuery(body.message, handle.history, new Date());
+      if (intent) {
+        const answer = await this.localPlanning.answer(intent, user);
+        await emit({ type: 'text', delta: answer }, abort);
+        handle.release({
+          message: body.message,
+          // Keep the conversational intent, not potentially private calendar results.
+          answer: 'Použil jsem místní kalendář nebo rozvrh EventOS. Aktuální stav znovu ověř v EventOS.',
+        });
+        return;
+      }
       mcp = await connectHttpReadTools(this.runtime.config.mcpUrl, token, abort);
       const allowDraftProposal = this.drafts.enabled && canOrganize(user);
       const readTools = mcp.tools;
@@ -100,6 +114,7 @@ export class AiService implements OnModuleDestroy {
         history: handle.history,
         now: new Date(),
         systemSuffix:
+          '\nEventOS rozlišuje výuku z STAG, rezervace místností a univerzitní akce. Akce patří do kalendáře EventOS, jejich seznam se nezjišťuje z náhodné učebny. Kód jako J30 znamená budova J a místnost J30. Pro nástroj rozvrhu použij ID z katalogu, nikoli kód místnosti. Když room search nic nenajde, pojmenuj to a nevydávej jinou místnost za požadovanou. Ruční cesta je Najít místnost → Vybrat a pokračovat → založit akci → po potvrzení prostoru zveřejnit.' +
           '\nPro převod upřesněného místního termínu použij resolve_local_time; jeho startsAt/endsAt potom předej do nástroje dostupnosti. Historie rozhovoru není aktuální důkaz volného termínu; dostupnost vždy znovu ověř nástrojem.' +
           (allowDraftProposal
             ? '\nJediná možnost pro koncept je propose_event_draft: na výslovnou žádost a se zadaným názvem a počtem účastníků předlož návrh, který nic nezveřejní, nezarezervuje ani nevytvoří. Sděl, že uživatel musí potvrdit v kartě.'

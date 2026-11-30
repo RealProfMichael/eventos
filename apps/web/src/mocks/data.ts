@@ -1,6 +1,6 @@
-import type { Building, Room, User } from '@eventos/shared';
+import type { AdminUser, Building, Room } from '@eventos/shared';
 
-export const users: User[] = [
+export const users: AdminUser[] = [
   { id: 'admin', email: 'admin@eventos.local', name: 'Adéla Adminová', role: 'ADMIN' },
   { id: 'manager', email: 'spravce@eventos.local', name: 'Stanislav Správce', role: 'SPACE_MANAGER' },
   { id: 'organizer', email: 'organizator@eventos.local', name: 'Olga Organizátorová', role: 'ORGANIZER' },
@@ -45,7 +45,15 @@ export const rooms = [
   room('r3', 'J3', 60, ['projektor']),
   room('r4', 'A1', 60, [], buildings[1]),
 ];
+const sessionVersions = new Map<string, number>();
+export function mockToken(id: string) {
+  const version = sessionVersions.get(id);
+  return version ? `mock.${id}.${version}` : `mock.${id}`;
+}
+export function expireMockSessions(id: string) {
+  sessionVersions.set(id, (sessionVersions.get(id) ?? 0) + 1);
+}
 export function mockUser(request: Request) {
-  const id = request.headers.get('authorization')?.replace('Bearer mock.', '');
-  return users.find((user) => user.id === id);
+  const token = request.headers.get('authorization');
+  return users.find((user) => !user.disabledAt && token === `Bearer ${mockToken(user.id)}`);
 }

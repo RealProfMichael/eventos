@@ -40,11 +40,11 @@ export function PasswordPage() {
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           <label className="block text-sm">
             Současné heslo
-            <Input name="currentPassword" type="password" autoComplete="current-password" required />
+            <Input name="currentPassword" type="password" required />
           </label>
           <label className="block text-sm">
             Nové heslo
-            <Input name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+            <Input name="newPassword" type="password" minLength={8} required />
           </label>
           <Button type="submit" disabled={busy}>
             Uložit heslo

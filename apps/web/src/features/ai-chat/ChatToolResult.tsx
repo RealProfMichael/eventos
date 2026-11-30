@@ -1,3 +1,4 @@
+import { buildingLabel } from '@/lib/buildings';
 import { z } from 'zod';
 import { Link } from 'react-router';
 import {
@@ -67,9 +68,7 @@ function Result({ name, result }: ChatToolResult) {
         <ul className="space-y-2">
           {parsed.data.slice(0, 20).map((building) => (
             <li key={building.id}>
-              <p className="font-medium">
-                {building.code} · {building.name}
-              </p>
+              <p className="font-medium">{buildingLabel(building)}</p>
               {building.address && <p className="text-xs text-slate-600">{building.address}</p>}
             </li>
           ))}

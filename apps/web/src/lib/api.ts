@@ -38,14 +38,15 @@ async function request<T>(
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
   }
   const token = tokenStorage.get();
+  const isForm = body instanceof FormData;
   const res = await fetch(url, {
     method,
     headers: {
       ...headers,
-      'Content-Type': 'application/json',
+      ...(!isForm ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
   let data;
@@ -62,7 +63,11 @@ async function request<T>(
       !['/auth/login', '/auth/register'].includes(path)
     )
       window.dispatchEvent(new Event('eventos:unauthorized'));
-    throw new ApiError(res.status, data?.message ?? res.statusText, data?.details);
+    throw new ApiError(
+      res.status,
+      res.status === 413 ? 'Soubor je příliš velký.' : (data?.message ?? 'Požadavek se nepodařilo vyřídit.'),
+      data?.details,
+    );
   }
   return data as T;
 }

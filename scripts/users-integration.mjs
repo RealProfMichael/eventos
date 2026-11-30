@@ -33,7 +33,7 @@ export async function verifyUsers({ prisma, request, shared }) {
     assert.equal(list.status, 200);
     list.data.forEach((user) => {
       shared.UserSchema.parse(user);
-      assert.deepEqual(Object.keys(user).sort(), ['email', 'id', 'name', 'role']);
+      assert.deepEqual(Object.keys(user).sort(), ['disabledAt', 'email', 'id', 'name', 'role']);
     });
     assert(list.data.some((user) => user.id === target.id));
     for (const body of [{}, { role: 'INVALID' }, { role: null }, { role: 1 }]) {
@@ -44,7 +44,13 @@ export async function verifyUsers({ prisma, request, shared }) {
     for (const role of shared.Roles) {
       const result = await patch(target.id, { role, name: 'Ignored', passwordHash: 'Ignored' });
       assert.equal(result.status, 200);
-      assert.deepEqual(result.data, { id: target.id, email: target.email, name: target.name, role });
+      assert.deepEqual(result.data, {
+        id: target.id,
+        email: target.email,
+        name: target.name,
+        role,
+        disabledAt: null,
+      });
       const stored = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
       assert.equal(stored.role, role);
       assert.equal(stored.passwordHash, target.passwordHash);

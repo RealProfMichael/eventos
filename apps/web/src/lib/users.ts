@@ -1,10 +1,15 @@
-import { UpdateUserRoleSchema, UserSchema, type UpdateUserRole } from '@eventos/shared';
+import { AdminUserSchema, type AdminCreateUser, type UpdateUserRole } from '@eventos/shared';
 import { api } from './api';
 
+const userPath = (id: string) => `/users/${encodeURIComponent(id)}`;
+
 export const usersApi = {
-  list: async () => UserSchema.array().parse(await api.get<unknown>('/users')),
+  list: async () => AdminUserSchema.array().parse(await api.get('/users')),
   updateRole: async (id: string, body: UpdateUserRole) =>
-    UserSchema.parse(
-      await api.patch<unknown>(`/users/${encodeURIComponent(id)}`, UpdateUserRoleSchema.parse(body)),
-    ),
+    AdminUserSchema.parse(await api.patch(userPath(id), body)),
+  create: async (body: AdminCreateUser) => AdminUserSchema.parse(await api.post('/users', body)),
+  resetPassword: async (id: string, newPassword: string) =>
+    AdminUserSchema.parse(await api.patch(`${userPath(id)}/password`, { newPassword })),
+  setActive: async (id: string, active: boolean) =>
+    AdminUserSchema.parse(await api.patch(`${userPath(id)}/status`, { active })),
 };

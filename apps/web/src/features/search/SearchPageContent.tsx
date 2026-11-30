@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
+import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { defaultSearchWindow, searchFromForm } from './search-time';
 import { SearchResultCard } from './SearchResultCard';
 
@@ -32,7 +33,6 @@ export function SearchPageContent() {
       AvailabilityResponseSchema.parse(await api.post('/availability/search', input)),
   });
   const roomTypes = [...new Set(rooms.data?.map((room) => room.type) ?? [])].sort();
-  const features = [...new Set(rooms.data?.flatMap((room) => room.features) ?? [])].sort();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setInputError(null);
@@ -109,9 +109,9 @@ export function SearchPageContent() {
               className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
             >
               <option value="">Všechny budovy</option>
-              {buildings.data?.map((building) => (
+              {orderBuildings(buildings.data ?? [], rooms.data).map((building) => (
                 <option key={building.id} value={building.code}>
-                  {building.code} – {building.name}
+                  {buildingLabel(building)}
                 </option>
               ))}
             </select>
@@ -135,20 +135,7 @@ export function SearchPageContent() {
             <label htmlFor="search-features" className="mb-1 block text-sm font-medium">
               Požadované vybavení · oddělte čárkou
             </label>
-            <Input
-              id="search-features"
-              name="features"
-              list="known-features"
-              placeholder="např. PC, projektor"
-            />
-            <datalist id="known-features">
-              {features.map((feature) => (
-                <option key={feature} value={feature} />
-              ))}
-            </datalist>
-            {features.length > 0 && (
-              <p className="mt-1 text-xs text-slate-500">V katalogu: {features.join(', ')}</p>
-            )}
+            <Input id="search-features" name="features" placeholder="např. PC, projektor" />
           </div>
           <div className="flex items-end">
             <Button type="submit" disabled={search.isPending} className="w-full">

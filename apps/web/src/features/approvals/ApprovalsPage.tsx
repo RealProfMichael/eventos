@@ -169,6 +169,8 @@ function DecisionForm({
       <label className="block text-sm font-medium">
         Důvod rozhodnutí
         <textarea
+          autoComplete="off"
+          spellCheck={false}
           value={reason}
           rows={2}
           maxLength={1000}

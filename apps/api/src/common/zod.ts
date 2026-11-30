@@ -1,3 +1,4 @@
+import { czechValidation } from '@eventos/shared';
 import { BadRequestException, NotImplementedException, PipeTransform } from '@nestjs/common';
 import type { ZodTypeAny, z } from 'zod';
 
@@ -9,7 +10,7 @@ export class ZodValidationPipe<T extends ZodTypeAny> implements PipeTransform<un
   constructor(private readonly schema: T) {}
 
   transform(value: unknown): z.infer<T> {
-    const result = this.schema.safeParse(value);
+    const result = this.schema.safeParse(value, { errorMap: czechValidation });
     if (!result.success) {
       throw new BadRequestException({
         statusCode: 400,
