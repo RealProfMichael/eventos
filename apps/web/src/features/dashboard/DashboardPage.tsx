@@ -6,7 +6,7 @@ import {
   type Registration,
   type Reservation,
 } from '@eventos/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -82,15 +82,26 @@ export function DashboardPage() {
   const { user } = useAuth();
   const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/me/dashboard') });
   const data = dashboard.data;
-  // Názvy cizích akcí (přihlášky) dashboard nevrací, doplníme je ze seznamu; bez nich zůstane obecný popisek.
-  const events = useQuery({
-    queryKey: ['events', 'titles'],
-    queryFn: () => api.get<{ items: Event[] }>('/events', { pageSize: 200 }),
-    enabled: !!data?.registrations.length,
+  // Dashboard vrací celé jen moje nadcházející akce. Názvy ostatních (přihlášky, rezervace minulých akcí)
+  // dotáhneme cíleně přes detail, jen pro chybějící ID. Když detail selže (např. 404), zůstane popisek „Akce“.
+  const known = new Map((data?.events ?? []).map((event) => [event.id, event.title]));
+  const missingIds = [
+    ...new Set(
+      [...(data?.reservations ?? []), ...(data?.registrations ?? [])]
+        .map((item) => item.eventId)
+        .filter((id) => !known.has(id)),
+    ),
+  ];
+  const details = useQueries({
+    queries: missingIds.map((id) => ({
+      queryKey: ['events', 'detail', id],
+      queryFn: () => api.get<Event>(`/events/${id}`),
+      retry: false,
+      staleTime: 60_000,
+    })),
   });
-  const titles = new Map(
-    [...(events.data?.items ?? []), ...(data?.events ?? [])].map((event) => [event.id, event.title]),
-  );
+  const titles = new Map(known);
+  for (const detail of details) if (detail.data) titles.set(detail.data.id, detail.data.title);
   const eventTitle = (eventId: string) => titles.get(eventId) ?? 'Akce';
 
   return (

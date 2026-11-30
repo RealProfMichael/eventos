@@ -40,8 +40,8 @@ describe('DashboardPage', () => {
   it('zobrazí akce, rezervace, přihlášky a nepřečtené notifikace', async () => {
     get.mockImplementation((path: string) =>
       Promise.resolve(
-        path === '/events'
-          ? { items: [{ id: 'e2', title: 'Cizí přednáška' }] }
+        path === '/events/e2'
+          ? { id: 'e2', title: 'Cizí přednáška' }
           : {
               events: [event],
               reservations: [reservation],
@@ -58,6 +58,46 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Čeká na schválení')).toBeTruthy();
     expect(await screen.findByText('Cizí přednáška')).toBeTruthy();
     expect(screen.getByText('Na čekací listině')).toBeTruthy();
+    // Vlastní akce už v přehledu je, detail se načítá jen pro chybějící ID.
+    expect(get).not.toHaveBeenCalledWith('/events/e1');
+    expect(get).not.toHaveBeenCalledWith('/events', expect.anything());
+  });
+
+  it('dotáhne název akce, která by v prvních 200 záznamech seznamu nebyla', async () => {
+    get.mockImplementation((path: string) =>
+      path === '/events/e999'
+        ? Promise.resolve({ id: 'e999', title: 'Akce z konce katalogu' })
+        : path === '/me/dashboard'
+          ? Promise.resolve({
+              events: [],
+              reservations: [],
+              registrations: [
+                { id: 'g9', eventId: 'e999', status: 'REGISTERED', createdAt: '2026-11-20T10:00:00.000Z' },
+              ],
+              unreadNotifications: 0,
+            })
+          : Promise.reject(new Error(`unexpected ${path}`)),
+    );
+    show();
+    expect(await screen.findByText('Akce z konce katalogu')).toBeTruthy();
+  });
+
+  it('při selhání detailu ponechá obecný popisek', async () => {
+    get.mockImplementation((path: string) =>
+      path === '/me/dashboard'
+        ? Promise.resolve({
+            events: [],
+            reservations: [],
+            registrations: [
+              { id: 'g1', eventId: 'gone', status: 'REGISTERED', createdAt: '2026-11-20T10:00:00.000Z' },
+            ],
+            unreadNotifications: 0,
+          })
+        : Promise.reject(new Error('404')),
+    );
+    show();
+    expect(await screen.findByText('Akce')).toBeTruthy();
+    expect(screen.getByText('Přihlášen')).toBeTruthy();
   });
 
   it('prázdný přehled ukáže prázdný stav', async () => {
