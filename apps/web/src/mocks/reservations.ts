@@ -1,6 +1,14 @@
 import { http, HttpResponse } from 'msw';
 import {
+  ALTERNATIVE_LIMITS,
+  ChangeReservationSchema,
   CreateReservationSchema,
+  ReservationAlternativeSchema,
+  TimeRangeSchema,
+  compareAvailability,
+  rankAvailability,
+  sameRoomSearchWindow,
+  sameRoomSlots,
   ReservationQuerySchema,
   ReservationSchema,
   evaluateConflicts,
@@ -102,5 +110,134 @@ export const reservationHandlers = [
       event.updatedAt = new Date().toISOString();
     }
     return HttpResponse.json(ReservationSchema.parse(reservation), { status: 201 });
+  }),
+  // B-21: změna rezervace a alternativy se stejnými pravidly jako API (viz docs/RESERVATIONS.md).
+  http.patch('*/api/reservations/:id', async ({ request, params }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    if (!canOrganize(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
+    const parsed = ChangeReservationSchema.safeParse(await request.json().catch(() => undefined));
+    if (!parsed.success) return error(400, 'Neplatný vstup', parsed.error.flatten());
+    const body = parsed.data;
+    const reservation = reservations().find((row) => row.id === params.id);
+    const event = mockEvents.find((item) => item.id === reservation?.eventId);
+    if (!reservation || !event || (user.role !== 'ADMIN' && event.organizerId !== user.id))
+      return error(404, 'Rezervace nenalezena.');
+    if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
+    if (reservation.status !== 'PENDING' && reservation.status !== 'CONFIRMED')
+      return error(409, 'Změnit lze jen čekající nebo potvrzenou rezervaci.');
+    if (Date.parse(reservation.startsAt) <= Date.now())
+      return error(409, 'Probíhající nebo minulou rezervaci nelze měnit.');
+    const interval = TimeRangeSchema.safeParse({
+      startsAt: body.startsAt ?? reservation.startsAt,
+      endsAt: body.endsAt ?? reservation.endsAt,
+    });
+    if (!interval.success) return error(400, 'Neplatný vstup', interval.error.flatten());
+    const startsAt = new Date(interval.data.startsAt).toISOString(),
+      endsAt = new Date(interval.data.endsAt).toISOString(),
+      roomId = body.roomId ?? reservation.roomId;
+    const moved =
+      roomId !== reservation.roomId || startsAt !== reservation.startsAt || endsAt !== reservation.endsAt;
+    const noteChanged = body.note !== undefined && body.note !== reservation.note;
+    if (moved) {
+      if (Date.parse(startsAt) <= Date.now())
+        return error(409, 'Rezervaci lze přesunout jen na budoucí termín.');
+      const room = rooms.find((item) => item.id === roomId);
+      if (!room) return error(404, 'Místnost nenalezena.');
+      const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
+      const occupancy = mockOccupancy(room.id, startsAt, endsAt, reservation.id);
+      const checked = evaluateConflicts(room, occupancy.coverage, occupancy.items, {
+        roomId,
+        startsAt,
+        endsAt,
+        expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered),
+      });
+      if (!checked.ok) return error(409, 'Rezervaci nelze přesunout na zvolenou místnost a termín.', checked);
+      Object.assign(reservation, {
+        roomId,
+        startsAt,
+        endsAt,
+        status: room.requiresApproval ? 'PENDING' : 'CONFIRMED',
+        decidedAt: null,
+        decidedById: null,
+      });
+      if (event.registrationOpen) {
+        event.registrationOpen = false;
+        event.updatedAt = new Date().toISOString();
+      }
+    }
+    if (noteChanged) reservation.note = body.note ?? null;
+    return HttpResponse.json(ReservationSchema.parse(reservation));
+  }),
+  http.get('*/api/reservations/:id/alternatives', ({ request, params }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    const reservation = reservations().find((row) => row.id === params.id);
+    const event = mockEvents.find((item) => item.id === reservation?.eventId);
+    // Vlastník akce a admin; správce prostor řeší výpadky i u cizích akcí.
+    const allowed =
+      user.role === 'ADMIN' ||
+      user.role === 'SPACE_MANAGER' ||
+      (canOrganize(user.role) && event?.organizerId === user.id);
+    if (!reservation || !event || !allowed) return error(404, 'Rezervace nenalezena.');
+    if (reservation.status !== 'PENDING' && reservation.status !== 'CONFIRMED')
+      return error(409, 'Alternativy lze hledat jen pro čekající nebo potvrzenou rezervaci.');
+    if (Date.parse(reservation.startsAt) <= Date.now())
+      return error(409, 'Pro probíhající nebo minulou rezervaci se alternativy nehledají.');
+    const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
+    const minCapacity = Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered);
+    const original = { startsAt: reservation.startsAt, endsAt: reservation.endsAt };
+    const otherRooms = rooms
+      .filter((room) => room.id !== reservation.roomId)
+      .flatMap((room) => {
+        const occupancy = mockOccupancy(room.id, original.startsAt, original.endsAt);
+        const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
+          minCapacity,
+          windowStart: original.startsAt,
+          windowEnd: original.endsAt,
+          limit: 1,
+        });
+        return ranked ? [ranked] : [];
+      })
+      .sort(compareAvailability)
+      .slice(0, ALTERNATIVE_LIMITS.otherRooms)
+      .map((item) => ({
+        room: item.room,
+        ...original,
+        reasons: ['Jiná místnost ve stejném čase.', ...item.reasons],
+      }));
+    const room = rooms.find((item) => item.id === reservation.roomId);
+    const now = new Date();
+    const full = room?.isActive ? sameRoomSearchWindow(original, now) : null;
+    const window =
+      room && full
+        ? sameRoomSearchWindow(
+            original,
+            now,
+            mockOccupancy(room.id, full.windowStart, full.windowEnd, reservation.id).coverage,
+          )
+        : null;
+    let sameRoom: {
+      room: (typeof otherRooms)[number]['room'];
+      startsAt: string;
+      endsAt: string;
+      reasons: string[];
+    }[] = [];
+    if (room && window) {
+      const occupancy = mockOccupancy(room.id, window.windowStart, window.windowEnd, reservation.id);
+      const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
+        minCapacity,
+        ...window,
+        durationMinutes: (Date.parse(original.endsAt) - Date.parse(original.startsAt)) / 60_000,
+        limit: 1,
+      });
+      if (ranked)
+        sameRoom = sameRoomSlots(ranked.freeSlots, original).map((slot) => ({
+          room: ranked.room,
+          ...slot,
+          reasons: ['Stejná místnost v jiném čase.', ...ranked.reasons],
+        }));
+    }
+    return HttpResponse.json(ReservationAlternativeSchema.array().parse([...otherRooms, ...sameRoom]));
   }),
 ];

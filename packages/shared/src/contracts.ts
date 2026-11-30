@@ -62,6 +62,7 @@ export const ReservationAlternativeSchema = z.object({
   endsAt: z.string().datetime(),
   reasons: z.array(z.string()),
 });
+export type ReservationAlternative = z.infer<typeof ReservationAlternativeSchema>;
 export const DashboardSchema = z.object({
   events: z.array(EventSchema),
   reservations: z.array(ReservationSchema),
@@ -158,7 +159,6 @@ export const ApiContracts: readonly Contract[] = [
     path: '/reservations/{id}',
     request: ChangeReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-21',
   },
   { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
   ...['approve', 'reject'].map((action) => ({
@@ -172,7 +172,6 @@ export const ApiContracts: readonly Contract[] = [
     method: 'get',
     path: '/reservations/{id}/alternatives',
     response: z.array(ReservationAlternativeSchema),
-    workPackage: 'B-21',
   },
   {
     method: 'post',

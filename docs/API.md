@@ -57,3 +57,10 @@ používají stávající shared kontrakty. Podrobnosti stavů, práv, auditu a 
 Znovuotevření přihlašování zveřejněné akce vyžaduje právě jednu CONFIRMED
 rezervaci, kapacitu a dostupnost ověřenou ve stejné transakci pod event/room
 zámky. Blokace nebo neověřený rozvrh vrací 409 bez změny a auditu.
+
+## Změna rezervace a alternativy (WP-B-21)
+
+`PATCH /reservations/{id}` (200) a `GET /reservations/{id}/alternatives` (200) jsou implementované
+podle stávajícího kontraktu. Přesun znovu ověří dostupnost pod zámky a ignoruje přitom sám sebe;
+alternativy nabízí jiné místnosti ve stejném čase a jiné časy ve stejné místnosti. Pravidla,
+oprávnění a chyby: [RESERVATIONS.md](RESERVATIONS.md#změna-rezervace-a-alternativy-wp-b-21).

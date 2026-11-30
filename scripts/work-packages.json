@@ -668,7 +668,7 @@
       "title": "Změna rezervace + alternativy (UC5)",
       "depends": ["B-10", "B-13"],
       "desc": "PATCH /reservations/:id s kontrolou konfliktů; GET /reservations/:id/alternatives (jiná místnost ve stejný čas / stejná místnost jindy). Emit reservation.changed.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/api/src/modules/reservations/"],
       "acceptance": [
         "PATCH /reservations/:id s kontrolou konfliktů; GET /reservations/:id/alternatives (jiná místnost ve stejný čas / stejná místnost jindy). Emit reservation.changed.",

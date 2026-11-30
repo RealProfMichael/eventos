@@ -1,14 +1,18 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  ALTERNATIVE_LIMITS,
   compareAvailability,
   evaluateConflicts,
   rankAvailability,
+  sameRoomSearchWindow,
+  sameRoomSlots,
   scheduleCoverage,
   type AvailabilityResponse,
   type AvailabilitySearch,
   type ConflictCheck,
   type ConflictCheckResult,
+  type ReservationAlternative,
 } from '@eventos/shared';
 import type { AuthUser } from '../../common/auth/decorators';
 import { canManageEvent } from '../../common/auth/policies';
@@ -79,4 +83,61 @@ export async function searchRooms(
       availableRooms: items.length,
     },
   };
+}
+
+/**
+ * B-21: náhrady pro existující rezervaci ve stejném snapshotu jako ostatní čtení dostupnosti.
+ * 1) jiná místnost ve stejném čase (stejná pravidla jako vyhledávání), 2) stejná místnost v jiném čase.
+ * Vlastní rezervace se při hledání v původní místnosti nepočítá jako obsazenost.
+ */
+export async function findReservationAlternatives(
+  tx: Prisma.TransactionClient,
+  reservation: { id: string; roomId: string; startsAt: Date; endsAt: Date },
+  minCapacity: number,
+  now = new Date(),
+): Promise<ReservationAlternative[]> {
+  const original = { startsAt: reservation.startsAt.toISOString(), endsAt: reservation.endsAt.toISOString() };
+  const sameTime = await searchRooms(tx, {
+    minCapacity,
+    windowStart: original.startsAt,
+    windowEnd: original.endsAt,
+    limit: ALTERNATIVE_LIMITS.otherRooms + 1,
+  });
+  const otherRooms = sameTime.items
+    .filter((item) => item.room.id !== reservation.roomId)
+    .slice(0, ALTERNATIVE_LIMITS.otherRooms)
+    .map((item) => ({
+      room: item.room,
+      ...original,
+      reasons: ['Jiná místnost ve stejném čase.', ...item.reasons],
+    }));
+
+  const room = await tx.room.findUnique({ where: { id: reservation.roomId }, include: { building: true } });
+  if (!room || !room.isActive) return otherRooms;
+  const full = sameRoomSearchWindow(original, now);
+  if (!full) return otherRooms;
+  const window = sameRoomSearchWindow(
+    original,
+    now,
+    scheduleCoverage(room, new Date(full.windowStart), new Date(full.windowEnd), now),
+  );
+  if (!window) return otherRooms;
+  const from = new Date(window.windowStart),
+    to = new Date(window.windowEnd);
+  const occupancy = await readOccupancy(tx, [room.id], from, to, reservation.id);
+  const durationMinutes = (reservation.endsAt.getTime() - reservation.startsAt.getTime()) / 60_000;
+  const ranked = rankAvailability(
+    toRoomDto(room),
+    scheduleCoverage(room, from, to, now),
+    occupancy.get(room.id)!,
+    { minCapacity, ...window, durationMinutes, limit: 1 },
+  );
+  const sameRoom = ranked
+    ? sameRoomSlots(ranked.freeSlots, original).map((slot) => ({
+        room: ranked.room,
+        ...slot,
+        reasons: ['Stejná místnost v jiném čase.', ...ranked.reasons],
+      }))
+    : [];
+  return [...otherRooms, ...sameRoom];
 }
