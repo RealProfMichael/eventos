@@ -234,6 +234,41 @@ export async function verifyReservationChanges({ prisma, request, shared }) {
       });
       assert.equal(check.data.ok, true, JSON.stringify(check.data));
     }
+    // UC5 6a: nabídka se mezi načtením a uložením změní – jiná akce obsadí nabízenou místnost.
+    const taken = otherRooms.find((item) => item.room.buildingCode === building.code) ?? otherRooms[0];
+    const intruder = await prisma.event.create({
+      data: {
+        title: `B21-${suffix}`,
+        organizerId: actors.owner.id,
+        expectedAttendees: 1,
+        visibility: 'INTERNAL',
+      },
+    });
+    await prisma.reservation.create({
+      data: {
+        eventId: intruder.id,
+        roomId: taken.room.id,
+        requestedById: actors.owner.id,
+        status: 'CONFIRMED',
+        startsAt: new Date(taken.startsAt),
+        endsAt: new Date(taken.endsAt),
+      },
+    });
+    const stale = await patch(row.id, { roomId: taken.room.id });
+    assert.equal(stale.status, 409, JSON.stringify(stale.data));
+    const conflict = shared.ReservationChangeConflictSchema.parse(stale.data.details);
+    assert(conflict.conflicts.some((item) => item.kind === 'RESERVATION'));
+    assert(conflict.alternatives.length > 0, '409 nabízí nové alternativy');
+    assert(
+      !conflict.alternatives.some(
+        (item) => item.room.id === taken.room.id && item.startsAt === taken.startsAt,
+      ),
+      'obsazená nabídka už se znovu nenabízí',
+    );
+    const kept = await prisma.reservation.findUniqueOrThrow({ where: { id: row.id } });
+    assert.equal(kept.roomId, roomA.id, 'původní rezervace zůstává');
+    assert.equal(kept.startsAt.toISOString(), at(9).toISOString());
+
     // Nabídnutá alternativa projde změnou rezervace.
     const accepted = parse(
       await patch(row.id, { startsAt: sameRoom[0].startsAt, endsAt: sameRoom[0].endsAt }),

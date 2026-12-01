@@ -4,6 +4,7 @@ import {
   ChangeReservationSchema,
   CreateReservationSchema,
   ReservationAlternativeSchema,
+  ReservationChangeConflictSchema,
   TimeRangeSchema,
   compareAvailability,
   rankAvailability,
@@ -24,6 +25,68 @@ const reservations = () => mockEvents.flatMap((event) => event.reservations);
 const error = (status: number, message: string, details?: unknown) =>
   HttpResponse.json({ statusCode: status, message, ...(details ? { details } : {}) }, { status });
 const canOrganize = (role: string) => ['ADMIN', 'ORGANIZER', 'SPACE_MANAGER'].includes(role);
+
+/** Alternativy pro rezervaci se stejnými pravidly jako API (GET /alternatives i 409 z PATCH, UC5 6a). */
+function mockAlternatives(
+  reservation: { id: string; roomId: string; startsAt: string; endsAt: string },
+  event: (typeof mockEvents)[number],
+) {
+  const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
+  const minCapacity = Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered);
+  const original = { startsAt: reservation.startsAt, endsAt: reservation.endsAt };
+  const otherRooms = rooms
+    .filter((room) => room.id !== reservation.roomId)
+    .flatMap((room) => {
+      const occupancy = mockOccupancy(room.id, original.startsAt, original.endsAt);
+      const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
+        minCapacity,
+        windowStart: original.startsAt,
+        windowEnd: original.endsAt,
+        limit: 1,
+      });
+      return ranked ? [ranked] : [];
+    })
+    .sort(compareAvailability)
+    .slice(0, ALTERNATIVE_LIMITS.otherRooms)
+    .map((item) => ({
+      room: item.room,
+      ...original,
+      reasons: ['Jiná místnost ve stejném čase.', ...item.reasons],
+    }));
+  const room = rooms.find((item) => item.id === reservation.roomId);
+  const now = new Date();
+  const full = room?.isActive ? sameRoomSearchWindow(original, now) : null;
+  const window =
+    room && full
+      ? sameRoomSearchWindow(
+          original,
+          now,
+          mockOccupancy(room.id, full.windowStart, full.windowEnd, reservation.id).coverage,
+        )
+      : null;
+  let sameRoom: {
+    room: (typeof otherRooms)[number]['room'];
+    startsAt: string;
+    endsAt: string;
+    reasons: string[];
+  }[] = [];
+  if (room && window) {
+    const occupancy = mockOccupancy(room.id, window.windowStart, window.windowEnd, reservation.id);
+    const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
+      minCapacity,
+      ...window,
+      durationMinutes: (Date.parse(original.endsAt) - Date.parse(original.startsAt)) / 60_000,
+      limit: 1,
+    });
+    if (ranked)
+      sameRoom = sameRoomSlots(ranked.freeSlots, original).map((slot) => ({
+        room: ranked.room,
+        ...slot,
+        reasons: ['Stejná místnost v jiném čase.', ...ranked.reasons],
+      }));
+  }
+  return [...otherRooms, ...sameRoom];
+}
 
 export const reservationHandlers = [
   http.get('*/api/reservations', ({ request }) => {
@@ -152,7 +215,15 @@ export const reservationHandlers = [
         endsAt,
         expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered),
       });
-      if (!checked.ok) return error(409, 'Rezervaci nelze přesunout na zvolenou místnost a termín.', checked);
+      if (!checked.ok)
+        return error(
+          409,
+          'Rezervaci nelze přesunout na zvolenou místnost a termín.',
+          ReservationChangeConflictSchema.parse({
+            ...checked,
+            alternatives: mockAlternatives(reservation, event),
+          }),
+        );
       Object.assign(reservation, {
         roomId,
         startsAt,
@@ -184,60 +255,8 @@ export const reservationHandlers = [
       return error(409, 'Alternativy lze hledat jen pro čekající nebo potvrzenou rezervaci.');
     if (Date.parse(reservation.startsAt) <= Date.now())
       return error(409, 'Pro probíhající nebo minulou rezervaci se alternativy nehledají.');
-    const registered = event.registrations.filter((row) => row.status === 'REGISTERED').length;
-    const minCapacity = Math.max(event.expectedAttendees, event.capacityLimit ?? 0, registered);
-    const original = { startsAt: reservation.startsAt, endsAt: reservation.endsAt };
-    const otherRooms = rooms
-      .filter((room) => room.id !== reservation.roomId)
-      .flatMap((room) => {
-        const occupancy = mockOccupancy(room.id, original.startsAt, original.endsAt);
-        const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
-          minCapacity,
-          windowStart: original.startsAt,
-          windowEnd: original.endsAt,
-          limit: 1,
-        });
-        return ranked ? [ranked] : [];
-      })
-      .sort(compareAvailability)
-      .slice(0, ALTERNATIVE_LIMITS.otherRooms)
-      .map((item) => ({
-        room: item.room,
-        ...original,
-        reasons: ['Jiná místnost ve stejném čase.', ...item.reasons],
-      }));
-    const room = rooms.find((item) => item.id === reservation.roomId);
-    const now = new Date();
-    const full = room?.isActive ? sameRoomSearchWindow(original, now) : null;
-    const window =
-      room && full
-        ? sameRoomSearchWindow(
-            original,
-            now,
-            mockOccupancy(room.id, full.windowStart, full.windowEnd, reservation.id).coverage,
-          )
-        : null;
-    let sameRoom: {
-      room: (typeof otherRooms)[number]['room'];
-      startsAt: string;
-      endsAt: string;
-      reasons: string[];
-    }[] = [];
-    if (room && window) {
-      const occupancy = mockOccupancy(room.id, window.windowStart, window.windowEnd, reservation.id);
-      const ranked = rankAvailability(room, occupancy.coverage, occupancy.items, {
-        minCapacity,
-        ...window,
-        durationMinutes: (Date.parse(original.endsAt) - Date.parse(original.startsAt)) / 60_000,
-        limit: 1,
-      });
-      if (ranked)
-        sameRoom = sameRoomSlots(ranked.freeSlots, original).map((slot) => ({
-          room: ranked.room,
-          ...slot,
-          reasons: ['Stejná místnost v jiném čase.', ...ranked.reasons],
-        }));
-    }
-    return HttpResponse.json(ReservationAlternativeSchema.array().parse([...otherRooms, ...sameRoom]));
+    return HttpResponse.json(
+      ReservationAlternativeSchema.array().parse(mockAlternatives(reservation, event)),
+    );
   }),
 ];

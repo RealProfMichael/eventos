@@ -63,6 +63,14 @@ export const ReservationAlternativeSchema = z.object({
   reasons: z.array(z.string()),
 });
 export type ReservationAlternative = z.infer<typeof ReservationAlternativeSchema>;
+/**
+ * Tělo `details` u 409 z PATCH /reservations/{id}, když cílový termín koliduje (UC5, krok 6a):
+ * důvody kolize a nově ověřené alternativy. Původní rezervace zůstává beze změny.
+ */
+export const ReservationChangeConflictSchema = ConflictCheckResultSchema.extend({
+  alternatives: z.array(ReservationAlternativeSchema),
+});
+export type ReservationChangeConflict = z.infer<typeof ReservationChangeConflictSchema>;
 export const DashboardSchema = z.object({
   events: z.array(EventSchema),
   reservations: z.array(ReservationSchema),

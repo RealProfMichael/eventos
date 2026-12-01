@@ -35,6 +35,15 @@ export function sameRoomSearchWindow(
   return { windowStart: new Date(from).toISOString(), windowEnd: new Date(to).toISOString() };
 }
 
+/** Preferovaný začátek v daný den, nebo null, když místní čas kvůli změně času neexistuje či je dvojznačný. */
+function preferredStart(date: string, timeOfDay: string): number | null {
+  try {
+    return Date.parse(parsePragueInput(`${date}T${timeOfDay}`));
+  } catch {
+    return null;
+  }
+}
+
 function nextPragueDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
@@ -66,7 +75,9 @@ export function sameRoomSlots(
       const from = Math.max(slotStart, dayStart),
         to = Math.min(slotEnd, dayEnd);
       if (to - from >= duration) {
-        const target = Date.parse(parsePragueInput(`${date}T${timeOfDay}`));
+        // Při změně času může preferovaná hodina v daný den chybět (jaro) nebo nastat dvakrát (podzim).
+        // Pak místo pádu celého hledání nabídneme začátek volného úseku.
+        const target = preferredStart(date, timeOfDay) ?? from;
         const candidate = Math.min(Math.max(target, from), to - duration);
         if (candidate !== origin) starts.add(candidate);
       }
