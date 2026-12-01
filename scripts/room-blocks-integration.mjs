@@ -16,9 +16,15 @@ export async function verifyRoomBlocks({ prisma, request, token, shared, roomId 
   const at = (h) => new Date(`2027-04-01T${String(h).padStart(2, '0')}:00:00.000Z`);
   const eventIds = [];
   const blockIds = [];
-  const reserve = async (status, from, to) => {
+  const reserve = async (status, from, to, extra = {}) => {
     const event = await prisma.event.create({
-      data: { title: `Block ${tag}`, organizerId: organizer.id, status: 'PUBLISHED', expectedAttendees: 5 },
+      data: {
+        title: `Block ${tag}`,
+        organizerId: organizer.id,
+        status: 'PUBLISHED',
+        expectedAttendees: 5,
+        ...extra,
+      },
     });
     eventIds.push(event.id);
     return (
@@ -41,7 +47,17 @@ export async function verifyRoomBlocks({ prisma, request, token, shared, roomId 
     endsAt: at(14).toISOString(),
   };
   try {
-    const confirmed = await reserve('CONFIRMED', 11, 12);
+    // Akce s potvrzenou rezervací a otevřeným přihlašováním: výpadek musí další přihlášky zastavit.
+    const confirmed = await reserve('CONFIRMED', 11, 12, { visibility: 'PUBLIC', registrationOpen: true });
+    const openEventId = eventIds.at(-1);
+    const [studentToken, adminToken] = await Promise.all([
+      login('student@eventos.local'),
+      login('admin@eventos.local'),
+    ]);
+    const registerAs = (who) =>
+      request(`/events/${openEventId}/registrations`, { method: 'POST', token: who, body: {} });
+    const before = await registerAs(studentToken);
+    assert.equal(before.status, 201, `přihláška před výpadkem: ${JSON.stringify(before.data)}`);
     const pending = await reserve('PENDING', 12, 13);
     await reserve('CONFIRMED', 14, 16); // navazuje přesně na konec blokace
     await reserve('CONFIRMED', 8, 10); // končí přesně na začátku blokace
@@ -74,6 +90,22 @@ export async function verifyRoomBlocks({ prisma, request, token, shared, roomId 
     blockIds.push(created.data.id);
     assert.deepEqual([...created.data.affectedReservationIds].sort(), [confirmed, pending].sort());
 
+    // UC5 *a: rezervace zůstává dohledatelná, přihlašování zasažené akce se zavřelo s auditem.
+    assert.equal(
+      (await prisma.reservation.findUniqueOrThrow({ where: { id: confirmed } })).status,
+      'CONFIRMED',
+    );
+    assert.equal(
+      (await prisma.event.findUniqueOrThrow({ where: { id: openEventId } })).registrationOpen,
+      false,
+    );
+    const closedAudit = await prisma.auditLog.findFirst({
+      where: { entityType: 'Event', entityId: openEventId, action: 'updated', actorId: manager.id },
+    });
+    assert.deepEqual(closedAudit?.changes, { registrationOpen: { before: true, after: false } });
+    const after = await registerAs(adminToken);
+    assert.equal(after.status, 409, `přihláška po výpadku: ${JSON.stringify(after.data)}`);
+
     const list = await request('/room-blocks', { token });
     assert.equal(list.status, 200);
     const found = list.data.find((block) => block.id === created.data.id);
@@ -94,6 +126,11 @@ export async function verifyRoomBlocks({ prisma, request, token, shared, roomId 
     assert.equal(removed.status, 200);
     assert.deepEqual(removed.data, { deleted: true });
     assert.equal(await prisma.roomBlock.count({ where: { id: created.data.id } }), 0);
+    // Odstranění blokace přihlašování samo neotevře.
+    assert.equal(
+      (await prisma.event.findUniqueOrThrow({ where: { id: openEventId } })).registrationOpen,
+      false,
+    );
     assert.equal(
       (await request(`/room-blocks/${created.data.id}`, { method: 'DELETE', token: managerToken })).status,
       404,
@@ -103,6 +140,12 @@ export async function verifyRoomBlocks({ prisma, request, token, shared, roomId 
       where: { OR: [{ id: { in: blockIds } }, { reason: { contains: tag } }] },
     });
     await prisma.auditLog.deleteMany({ where: { entityType: 'RoomBlock', entityId: { in: blockIds } } });
+    await prisma.auditLog.deleteMany({ where: { entityType: 'Event', entityId: { in: eventIds } } });
+    const registrationIds = (
+      await prisma.registration.findMany({ where: { eventId: { in: eventIds } }, select: { id: true } })
+    ).map((row) => row.id);
+    await prisma.auditLog.deleteMany({ where: { entityId: { in: registrationIds } } });
+    await prisma.registration.deleteMany({ where: { eventId: { in: eventIds } } });
     await prisma.reservation.deleteMany({ where: { eventId: { in: eventIds } } });
     await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
   }

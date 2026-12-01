@@ -27,7 +27,17 @@ function fixture(roomExists = true) {
       findUnique: vi.fn().mockResolvedValue(blockRow),
       delete: vi.fn().mockResolvedValue(blockRow),
     },
-    reservation: { findMany: vi.fn().mockResolvedValue([{ id: 'r1' }, { id: 'r2' }]) },
+    reservation: {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'r1', eventId: 'open-event' },
+        { id: 'r2', eventId: 'closed-event' },
+      ]),
+    },
+    event: {
+      // Jen akce s otevřeným přihlašováním (dotaz filtruje registrationOpen: true).
+      findMany: vi.fn().mockResolvedValue([{ id: 'open-event', registrationOpen: true }]),
+      update: vi.fn().mockResolvedValue({}),
+    },
     auditLog: { create: vi.fn().mockResolvedValue({ id: 'audit-id', createdAt: new Date() }) },
   };
   const prisma = {
@@ -52,13 +62,51 @@ describe('room blocks', () => {
       startsAt: { lt: blockRow.endsAt },
       endsAt: { gt: blockRow.startsAt },
     });
-    expect(tx.auditLog.create).toHaveBeenCalledOnce();
+    expect(tx.auditLog.create.mock.calls[0]![0].data).toMatchObject({
+      entityType: 'RoomBlock',
+      action: 'created',
+    });
     await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
     expect(handler.mock.calls[0]![0].payload).toMatchObject({
       blockId: 'blk',
       roomId: 'room',
       affectedReservationIds: ['r1', 'r2'],
     });
+  });
+
+  it('zavře přihlašování zasažených akcí s auditem a zamkne místnost i akce (UC5 *a)', async () => {
+    const { tx, service } = fixture();
+    await service.createBlock({ roomId: 'room', reason: 'Výpadek proudu', ...range }, manager);
+    expect(tx.event.findMany.mock.calls[0]![0].where).toEqual({
+      id: { in: ['open-event', 'closed-event'] },
+      registrationOpen: true,
+    });
+    expect(tx.event.update).toHaveBeenCalledOnce();
+    expect(tx.event.update).toHaveBeenCalledWith({
+      where: { id: 'open-event' },
+      data: { registrationOpen: false },
+    });
+    expect(tx.auditLog.create.mock.calls[1]![0].data).toMatchObject({
+      entityType: 'Event',
+      entityId: 'open-event',
+      action: 'updated',
+      changes: { registrationOpen: { before: true, after: false } },
+    });
+    // Advisory zámky: místnost a obě zasažené akce (pořadí řadí withResourceLocks).
+    const keys = tx.$queryRaw.mock.calls.map((call) => call[1]);
+    expect(keys).toEqual(['event:closed-event', 'event:open-event', 'room:room']);
+  });
+
+  it('zkusí to znovu, když se zasažené akce mezi odhadem a zamčením změní', async () => {
+    const { tx, service } = fixture();
+    tx.reservation.findMany
+      .mockResolvedValueOnce([]) // odhad před zámky: nic
+      .mockResolvedValueOnce([{ id: 'r9', eventId: 'late-event' }]) // pod zámky: nová rezervace
+      .mockResolvedValueOnce([{ id: 'r9', eventId: 'late-event' }]) // druhý odhad
+      .mockResolvedValueOnce([{ id: 'r9', eventId: 'late-event' }]); // pod zámky
+    const result = await service.createBlock({ roomId: 'room', reason: 'Výpadek proudu', ...range }, manager);
+    expect(result.affectedReservationIds).toEqual(['r9']);
+    expect(tx.roomBlock.create).toHaveBeenCalledOnce();
   });
 
   it('neexistující místnost vrátí 404 a nic nezapíše', async () => {

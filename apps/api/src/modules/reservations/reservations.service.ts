@@ -153,54 +153,83 @@ export class ReservationsService {
   }
 
   /** Blokace nic nemění na rezervacích, jen vrátí a oznámí ty, které se s ní překrývají (změnu řeší B-21). */
+  /**
+   * Výpadek: blokace smí překrýt existující rezervace. Ty zůstanou dohledatelné (nemění se, změnu řeší
+   * B-21), ale přihlašování zasažených akcí se zavře a zapíše do auditu ve stejné transakci (UC5 *a).
+   * Zámky místnosti i zasažených akcí se berou najednou ve stejném seřazeném pořadí jako zápisy rezervací.
+   */
   async createBlock(input: CreateRoomBlock, actor: AuthUser) {
     this.requireBlockManager(actor);
     const body = new ZodValidationPipe(CreateRoomBlockSchema).transform(input);
-    const outcome = await withResourceLocks(this.prisma, [`room:${body.roomId}`], async (tx) => {
-      if (!(await tx.room.findUnique({ where: { id: body.roomId } })))
-        throw new NotFoundException('Místnost nenalezena.');
-      const startsAt = new Date(body.startsAt);
-      const endsAt = new Date(body.endsAt);
-      const saved = await tx.roomBlock.create({
-        data: { roomId: body.roomId, startsAt, endsAt, reason: body.reason, createdById: actor.id },
+    const startsAt = new Date(body.startsAt);
+    const endsAt = new Date(body.endsAt);
+    const overlapping = {
+      roomId: body.roomId,
+      status: { in: ['PENDING', 'CONFIRMED'] as ('PENDING' | 'CONFIRMED')[] },
+      startsAt: { lt: endsAt },
+      endsAt: { gt: startsAt },
+    };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Odhad zasažených akcí před zamčením; pod zámky se ověří. Nová rezervace v místnosti potřebuje
+      // zámek místnosti, takže se množina může změnit jen mezi odhadem a zamčením – pak to zkusíme znovu.
+      const hinted = await this.prisma.reservation.findMany({
+        where: overlapping,
+        select: { eventId: true },
       });
-      const affected = await tx.reservation.findMany({
-        where: {
-          roomId: body.roomId,
-          status: { in: ['PENDING', 'CONFIRMED'] },
-          startsAt: { lt: endsAt },
-          endsAt: { gt: startsAt },
+      const lockedEventIds = new Set(hinted.map((row) => row.eventId));
+      const outcome = await withResourceLocks(
+        this.prisma,
+        [`room:${body.roomId}`, ...[...lockedEventIds].map((eventId) => `event:${eventId}`)],
+        async (tx) => {
+          if (!(await tx.room.findUnique({ where: { id: body.roomId } })))
+            throw new NotFoundException('Místnost nenalezena.');
+          const affected = await tx.reservation.findMany({
+            where: overlapping,
+            select: { id: true, eventId: true },
+            orderBy: { id: 'asc' },
+          });
+          if (affected.some((row) => !lockedEventIds.has(row.eventId))) return null;
+          const saved = await tx.roomBlock.create({
+            data: { roomId: body.roomId, startsAt, endsAt, reason: body.reason, createdById: actor.id },
+          });
+          const affectedReservationIds = affected.map((row) => row.id);
+          const block = toBlockDto(saved);
+          const audit = await tx.auditLog.create({
+            data: {
+              actorId: actor.id,
+              actorType: 'USER',
+              entityType: 'RoomBlock',
+              entityId: block.id,
+              action: 'created',
+              changes: { block: { before: null, after: block }, affectedReservationIds },
+            },
+          });
+          // Další přihlášky se po výpadku zastaví; odstranění blokace je samo znovu neotevře.
+          const events = await tx.event.findMany({
+            where: { id: { in: [...new Set(affected.map((row) => row.eventId))] }, registrationOpen: true },
+            select: { id: true, registrationOpen: true },
+            orderBy: { id: 'asc' },
+          });
+          for (const event of events) await this.closeRegistration(tx, event, actor);
+          const domainEvent: DomainEvent<'room.blocked'> = {
+            id: audit.id,
+            name: 'room.blocked',
+            occurredAt: audit.createdAt.toISOString(),
+            payload: {
+              actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
+              blockId: block.id,
+              roomId: block.roomId,
+              affectedReservationIds,
+            },
+          };
+          return { id: block.id, affectedReservationIds, event: domainEvent };
         },
-        select: { id: true },
-        orderBy: { id: 'asc' },
-      });
-      const affectedReservationIds = affected.map((row) => row.id);
-      const block = toBlockDto(saved);
-      const audit = await tx.auditLog.create({
-        data: {
-          actorId: actor.id,
-          actorType: 'USER',
-          entityType: 'RoomBlock',
-          entityId: block.id,
-          action: 'created',
-          changes: { block: { before: null, after: block }, affectedReservationIds },
-        },
-      });
-      const event: DomainEvent<'room.blocked'> = {
-        id: audit.id,
-        name: 'room.blocked',
-        occurredAt: audit.createdAt.toISOString(),
-        payload: {
-          actor: { userId: actor.id, type: 'USER', correlationId: randomUUID() },
-          blockId: block.id,
-          roomId: block.roomId,
-          affectedReservationIds,
-        },
-      };
-      return { id: block.id, affectedReservationIds, event };
-    }).catch(reservationWriteError);
-    this.publish(outcome.event);
-    return { id: outcome.id, affectedReservationIds: outcome.affectedReservationIds };
+      ).catch(reservationWriteError);
+      if (!outcome) continue;
+      this.publish(outcome.event);
+      return { id: outcome.id, affectedReservationIds: outcome.affectedReservationIds };
+    }
+    throw new ConflictException('Obsazenost místnosti se mezitím změnila. Zkuste blokaci vytvořit znovu.');
   }
 
   async deleteBlock(id: string, actor: AuthUser): Promise<{ deleted: true }> {

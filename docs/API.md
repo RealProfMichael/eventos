@@ -51,7 +51,9 @@ Check vrací `{ok, conflicts}`; business konflikt má HTTP 200 s `ok=false`, ne 
 smí správce prostor a admin. Vytvoření běží pod stejným zámkem místnosti jako rezervace, vrací 201
 s `{ id, affectedReservationIds }` (aktivní rezervace PENDING a CONFIRMED, které se s blokací překrývají;
 pouhý dotyk hranic se nepočítá) a po commitu emituje `room.blocked`. Neexistující místnost nebo blokace
-vrací 404. Blokace samotné rezervace nemění; jejich změnu a alternativy řeší B-21. Blokace se okamžitě
+vrací 404. Blokace samotné rezervace nemění; jejich změnu a alternativy řeší B-21. Ve stejné
+transakci ale zavře přihlašování zasažených akcí a zapíše to do auditu (UC5 *a); zámky místnosti i
+zasažených akcí se berou najednou v seřazeném pořadí. Smazání blokace přihlašování znovu neotevře. Blokace se okamžitě
 promítne do dostupnosti, takže brání novým rezervacím i schválení čekající žádosti v daném intervalu.
 Mock ve webu sdílí blokace s dostupností a rezervacemi.
 

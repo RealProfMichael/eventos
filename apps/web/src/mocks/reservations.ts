@@ -46,17 +46,22 @@ export const reservationHandlers = [
       createdById: user.id,
       createdAt: new Date().toISOString(),
     });
-    const affectedReservationIds = reservations()
-      .filter(
-        (row) =>
-          row.roomId === block.roomId &&
-          (row.status === 'PENDING' || row.status === 'CONFIRMED') &&
-          Date.parse(row.startsAt) < Date.parse(block.endsAt) &&
-          Date.parse(row.endsAt) > Date.parse(block.startsAt),
-      )
-      .map((row) => row.id)
-      .sort();
+    const affected = reservations().filter(
+      (row) =>
+        row.roomId === block.roomId &&
+        (row.status === 'PENDING' || row.status === 'CONFIRMED') &&
+        Date.parse(row.startsAt) < Date.parse(block.endsAt) &&
+        Date.parse(row.endsAt) > Date.parse(block.startsAt),
+    );
+    const affectedReservationIds = affected.map((row) => row.id).sort();
     mockEventRoomBlocks.push(block);
+    // Výpadek zastaví další přihlášky zasažených akcí (UC5 *a); smazání blokace je znovu neotevře.
+    for (const event of mockEvents) {
+      if (event.registrationOpen && affected.some((row) => row.eventId === event.id)) {
+        event.registrationOpen = false;
+        event.updatedAt = new Date().toISOString();
+      }
+    }
     return HttpResponse.json({ id: block.id, affectedReservationIds }, { status: 201 });
   }),
   http.delete('*/api/room-blocks/:id', ({ request, params }) => {

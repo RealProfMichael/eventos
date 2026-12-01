@@ -202,6 +202,7 @@ describe('room block mock (WP-B-22)', () => {
 
   it('reports overlapping reservations, blocks availability and releases it after delete', async () => {
     const created = ReservationSchema.parse(await (await request('/reservations', body)).json());
+    mockEvents.find((item) => item.id === created.eventId)!.registrationOpen = true;
     const edge = { ...block, startsAt: '2026-11-18T18:00:00Z', endsAt: '2026-11-18T19:00:00Z' };
     const touching = await request('/room-blocks', edge, 'manager');
     expect(touching.status).toBe(201);
@@ -214,6 +215,8 @@ describe('room block mock (WP-B-22)', () => {
       affectedReservationIds: string[];
     };
     expect(affectedReservationIds).toEqual([created.id]);
+    // Výpadek zavřel přihlašování zasažené akce (UC5 *a).
+    expect(mockEvents.find((item) => item.id === created.eventId)?.registrationOpen).toBe(false);
     // Blokace nemění rezervaci, jen ji nahlásí.
     expect(reservations().find((row) => row.id === created.id)?.status).toBe(created.status);
 
@@ -231,6 +234,8 @@ describe('room block mock (WP-B-22)', () => {
     expect((await request(`/room-blocks/${id}`, undefined, 'manager', 'DELETE')).status).toBe(200);
     expect((await request(`/room-blocks/${id}`, undefined, 'manager', 'DELETE')).status).toBe(404);
     expect(mockEventRoomBlocks.map((row) => row.id)).not.toContain(id);
+    // Smazání blokace přihlašování samo neotevře.
+    expect(mockEvents.find((item) => item.id === created.eventId)?.registrationOpen).toBe(false);
   });
 
   it('enforces roles and validates input', async () => {
