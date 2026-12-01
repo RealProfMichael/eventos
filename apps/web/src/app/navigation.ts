@@ -32,3 +32,11 @@ export const navItems: NavItem[] = [
   { to: '/audit', label: 'Historie změn', icon: History },
   { to: '/admin', label: 'Administrace', icon: Settings, roles: ['ADMIN'] },
 ];
+
+export function pageTitle(pathname: string): string {
+  if (pathname === '/account/password') return 'Změnit heslo – EventOS';
+  const current = navItems.find((item) =>
+    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+  return current ? `${current.label} – EventOS` : 'EventOS';
+}

@@ -1,6 +1,6 @@
 import { RoleLabels } from '@eventos/shared';
 import { Bell, Bot, CalendarCheck2, KeyRound, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { AiChatPanel } from '@/features/ai-chat/AiChatPanel';
 import { useAuth } from '@/lib/auth';
 import { useNotificationInbox } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
-import { navItems } from './navigation';
+import { navItems, pageTitle } from './navigation';
 
 export function AppLayout() {
   const { user, loading, notice, logout, hasRole } = useAuth();
@@ -16,6 +16,13 @@ export function AppLayout() {
   const inbox = useNotificationInbox(user?.id);
   const unread = inbox.data?.filter((item) => !item.readAt).length ?? 0;
   const [chatOpen, setChatOpen] = useState(false);
+  useEffect(() => {
+    document.title = pageTitle(location.pathname);
+    return () => {
+      document.title = 'EventOS';
+    };
+  }, [location.pathname]);
+
   function closeChat() {
     setChatOpen(false);
     requestAnimationFrame(() => document.getElementById('ai-chat-launcher')?.focus());
@@ -34,12 +41,18 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full">
+      <a
+        href="#obsah"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+      >
+        Přeskočit na obsah
+      </a>
       <aside className="flex w-16 shrink-0 flex-col border-r border-slate-200 bg-white md:w-64">
         <div className="flex items-center justify-center gap-2 px-2 py-5 text-lg font-semibold md:justify-start md:px-5">
           <CalendarCheck2 className="h-6 w-6 text-brand-600" />{' '}
           <span className="hidden md:inline">EventOS</span>
         </div>
-        <nav className="flex-1 space-y-1 px-3">
+        <nav aria-label="Hlavní navigace" className="flex-1 space-y-1 px-3">
           {navItems
             .filter((item) => !item.roles || hasRole(...item.roles))
             .map(({ to, label, icon: Icon }) => (
@@ -109,7 +122,7 @@ export function AppLayout() {
             )}
           </NavLink>
         </header>
-        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
+        <main id="obsah" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 md:p-8">
           <Outlet />
         </main>
       </div>

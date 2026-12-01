@@ -460,13 +460,16 @@ try {
     privateOccupancy.data.items.every((item) => item.title === 'Rezervováno'),
     'Obsazenost nesmí prozradit obsah cizího draftu.',
   );
+  // Rezervace pro zveřejnění musí být budoucí při každém běhu, i když historie obsazenosti má pevný den.
+  const day = 86_400_000;
+  const publicationDay = (Math.floor(Date.now() / day) + 2) * day;
   await prisma.room.update({
     where: { id: roomId },
     data: {
       scheduleSource: 'LIVE',
       scheduleSyncedAt: new Date(),
-      scheduleCoveredFrom: new Date('2026-12-01T00:00:00Z'),
-      scheduleCoveredTo: new Date('2026-12-02T00:00:00Z'),
+      scheduleCoveredFrom: new Date(Math.min(Date.parse('2026-12-01T00:00:00Z'), publicationDay)),
+      scheduleCoveredTo: new Date(Math.max(Date.parse('2026-12-02T00:00:00Z'), publicationDay + day)),
     },
   });
   const dayPath = `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`;
@@ -495,8 +498,8 @@ try {
     data: {
       eventId: apiEventId,
       roomId,
-      startsAt: new Date('2026-12-01T15:00:00.000Z'),
-      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+      startsAt: new Date(publicationDay + 15 * 3_600_000),
+      endsAt: new Date(publicationDay + 16 * 3_600_000),
       status: 'CONFIRMED',
       requestedById: organizer.id,
     },
@@ -531,7 +534,7 @@ try {
   const dashboard = await request('/me/dashboard', { token });
   assert.equal(dashboard.status, 200);
   shared.DashboardSchema.parse(dashboard.data);
-  await verifyEvents({ prisma, request, token, shared, organizer, roomId });
+  await verifyEvents({ prisma, request, token, shared, organizer, roomId, publicationDay });
   await verifyCalendar({ prisma, request, token, shared, roomId });
   await verifyRoomBlocks({ prisma, request, token, shared, roomId });
   await prisma.room.update({

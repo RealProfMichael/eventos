@@ -156,6 +156,22 @@ it('shows an outage, lets the organizer review an alternative, and keeps partici
   expect(row.registrations[0].status).toBe('REGISTERED');
 });
 
+it('preserves the exact stored time when changing only the room manually', async () => {
+  auth.id = 'organizer';
+  tokenStorage.set('mock.organizer');
+  const startsAt = '2026-11-18T17:00:25.123Z';
+  const endsAt = '2026-11-18T18:00:42.456Z';
+  const row = event({ reservations: [booking({ startsAt, endsAt })] });
+  mount(<EventDetailPage />, '/events/e1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Přesunout rezervaci' }));
+  await user.selectOptions(await screen.findByLabelText('Cílová místnost'), 'r2');
+  await user.click(screen.getByRole('button', { name: 'Zkontrolovat zadání' }));
+  await user.click(await screen.findByRole('button', { name: 'Potvrdit přesun' }));
+  await screen.findByText(/Rezervace byla přesunuta/);
+  expect(row.reservations[0]).toMatchObject({ roomId: 'r2', startsAt, endsAt });
+});
+
 describe('event list and actual shared mock read endpoints', () => {
   it('loads visible events, applies q/status/mine and resets pagination without exposing foreign drafts', async () => {
     auth.id = 'organizer';

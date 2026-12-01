@@ -121,9 +121,14 @@ export function ReservationMove({
     const room = rooms.find((item) => item.id === data.get('room'));
     if (!room) return setFormError('Vyberte cílovou místnost.');
     try {
+      // Pole zobrazuje minuty, při změně jen místnosti zachováme celý původní čas.
+      const readTime = (field: string, original: string) => {
+        const value = String(data.get(field));
+        return value === toPragueInput(original) ? original : parsePragueInput(value);
+      };
       const term = TimeRangeSchema.safeParse({
-        startsAt: parsePragueInput(String(data.get('from'))),
-        endsAt: parsePragueInput(String(data.get('to'))),
+        startsAt: readTime('from', reservation.startsAt),
+        endsAt: readTime('to', reservation.endsAt),
       });
       if (!term.success) return setFormError('Konec musí být po začátku.');
       if (Date.parse(term.data.startsAt) <= Date.now())

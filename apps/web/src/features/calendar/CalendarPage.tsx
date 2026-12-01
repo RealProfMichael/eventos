@@ -192,7 +192,9 @@ export function CalendarPage() {
         <FullCalendar
           key={narrow ? 'narrow' : 'wide'}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin]}
-          initialView={narrow ? (monthly ? 'listMonth' : 'listWeek') : monthly ? 'dayGridMonth' : 'timeGridWeek'}
+          initialView={
+            narrow ? (monthly ? 'listMonth' : 'listWeek') : monthly ? 'dayGridMonth' : 'timeGridWeek'
+          }
           initialDate={shown.current?.date}
           views={{ listWeek: { buttonText: 'Týden' }, listMonth: { buttonText: 'Měsíc' } }}
           noEventsContent="V tomto období nejsou žádné akce."

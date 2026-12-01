@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 /** B-12 regressions against actual HTTP, transactions and PostgreSQL Int columns. */
-export async function verifyEvents({ prisma, request, token, shared, organizer, roomId }) {
+export async function verifyEvents({ prisma, request, token, shared, organizer, roomId, publicationDay }) {
   const ids = [];
   const blocks = [];
   let auditGuard;
   const roomBefore = await prisma.room.findUniqueOrThrow({ where: { id: roomId } });
-  const startsAt = '2026-12-01T17:00:00.000Z',
-    endsAt = '2026-12-01T18:00:00.000Z';
+  const hour = 3_600_000;
+  const startsAt = new Date(publicationDay + 17 * hour).toISOString();
+  const endsAt = new Date(publicationDay + 18 * hour).toISOString();
   const create = async (extra = {}) => {
     const response = await request('/events', {
       method: 'POST',
@@ -171,7 +172,7 @@ export async function verifyEvents({ prisma, request, token, shared, organizer, 
         eventId: event.id,
         roomId,
         startsAt: new Date(endsAt),
-        endsAt: new Date('2026-12-01T19:00:00.000Z'),
+        endsAt: new Date(publicationDay + 19 * hour),
         status: 'CONFIRMED',
         requestedById: organizer.id,
       },
