@@ -71,14 +71,38 @@ export function LoginPage() {
         )}
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium">E-mail</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium">
+              E-mail
+            </label>
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              required
+            />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium">Heslo</label>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <label htmlFor="login-password" className="mb-1 block text-sm font-medium">
+              Heslo
+            </label>
+            <Input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              required
+            />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? 'Přihlašuji…' : 'Přihlásit se'}
           </Button>

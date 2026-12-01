@@ -83,7 +83,7 @@ export function AppLayout() {
             to="/notifications"
             aria-label="Notifikace"
             title="Notifikace"
-            className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
+            className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600"
           >
             <Bell className="h-5 w-5" />
           </NavLink>
@@ -91,7 +91,8 @@ export function AppLayout() {
         <main
           id="obsah"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-y-auto p-4 focus:outline-none md:p-8"
+          // Spodní odsazení na mobilu, aby plovoucí tlačítko AI nezakrylo konec obsahu.
+          className="min-w-0 flex-1 overflow-y-auto p-4 pb-24 focus:outline-none md:p-8"
         >
           <Outlet />
         </main>
@@ -102,10 +103,14 @@ export function AppLayout() {
         id="ai-chat-launcher"
         hidden={chatOpen}
         aria-expanded={chatOpen}
-        className={`fixed right-6 bottom-6 rounded-full shadow-lg ${chatOpen ? 'hidden' : ''}`}
+        aria-label="AI asistent"
+        title="AI asistent"
+        className={`fixed right-4 bottom-4 h-12 w-12 rounded-full px-0 shadow-lg sm:right-6 sm:bottom-6 sm:h-10 sm:w-auto sm:px-4 ${chatOpen ? 'hidden' : ''}`}
         onClick={() => setChatOpen(true)}
       >
-        <Bot className="h-4 w-4" /> AI asistent
+        <Bot className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden />
+        {/* Na úzkém displeji jen ikona, aby tlačítko nezakrývalo pole formulářů. */}
+        <span className="hidden sm:inline">AI asistent</span>
       </Button>
     </div>
   );
