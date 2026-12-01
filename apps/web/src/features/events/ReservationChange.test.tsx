@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
-import { ReservationChange, canChangeReservation } from './ReservationChange';
+import { ReservationChange, canChangeReservation, canManageEventReservations } from './ReservationChange';
 
 const get = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());
@@ -35,7 +35,14 @@ const room = (id: string, code: string, extra: Partial<Room> = {}): Room => ({
   source: 'LOCAL',
   ...extra,
 });
-const rooms = [room('r1', 'J1'), room('r2', 'J2'), room('r3', 'J3', { requiresApproval: true })];
+const rooms = [
+  room('r1', 'J1'),
+  room('r10', 'J10'),
+  room('r2', 'J2'),
+  room('r3', 'J3', { requiresApproval: true }),
+  room('small', 'J4', { capacity: 5 }),
+  room('old', 'J5', { isActive: false }),
+];
 // 18. 11. 2026 18:00–19:00 v Praze.
 const reservation: Reservation = {
   id: 'res-1',
@@ -51,7 +58,7 @@ const reservation: Reservation = {
 };
 const alternatives = [
   {
-    room: rooms[1],
+    room: rooms[2],
     startsAt: reservation.startsAt,
     endsAt: reservation.endsAt,
     reasons: ['Jiná místnost ve stejném čase.'],
@@ -64,10 +71,15 @@ const alternatives = [
   },
 ];
 
-function show(onChanged = vi.fn()) {
+function show(onChanged = vi.fn(), minCapacity?: number) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ReservationChange reservation={reservation} rooms={rooms} onChanged={onChanged} />
+      <ReservationChange
+        reservation={reservation}
+        rooms={rooms}
+        minCapacity={minCapacity}
+        onChanged={onChanged}
+      />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Změnit termín nebo místnost' }));
@@ -83,7 +95,7 @@ describe('ReservationChange', () => {
     expect(screen.getByText('Stejná místnost v jiném čase')).toBeTruthy();
     expect(get).toHaveBeenCalledWith('/reservations/res-1/alternatives');
 
-    fireEvent.click(screen.getByRole('button', { name: /Vybrat J \/ J2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Vybrat J \/ J2,/ }));
     expect(screen.getByText('Potvrďte změnu')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r2' })));
@@ -99,7 +111,7 @@ describe('ReservationChange', () => {
       }),
     );
     const onChanged = show();
-    fireEvent.click(await screen.findByRole('button', { name: /Vybrat J \/ J1/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Vybrat J \/ J1,/ }));
     expect(patch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
     expect(await screen.findByText('Místnost je mezitím obsazená.')).toBeTruthy();
@@ -146,6 +158,16 @@ describe('ReservationChange', () => {
   });
 });
 
+describe('ReservationChange room choice', () => {
+  it('offers only active rooms large enough, sorted naturally, and keeps the current one', async () => {
+    get.mockResolvedValue([]);
+    show(vi.fn(), 20);
+    await screen.findByText(/Žádná vhodná alternativa/);
+    const options = [...(screen.getByLabelText('Místnost') as HTMLSelectElement).options].map((o) => o.value);
+    expect(options).toEqual(['r1', 'r2', 'r3', 'r10']);
+  });
+});
+
 describe('canChangeReservation', () => {
   const now = Date.parse('2026-11-01T00:00:00Z');
   it('allows only active future reservations', () => {
@@ -154,5 +176,20 @@ describe('canChangeReservation', () => {
     expect(canChangeReservation({ ...reservation, status: 'CANCELLED' }, now)).toBe(false);
     expect(canChangeReservation({ ...reservation, status: 'REJECTED' }, now)).toBe(false);
     expect(canChangeReservation(reservation, Date.parse('2026-11-18T17:00:00Z'))).toBe(false);
+  });
+});
+
+describe('canManageEventReservations', () => {
+  const event = { organizerId: 'owner', status: 'PUBLISHED' };
+  it('matches canManageEvent in the API', () => {
+    expect(canManageEventReservations({ id: 'owner', role: 'ORGANIZER' }, event)).toBe(true);
+    expect(canManageEventReservations({ id: 'owner', role: 'SPACE_MANAGER' }, event)).toBe(true);
+    expect(canManageEventReservations({ id: 'x', role: 'ADMIN' }, event)).toBe(true);
+    expect(canManageEventReservations({ id: 'owner', role: 'MEMBER' }, event)).toBe(false);
+    expect(canManageEventReservations({ id: 'x', role: 'SPACE_MANAGER' }, event)).toBe(false);
+    expect(
+      canManageEventReservations({ id: 'owner', role: 'ORGANIZER' }, { ...event, status: 'CANCELLED' }),
+    ).toBe(false);
+    expect(canManageEventReservations(null, event)).toBe(false);
   });
 });

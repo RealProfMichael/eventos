@@ -34,6 +34,18 @@ export function canChangeReservation(
   );
 }
 
+/** Rezervace akce mění vlastník s organizační rolí nebo admin (stejně jako canManageEvent v API). */
+export function canManageEventReservations(
+  user: { id: string; role: string } | null | undefined,
+  event: { organizerId: string; status: string },
+) {
+  if (!user || event.status === 'CANCELLED' || event.status === 'COMPLETED') return false;
+  return (
+    user.role === 'ADMIN' ||
+    ((user.role === 'ORGANIZER' || user.role === 'SPACE_MANAGER') && user.id === event.organizerId)
+  );
+}
+
 interface Proposal {
   room: Room | undefined;
   roomId: string;
@@ -59,11 +71,14 @@ function conflictMessages(error: unknown): string[] {
 export function ReservationChange({
   reservation,
   rooms,
+  minCapacity = 1,
   onChanged,
 }: {
   reservation: Reservation;
   /** Seznam místností, pokud ho stránka už má; jinak se načte až po otevření dialogu. */
   rooms?: Room[];
+  /** Potřebná kapacita akce; výběr vlastní místnosti pak nabízí jen místnosti, které ji pojmou. */
+  minCapacity?: number;
   onChanged?: (reservation: Reservation) => void;
 }) {
   const queryClient = useQueryClient();
@@ -78,6 +93,13 @@ export function ReservationChange({
   });
   const allRooms = rooms ?? roomList.data ?? [];
   const current = allRooms.find((room) => room.id === reservation.roomId);
+  const roomChoices = allRooms
+    .filter((room) => room.id === reservation.roomId || (room.isActive && room.capacity >= minCapacity))
+    .sort(
+      (a, b) =>
+        a.buildingCode.localeCompare(b.buildingCode, 'cs') ||
+        a.code.localeCompare(b.code, 'cs', { numeric: true }),
+    );
 
   const alternatives = useQuery({
     queryKey: ['reservations', reservation.id, 'alternatives', reservation.roomId, reservation.startsAt],
@@ -288,13 +310,12 @@ export function ReservationChange({
                     className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   >
                     {!current && <option value={reservation.roomId}>Původní místnost</option>}
-                    {allRooms
-                      .filter((room) => room.isActive || room.id === reservation.roomId)
-                      .map((room) => (
-                        <option key={room.id} value={room.id}>
-                          {roomLabel(room)} (kapacita {room.capacity})
-                        </option>
-                      ))}
+                    {roomChoices.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {roomLabel(room)} (kapacita {room.capacity}
+                        {room.requiresApproval ? ', vyžaduje schválení' : ''})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
