@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { eventLabels, registrationWritesAvailable, reservationLabels } from './event-view';
 import { EventRegistration } from './EventRegistration';
+import { ReservationChange, canChangeReservation, canManageEventReservations } from './ReservationChange';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -103,6 +104,20 @@ export function EventDetailPage() {
                                   Termín čeká na schválení správce prostor.
                                 </p>
                               )}
+                              {canManageEventReservations(user, event) &&
+                                canChangeReservation(reservation) && (
+                                  <div className="mt-3">
+                                    <ReservationChange
+                                      reservation={reservation}
+                                      rooms={rooms.data}
+                                      minCapacity={Math.max(
+                                        event.expectedAttendees,
+                                        event.capacityLimit ?? 0,
+                                      )}
+                                      onChanged={() => void detail.refetch()}
+                                    />
+                                  </div>
+                                )}
                             </li>
                           );
                         })}

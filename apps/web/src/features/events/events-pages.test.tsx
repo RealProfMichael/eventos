@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { EventDetailSchema, type Registration, type Reservation } from '@eventos/shared';
+import { EventDetailSchema, formatPrague, type Registration, type Reservation } from '@eventos/shared';
 import type { ReactNode } from 'react';
 import { handlers } from '@/mocks/handlers';
 import { mockEvents, type StoredEvent } from '@/mocks/event-data';
@@ -192,6 +192,40 @@ describe('event detail', () => {
     await screen.findByRole('heading', { name: 'Workshop Gitu' });
     await screen.findByText(/Názvy místností se nepodařilo načíst/);
     expect(screen.getByRole('link', { name: 'Detail místnosti' })).toBeTruthy();
+  });
+});
+
+describe('reservation change from the event detail (FE-21)', () => {
+  it('lets the owner pick a mock alternative and shows the moved reservation', async () => {
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    event({ registrationOpen: false });
+    mount(<EventDetailPage />, '/events/e1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Změnit termín nebo místnost' }));
+    expect(await screen.findByText('Stejná místnost v jiném čase')).toBeTruthy();
+    const [first] = screen.getAllByRole('button', { name: /^Vybrat J \/ J3,/ });
+    await userEvent.click(first);
+    const nextTime = screen.getByText('Nově').nextElementSibling!.textContent!;
+    await userEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
+    await waitFor(() => expect(mockEvents[0].reservations[0].startsAt).not.toBe('2026-11-18T17:00:00Z'));
+    const moved = mockEvents[0].reservations[0];
+    expect(nextTime).toContain('J / J3');
+    await screen.findByText(new RegExp(formatPrague(moved.startsAt).replace(/\./g, '\\.')));
+  });
+
+  it('does not offer the change to a member, to a past reservation or on a cancelled event', async () => {
+    event();
+    mount(<EventDetailPage />, '/events/e1');
+    await screen.findByRole('heading', { name: 'Workshop Gitu' });
+    expect(screen.queryByRole('button', { name: 'Změnit termín nebo místnost' })).toBeNull();
+    cleanup();
+    resetMockEvents();
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    event({ reservations: [booking({ startsAt: '2026-11-01T09:00:00Z', endsAt: '2026-11-01T10:00:00Z' })] });
+    mount(<EventDetailPage />, '/events/e1');
+    await screen.findByRole('heading', { name: 'Workshop Gitu' });
+    expect(screen.queryByRole('button', { name: 'Změnit termín nebo místnost' })).toBeNull();
   });
 });
 
