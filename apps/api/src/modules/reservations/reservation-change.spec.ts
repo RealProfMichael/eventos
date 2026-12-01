@@ -44,6 +44,7 @@ function fixture({ conflict = false, approval = false, organizerId = owner.id } 
   };
   const prisma = {
     reservation: { findUnique: vi.fn().mockResolvedValue(row) },
+    registration: { count: vi.fn().mockResolvedValue(15) },
     $transaction: async (run: (value: typeof tx) => Promise<unknown>) => {
       const result = await run(tx);
       committed = true;
@@ -57,13 +58,36 @@ function fixture({ conflict = false, approval = false, organizerId = owner.id } 
         ? { ok: false, conflicts: [{ kind: 'RESERVATION', message: 'Obsazeno' }] }
         : { ok: true, conflicts: [] },
     );
-  const availability = { check } as unknown as AvailabilityService;
+  const alternatives = vi.fn().mockResolvedValue([
+    {
+      room: {
+        id: 'room-3',
+        buildingId: 'b',
+        buildingCode: 'J',
+        code: 'J3',
+        type: 'Učebna',
+        capacity: 40,
+        floor: null,
+        department: null,
+        note: null,
+        features: [],
+        requiresApproval: false,
+        isActive: true,
+        source: 'LOCAL',
+      },
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      reasons: ['Jiná místnost ve stejném čase.'],
+    },
+  ]);
+  const availability = { check, alternatives } as unknown as AvailabilityService;
   const bus = new EventEmitter2();
   return {
     service: new ReservationsService(prisma, availability, bus),
     bus,
     tx,
     check,
+    alternatives,
     committed: () => committed,
   };
 }
@@ -120,6 +144,34 @@ describe('reservation change (B-21)', () => {
     expect(f.tx.reservation.update).not.toHaveBeenCalled();
     expect(f.tx.auditLog.create).not.toHaveBeenCalled();
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('answers a conflicting move with 409, the reasons and fresh alternatives (UC5 6a) without writing', async () => {
+    const f = fixture({ conflict: true });
+    const error = await f.service.change('reservation', { roomId: 'room-2' }, owner).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 409 });
+    const details = (
+      error as { getResponse(): { details: { conflicts: unknown[]; alternatives: unknown[] } } }
+    ).getResponse().details;
+    expect(details.conflicts).toHaveLength(1);
+    expect(details.alternatives).toHaveLength(1);
+    expect(f.alternatives).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'reservation', roomId: 'room' }),
+      20,
+    );
+    expect(f.tx.reservation.update).not.toHaveBeenCalled();
+    expect(f.tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('still reports the conflict when the alternatives cannot be computed', async () => {
+    const f = fixture({ conflict: true });
+    f.alternatives.mockRejectedValue(new Error('search down'));
+    const error = await f.service.change('reservation', { roomId: 'room-2' }, owner).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 409 });
+    expect(
+      (error as { getResponse(): { details: { alternatives: unknown[] } } }).getResponse().details
+        .alternatives,
+    ).toEqual([]);
   });
 
   it('rejects a conflicting move with 409 details and hides foreign reservations', async () => {

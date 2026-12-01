@@ -71,4 +71,33 @@ describe('sameRoomSlots', () => {
     }));
     expect(sameRoomSlots(long, original)).toHaveLength(3);
   });
+
+  it.each([
+    {
+      name: 'spring change (02:30 does not exist on 28. 3. 2027)',
+      // So 27. 3. 2027 02:30–03:30 SEČ.
+      original: { startsAt: '2027-03-27T01:30:00.000Z', endsAt: '2027-03-27T02:30:00.000Z' },
+      // Ne 28. 3. 08:00–09:30 SELČ (UTC+2) a Po 29. 3. 08:00–09:30.
+      gaps: [
+        { startsAt: '2027-03-28T06:00:00.000Z', endsAt: '2027-03-28T07:30:00.000Z' },
+        { startsAt: '2027-03-29T06:00:00.000Z', endsAt: '2027-03-29T07:30:00.000Z' },
+      ],
+      sunday: { startsAt: '2027-03-28T06:00:00.000Z', endsAt: '2027-03-28T07:00:00.000Z' },
+    },
+    {
+      name: 'autumn change (02:30 happens twice on 31. 10. 2027)',
+      // So 30. 10. 2027 02:30–03:30 SELČ.
+      original: { startsAt: '2027-10-30T00:30:00.000Z', endsAt: '2027-10-30T01:30:00.000Z' },
+      // Ne 31. 10. 08:00–09:30 SEČ (UTC+1) a Po 1. 11. 08:00–09:30.
+      gaps: [
+        { startsAt: '2027-10-31T07:00:00.000Z', endsAt: '2027-10-31T08:30:00.000Z' },
+        { startsAt: '2027-11-01T07:00:00.000Z', endsAt: '2027-11-01T08:30:00.000Z' },
+      ],
+      sunday: { startsAt: '2027-10-31T07:00:00.000Z', endsAt: '2027-10-31T08:00:00.000Z' },
+    },
+  ])('does not fail around the $name and keeps the other alternatives', ({ original, gaps, sunday }) => {
+    const slots = sameRoomSlots(gaps, original, 5);
+    expect(slots).toHaveLength(2);
+    expect(slots).toContainEqual(sunday);
+  });
 });

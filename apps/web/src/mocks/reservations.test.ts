@@ -5,6 +5,7 @@ import {
   EventDetailSchema,
   EventSchema,
   ReservationAlternativeSchema,
+  ReservationChangeConflictSchema,
   ReservationSchema,
 } from '@eventos/shared';
 import { handlers } from './handlers';
@@ -219,11 +220,14 @@ describe('reservation change and alternatives mock (WP-B-21)', () => {
     );
     const clash = await patch(row.id, { endsAt: '2026-11-18T19:00:00Z' });
     expect(clash.status).toBe(409);
-    const details = ((await clash.json()) as { details: { conflicts: { kind: string; refId?: string }[] } })
-      .details;
+    const details = ReservationChangeConflictSchema.parse(
+      ((await clash.json()) as { details: unknown }).details,
+    );
     expect(details.conflicts).toEqual(
       expect.arrayContaining([expect.objectContaining({ kind: 'RESERVATION' })]),
     );
+    // UC5 6a: 409 nese i nové alternativy pro původní rezervaci.
+    expect(details.alternatives.length).toBeGreaterThan(0);
     expect(reservations().find((item) => item.id === row.id)?.endsAt).toBe('2026-11-18T18:30:00.000Z');
     expect(other.status).not.toBe('CANCELLED');
   });

@@ -5,9 +5,11 @@ import { Prisma } from '@prisma/client';
 import {
   ChangeReservationSchema,
   CreateReservationSchema,
+  ReservationChangeConflictSchema,
   ReservationSchema,
   TimeRangeSchema,
   type ChangeReservation,
+  type ConflictCheckResult,
   type CreateReservation,
   type DomainEvent,
   type Reservation,
@@ -158,7 +160,25 @@ export class ReservationsService {
     const hint = await this.prisma.reservation.findUnique({ where: { id } });
     if (!hint) throw new NotFoundException('Rezervace nenalezena.');
     const targetRoomId = body.roomId ?? hint.roomId;
-    const outcome = await withResourceLocks(
+    const outcome = await this.lockedChange(id, hint, targetRoomId, body, actor).catch(
+      async (error: unknown) => {
+        // UC5 6a: cíl je obsazený → 409 s novými ověřenými alternativami; rezervace zůstává beze změny.
+        if (error instanceof ReservationMoveConflict) throw await this.moveConflict(id, error.result);
+        throw error;
+      },
+    );
+    if (outcome.event) this.publish(outcome.event);
+    return outcome.reservation;
+  }
+
+  private lockedChange(
+    id: string,
+    hint: { eventId: string; roomId: string },
+    targetRoomId: string,
+    body: ChangeReservation,
+    actor: AuthUser,
+  ) {
+    return withResourceLocks(
       this.prisma,
       [`event:${hint.eventId}`, `room:${hint.roomId}`, `room:${targetRoomId}`],
       async (tx) => {
@@ -200,11 +220,7 @@ export class ReservationsService {
             actor,
             tx,
           );
-          if (!result.ok)
-            throw new ConflictException({
-              message: 'Rezervaci nelze přesunout na zvolenou místnost a termín.',
-              details: result,
-            });
+          if (!result.ok) throw new ReservationMoveConflict(result);
           const room = await tx.room.findUniqueOrThrow({ where: { id: targetRoomId } });
           status = room.requiresApproval ? 'PENDING' : 'CONFIRMED';
         }
@@ -231,8 +247,22 @@ export class ReservationsService {
         return { reservation, event: await this.audit(tx, 'changed', before, reservation, actor) };
       },
     ).catch(reservationWriteError);
-    if (outcome.event) this.publish(outcome.event);
-    return outcome.reservation;
+  }
+
+  /** 409 pro kolizi při přesunu: důvody + čerstvé alternativy (výpočet mimo zámky, nad aktuálním stavem). */
+  private async moveConflict(id: string, result: ConflictCheckResult) {
+    let alternatives: Awaited<ReturnType<ReservationsService['computeAlternatives']>> = [];
+    try {
+      const current = await this.prisma.reservation.findUnique({ where: { id }, include: { event: true } });
+      if (current) alternatives = await this.computeAlternatives(current);
+    } catch (error) {
+      // Nabídka je pomůcka; její selhání nesmí zakrýt skutečný důvod odmítnutí změny.
+      this.logger.warn(`Alternativy po kolizi změny se nepodařilo spočítat: ${String(error)}`);
+    }
+    return new ConflictException({
+      message: 'Rezervaci nelze přesunout na zvolenou místnost a termín.',
+      details: ReservationChangeConflictSchema.parse({ ...result, alternatives }),
+    });
   }
 
   /** B-21: jiné místnosti ve stejném čase a jiné časy v původní místnosti pro aktivní budoucí rezervaci. */
@@ -245,6 +275,17 @@ export class ReservationsService {
       throw new ConflictException('Alternativy lze hledat jen pro čekající nebo potvrzenou rezervaci.');
     if (current.startsAt.getTime() <= Date.now())
       throw new ConflictException('Pro probíhající nebo minulou rezervaci se alternativy nehledají.');
+    return this.computeAlternatives(current);
+  }
+
+  private async computeAlternatives(current: {
+    id: string;
+    eventId: string;
+    roomId: string;
+    startsAt: Date;
+    endsAt: Date;
+    event: { expectedAttendees: number; capacityLimit: number | null };
+  }): Promise<ReservationAlternative[]> {
     const registered = await this.prisma.registration.count({
       where: { eventId: current.eventId, status: 'REGISTERED' },
     });
@@ -366,4 +407,11 @@ function toReservationDto(row: {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     note: row.note,
   });
+}
+
+/** Kolize dostupnosti při přesunu; služba ji převede na 409 s alternativami (UC5 6a). */
+class ReservationMoveConflict extends ConflictException {
+  constructor(readonly result: ConflictCheckResult) {
+    super({ message: 'Rezervaci nelze přesunout na zvolenou místnost a termín.', details: result });
+  }
 }
