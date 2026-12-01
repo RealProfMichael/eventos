@@ -206,6 +206,55 @@ describe('event list and actual shared mock read endpoints', () => {
 });
 
 describe('event detail', () => {
+  it('lets the organizer correct the title and description of a published event with a reservation', async () => {
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    const stored = event({ registrations: [registration('REGISTERED')] });
+    const reservationBefore = { ...stored.reservations[0] };
+    const user = userEvent.setup();
+    mount(<EventDetailPage />, '/events/e1');
+    const openEditor = () => user.click(screen.getByRole('button', { name: 'Upravit akci' }));
+    await screen.findByRole('heading', { name: 'Workshop Gitu' });
+    await openEditor();
+    const title = screen.getByRole('textbox', { name: 'Název akce' });
+    const description = screen.getByRole('textbox', { name: 'Popis akce' });
+    expect(title).toHaveProperty('value', 'Workshop Gitu');
+    expect(description).toHaveProperty('value', 'Popis workshopu');
+    await user.clear(title);
+    await user.click(screen.getByRole('button', { name: 'Uložit změny' }));
+    await screen.findByText('Název akce musí mít alespoň 3 znaky.');
+    await user.type(title, 'Workshop práce s Gitem');
+    await user.clear(description);
+    await user.type(description, 'Doplněný program workshopu.');
+    await user.click(screen.getByRole('button', { name: 'Uložit změny' }));
+    await screen.findByRole('heading', { name: 'Workshop práce s Gitem' });
+    await screen.findByText('Doplněný program workshopu.');
+    expect(stored.reservations).toEqual([reservationBefore]);
+    expect(stored.registrations).toEqual([registration('REGISTERED')]);
+    expect(stored.registrationOpen).toBe(true);
+
+    await openEditor();
+    await user.clear(screen.getByRole('textbox', { name: 'Název akce' }));
+    await user.click(screen.getByRole('button', { name: 'Zrušit úpravy' }));
+    expect(stored.title).toBe('Workshop práce s Gitem');
+    expect(screen.queryByRole('textbox', { name: 'Název akce' })).toBeNull();
+  });
+
+  it('lets an administrator clear another organizer’s description without overwriting the title', async () => {
+    auth.id = 'admin';
+    tokenStorage.set('mock.admin');
+    const stored = event();
+    const user = userEvent.setup();
+    mount(<EventDetailPage />, '/events/e1');
+    await user.click(await screen.findByRole('button', { name: 'Upravit akci' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Popis akce' }));
+    stored.title = 'Mezitím přejmenovaný workshop';
+    await user.click(screen.getByRole('button', { name: 'Uložit změny' }));
+    await screen.findByRole('heading', { name: 'Mezitím přejmenovaný workshop' });
+    await screen.findByText('Pořadatel zatím nepřidal popis.');
+    expect(stored.description).toBe('');
+  });
+
   it('renders Prague times, real counts and own WAITLISTED state without exposing private data', async () => {
     event({
       description: '<script>untrusted</script>',
@@ -223,6 +272,7 @@ describe('event detail', () => {
     expect(screen.getByText('<script>untrusted</script>')).toBeTruthy();
     expect(document.querySelector('script')).toBeNull();
     expect(screen.queryByText('Private booking note')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upravit akci' })).toBeNull();
   });
   it('keeps a foreign draft indistinguishable from a missing event', async () => {
     event({ status: 'DRAFT', title: 'Secret title' });

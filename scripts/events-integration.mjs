@@ -23,7 +23,8 @@ export async function verifyEvents({ prisma, request, token, shared, organizer, 
     assert.equal(response.status, 201, JSON.stringify(response.data));
     return shared.EventSchema.parse(response.data);
   };
-  const patch = (id, body) => request(`/events/${id}`, { method: 'PATCH', token, body });
+  const patch = (id, body, bearer = token) =>
+    request(`/events/${id}`, { method: 'PATCH', token: bearer, body });
   const state = async (id) => ({
     event: await prisma.event.findUnique({
       where: { id },
@@ -81,6 +82,29 @@ export async function verifyEvents({ prisma, request, token, shared, organizer, 
     const published = await request(`/events/${event.id}/publish`, { method: 'POST', token });
     assert.equal(published.status, 201);
     assert.equal(published.data.registrationOpen, true);
+    const edit = { title: 'Upřesněný workshop', description: 'Aktualizovaný program akce.' };
+    const old = await state(event.id);
+    const editTokens = {};
+    for (const role of ['student', 'spravce', 'admin']) {
+      const login = await request('/auth/login', {
+        method: 'POST',
+        body: { email: `${role}@eventos.local`, password: 'eventos123' },
+      });
+      assert.equal(login.status, 201);
+      editTokens[role] = shared.LoginResponseSchema.parse(login.data).accessToken;
+    }
+    for (const role of ['student', 'spravce']) {
+      assert.equal((await patch(event.id, edit, editTokens[role])).status, 403);
+    }
+    assert.deepEqual(await state(event.id), old);
+    assert.equal((await patch(event.id, edit)).status, 200);
+    assert.equal((await patch(event.id, { description: '' }, editTokens.admin)).status, 200);
+    const afterEdit = await state(event.id);
+    assert.equal(afterEdit.event.title, edit.title);
+    assert.equal(afterEdit.event.description, '');
+    assert.equal(afterEdit.event.registrationOpen, true);
+    assert.deepEqual(afterEdit.event.reservations, old.event.reservations);
+    assert.equal(afterEdit.audits.length, old.audits.length + 2);
     assert.equal((await patch(event.id, { registrationOpen: false })).status, 200);
     const block = await blockRoom();
     const check = await request('/availability/check', {
@@ -173,7 +197,7 @@ export async function verifyEvents({ prisma, request, token, shared, organizer, 
     await prisma.$executeRawUnsafe(`DROP FUNCTION ${auditGuard}()`);
     auditGuard = undefined;
     console.log(
-      'Events B-12 OK: PostgreSQL Int boundaries, rejected writes without audit, blocked/stale/inactive reopen, one CONFIRMED reservation, recovery and closing during outage.',
+      'Events B-12 OK: title and description editing after reservation, owner/admin permissions, PostgreSQL Int boundaries, audit, reopening checks and recovery.',
     );
   } finally {
     if (auditGuard) {

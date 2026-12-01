@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { EventDetailSchema, RoomSchema, formatPrague } from '@eventos/shared';
+import { EventDetailSchema, RoomSchema, formatPrague, type EventDetail } from '@eventos/shared';
 import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Badge, Card, PageHeader } from '@/components/ui/primitives';
@@ -11,13 +11,15 @@ import { EventRegistration } from './EventRegistration';
 import { ReservationMove } from './ReservationMove';
 import { NotifyParticipants } from './NotifyParticipants';
 import { EventCover, ManageEventCover } from './EventCover';
+import { EventAbout } from './EventAbout';
 
 export function EventDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const detailKey = ['events', 'detail', user?.id, user?.role, id] as const;
   const detail = useQuery({
-    queryKey: ['events', 'detail', user?.id, user?.role, id],
+    queryKey: detailKey,
     queryFn: async () => EventDetailSchema.parse(await api.get(`/events/${encodeURIComponent(id!)}`)),
     enabled: !!id && !!user,
     retry: false,
@@ -114,13 +116,19 @@ export function EventDetailPage() {
             )}
             <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-5">
-                <Card>
-                  <h2 className="text-lg font-semibold">O akci</h2>
-                  <p className="mt-3 whitespace-pre-wrap break-words">
-                    {event.description || 'Pořadatel zatím nepřidal popis.'}
-                  </p>
-                  <p className="mt-2 text-sm">Plánovaný počet účastníků: {event.expectedAttendees}</p>
-                </Card>
+                <EventAbout
+                  key={`${event.id}:${user.id}:${user.role}`}
+                  event={event}
+                  canEdit={canManage && (event.status === 'DRAFT' || event.status === 'PUBLISHED')}
+                  onSaved={({ title, description }) => {
+                    queryClient.setQueryData<EventDetail>(detailKey, (current) =>
+                      current ? { ...current, title, description } : current,
+                    );
+                    for (const key of ['events', 'calendar', 'dashboard', 'audit', 'notifications']) {
+                      void queryClient.invalidateQueries({ queryKey: [key] });
+                    }
+                  }}
+                />
                 <Card>
                   <h2 className="text-lg font-semibold">Termín a místnost</h2>
                   {canManage &&
