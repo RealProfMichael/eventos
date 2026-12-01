@@ -3,6 +3,7 @@ import {
   parsePragueInput,
   toPragueInput,
   ReservationAlternativeSchema,
+  ReservationChangeConflictSchema,
   ReservationSchema,
   RoomSchema,
   type Reservation,
@@ -79,6 +80,7 @@ export function ReservationChange({
   reservation,
   rooms,
   minCapacity = 1,
+  impact,
   onChanged,
 }: {
   reservation: Reservation;
@@ -86,12 +88,16 @@ export function ReservationChange({
   rooms?: Room[];
   /** Potřebná kapacita akce; výběr vlastní místnosti pak nabízí jen místnosti, které ji pojmou. */
   minCapacity?: number;
+  /** Dopad na účastníky pro souhrn (UC5 krok 4): počty REGISTERED a WAITLISTED z detailu akce. */
+  impact?: { registered: number; waitlisted: number };
   onChanged?: (reservation: Reservation) => void;
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  /** Po 409 s novou nabídkou (UC5 6a): proč se vybraný termín nepodařilo uložit. */
+  const [staleReasons, setStaleReasons] = useState<string[] | null>(null);
 
   const roomList = useQuery({
     queryKey: ['rooms', 'all'],
@@ -108,8 +114,15 @@ export function ReservationChange({
         a.code.localeCompare(b.code, 'cs', { numeric: true }),
     );
 
+  const alternativesKey = [
+    'reservations',
+    reservation.id,
+    'alternatives',
+    reservation.roomId,
+    reservation.startsAt,
+  ];
   const alternatives = useQuery({
-    queryKey: ['reservations', reservation.id, 'alternatives', reservation.roomId, reservation.startsAt],
+    queryKey: alternativesKey,
     queryFn: async () =>
       ReservationAlternativeSchema.array().parse(
         await api.get(`/reservations/${reservation.id}/alternatives`),
@@ -136,6 +149,15 @@ export function ReservationChange({
       setProposal(null);
       onChanged?.(saved);
     },
+    onError: (error) => {
+      // UC5 6a: cíl mezitím někdo obsadil → API vrátí důvody a novou ověřenou nabídku. Vrátíme se k výběru.
+      if (!(error instanceof ApiError) || error.status !== 409) return;
+      const fresh = ReservationChangeConflictSchema.safeParse(error.details);
+      if (!fresh.success) return;
+      queryClient.setQueryData(alternativesKey, fresh.data.alternatives);
+      setStaleReasons(conflictMessages(error));
+      setProposal(null);
+    },
   });
 
   function reset(nextOpen: boolean) {
@@ -143,6 +165,7 @@ export function ReservationChange({
     if (!nextOpen) {
       setProposal(null);
       setFormError(null);
+      setStaleReasons(null);
       change.reset();
     }
   }
@@ -150,6 +173,7 @@ export function ReservationChange({
   function choose(next: Proposal) {
     change.reset();
     setFormError(null);
+    setStaleReasons(null);
     setProposal(next);
   }
 
@@ -157,8 +181,11 @@ export function ReservationChange({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      const startsAt = parsePragueInput(String(form.get('from')));
-      const endsAt = parsePragueInput(String(form.get('to')));
+      // Nezměněné pole zachová přesný uložený čas (formulář pracuje jen na minuty).
+      const exact = (value: string, original: string) =>
+        value === toPragueInput(original) ? original : parsePragueInput(value);
+      const startsAt = exact(String(form.get('from')), reservation.startsAt);
+      const endsAt = exact(String(form.get('to')), reservation.endsAt);
       if (Date.parse(endsAt) <= Date.parse(startsAt)) throw new Error('Začátek musí být před koncem.');
       const roomId = String(form.get('room'));
       if (roomId === reservation.roomId && startsAt === reservation.startsAt && endsAt === reservation.endsAt)
@@ -204,6 +231,27 @@ export function ReservationChange({
                 {roomLabel(proposal.room)}, {interval(proposal.startsAt, proposal.endsAt)}
               </dd>
             </dl>
+            <dl
+              aria-label="Dopad na účastníky"
+              className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm sm:grid-cols-[auto_1fr]"
+            >
+              {impact && (
+                <>
+                  <dt className="text-slate-500">Přihlášeno</dt>
+                  <dd>{impact.registered}</dd>
+                  <dt className="text-slate-500">Čekající</dt>
+                  <dd>{impact.waitlisted}</dd>
+                </>
+              )}
+              <dt className="text-slate-500">Kapacita nové místnosti</dt>
+              <dd>{proposal.room ? proposal.room.capacity : 'není známa'}</dd>
+            </dl>
+            {proposal.room && impact && proposal.room.capacity < impact.registered && (
+              <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">
+                Místnost nepojme všech {impact.registered} přihlášených. Server změnu odmítne; přihlášení se
+                automaticky nepřesouvají na čekací listinu.
+              </p>
+            )}
             {proposal.room?.requiresApproval && (
               <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                 Tato místnost vyžaduje schválení. Po změně bude rezervace čekat na správce prostor.
@@ -235,6 +283,18 @@ export function ReservationChange({
           </section>
         ) : (
           <div className="space-y-5">
+            {staleReasons && (
+              <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                <p>Vybraný termín už není volný. Nabídka níže je aktualizovaná.</p>
+                {staleReasons.length > 0 && (
+                  <ul className="mt-2 list-disc pl-5">
+                    {staleReasons.map((message) => (
+                      <li key={message}>{message}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <section aria-labelledby="change-alternatives">
               <h3 id="change-alternatives" className="font-medium">
                 Navržené alternativy

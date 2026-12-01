@@ -71,13 +71,18 @@ const alternatives = [
   },
 ];
 
-function show(onChanged = vi.fn(), minCapacity?: number) {
+function show(
+  onChanged = vi.fn(),
+  minCapacity?: number,
+  options: { impact?: { registered: number; waitlisted: number }; reservation?: Reservation } = {},
+) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ReservationChange
-        reservation={reservation}
+        reservation={options.reservation ?? reservation}
         rooms={rooms}
         minCapacity={minCapacity}
+        impact={options.impact}
         onChanged={onChanged}
       />
     </QueryClientProvider>,
@@ -172,6 +177,69 @@ describe('ReservationChange', () => {
     expect(await screen.findByText(/Alternativy se nepodařilo načíst/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pokračovat' }));
     expect(screen.getByText('Zvolte jinou místnost nebo jiný čas.')).toBeTruthy();
+  });
+});
+
+describe('ReservationChange review follow-ups', () => {
+  it('keeps the exact stored time when only the room changes', async () => {
+    get.mockResolvedValue([]);
+    patch.mockResolvedValue({ ...reservation, roomId: 'r2' });
+    const precise = {
+      ...reservation,
+      startsAt: '2026-11-18T17:00:25.123Z',
+      endsAt: '2026-11-18T18:00:59.900Z',
+    };
+    show(vi.fn(), undefined, { reservation: precise });
+    await screen.findByText(/Žádná vhodná alternativa/);
+    fireEvent.change(screen.getByLabelText('Místnost'), { target: { value: 'r2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/reservations/res-1', { roomId: 'r2' }));
+  });
+
+  it('shows the impact on participants and warns when the new room is too small', async () => {
+    get.mockResolvedValue([
+      { room: rooms[4], startsAt: reservation.startsAt, endsAt: reservation.endsAt, reasons: ['x'] },
+      ...alternatives,
+    ]);
+    show(vi.fn(), undefined, { impact: { registered: 12, waitlisted: 3 } });
+    fireEvent.click(await screen.findByRole('button', { name: /Vybrat J \/ J2,/ }));
+    expect(screen.getByLabelText('Dopad na účastníky').textContent).toContain('Přihlášeno12');
+    expect(screen.getByLabelText('Dopad na účastníky').textContent).toContain('Čekající3');
+    expect(screen.getByLabelText('Dopad na účastníky').textContent).toContain('Kapacita nové místnosti40');
+    expect(screen.queryByText(/nepojme všech/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zpět na výběr' }));
+    fireEvent.click(screen.getByRole('button', { name: /Vybrat J \/ J4,/ }));
+    expect(screen.getByText(/nepojme všech 12 přihlášených/)).toBeTruthy();
+  });
+
+  it('returns to the choice with the fresh offer after a 409 with new alternatives (UC5 6a)', async () => {
+    get.mockResolvedValue(alternatives);
+    patch.mockRejectedValue(
+      new ApiError(409, 'Rezervaci nelze přesunout na zvolenou místnost a termín.', {
+        ok: false,
+        conflicts: [{ kind: 'RESERVATION', message: 'Termín koliduje s jinou rezervací.' }],
+        alternatives: [
+          {
+            room: rooms[1],
+            startsAt: reservation.startsAt,
+            endsAt: reservation.endsAt,
+            reasons: ['Jiná místnost ve stejném čase.'],
+          },
+        ],
+      }),
+    );
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: /Vybrat J \/ J2,/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
+    expect(
+      await screen.findByText('Vybraný termín už není volný. Nabídka níže je aktualizovaná.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Termín koliduje s jinou rezervací.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Vybrat J \/ J10,/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Vybrat J \/ J2,/ })).toBeNull();
+    expect(get).toHaveBeenCalledTimes(1);
   });
 });
 

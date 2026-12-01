@@ -114,6 +114,10 @@ export function EventDetailPage() {
                                         event.expectedAttendees,
                                         event.capacityLimit ?? 0,
                                       )}
+                                      impact={{
+                                        registered: event.registeredCount,
+                                        waitlisted: event.waitlistedCount,
+                                      }}
                                       onChanged={() => void detail.refetch()}
                                     />
                                   </div>
