@@ -1,17 +1,148 @@
-import { Placeholder } from '@/components/Placeholder';
+import { useQuery } from '@tanstack/react-query';
+import { EventDetailSchema, RoomSchema, formatPrague } from '@eventos/shared';
+import { Link, useParams } from 'react-router';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
+import { Badge, Card, PageHeader } from '@/components/ui/primitives';
+import { Button } from '@/components/ui/button';
+import { api, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { eventLabels, registrationWritesAvailable, reservationLabels } from './event-view';
+import { EventRegistration } from './EventRegistration';
+import { ReservationChange, canChangeReservation, canManageEventReservations } from './ReservationChange';
 
 export function EventDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const detail = useQuery({
+    queryKey: ['events', 'detail', user?.id, user?.role, id],
+    queryFn: async () => EventDetailSchema.parse(await api.get(`/events/${encodeURIComponent(id!)}`)),
+    enabled: !!id && !!user,
+    retry: false,
+  });
+  const rooms = useQuery({
+    queryKey: ['rooms', 'all'],
+    queryFn: async () => RoomSchema.array().parse(await api.get('/rooms')),
+    enabled: !!detail.data?.reservations.length && !!user,
+    retry: false,
+  });
+  const event = detail.data;
   return (
-    <Placeholder
-      title="Detail akce"
-      useCase="UC4 / UC5 / UC8"
-      workPackages={['WP-FE-13', 'WP-FE-21', 'WP-FE-23', 'WP-B-14']}
-      description="Informace o akci, rezervace, přihlášení účastníka, změny a historie."
-      todo={[
-        'Přihlásit / odhlásit (kapacita, čekací listina) – WP-FE-13',
-        'Změnit rezervaci + výběr alternativy – WP-FE-21',
-        'Timeline historie změn (USER / AI / SYSTEM) – WP-FE-23',
-      ]}
-    />
+    <div className="space-y-5 [&_h1]:break-words">
+      <Link to="/events" className="inline-block text-sm text-brand-700 underline">
+        Zpět na akce
+      </Link>
+      {!user ? (
+        <p role="alert">Pro zobrazení akce se přihlaste.</p>
+      ) : !id ? (
+        <p role="alert">Chybí odkaz na akci.</p>
+      ) : detail.isPending ? (
+        <LoadingState label="Načítám detail akce…" />
+      ) : detail.isError ? (
+        detail.error instanceof ApiError && detail.error.status === 404 ? (
+          <EmptyState title="Akce není dostupná" description="Odkaz neexistuje nebo k akci nemáte přístup." />
+        ) : (
+          <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+        )
+      ) : (
+        event && (
+          <>
+            <PageHeader title={event.title} />
+            <Button variant="outline" disabled={detail.isFetching} onClick={() => void detail.refetch()}>
+              Obnovit údaje
+            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Badge>{eventLabels[event.status]}</Badge>
+              <Badge>{event.visibility === 'PUBLIC' ? 'Veřejná pro přihlášené členy' : 'Interní'}</Badge>
+            </div>
+            {event.status === 'CANCELLED' && (
+              <p role="status" className="rounded-lg bg-rose-50 p-4 text-rose-900">
+                Akce je zrušená. Zobrazené rezervace jsou její historie, nikoli nabídka volného termínu.
+              </p>
+            )}
+            <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-5">
+                <Card>
+                  <h2 className="text-lg font-semibold">O akci</h2>
+                  <p className="mt-3 whitespace-pre-wrap break-words">
+                    {event.description || 'Pořadatel zatím nepřidal popis.'}
+                  </p>
+                  <p className="mt-4 text-sm text-slate-600">
+                    {event.organizerId === user.id
+                      ? 'Pořadatel: vy'
+                      : 'Jméno pořadatele není v dostupných údajích uvedené.'}
+                  </p>
+                  <p className="mt-2 text-sm">Plánovaný počet účastníků: {event.expectedAttendees}</p>
+                </Card>
+                <Card>
+                  <h2 className="text-lg font-semibold">Termín a místnost</h2>
+                  <p className="mt-1 text-sm text-slate-500">Časy jsou uvedené pro Prahu.</p>
+                  {event.reservations.length === 0 ? (
+                    <p className="mt-3">Akce zatím nemá rezervovanou místnost ani potvrzený termín.</p>
+                  ) : (
+                    <ul className="mt-4 space-y-4">
+                      {[...event.reservations]
+                        .sort(
+                          (a, b) =>
+                            Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
+                        )
+                        .map((reservation) => {
+                          const room = rooms.data?.find((item) => item.id === reservation.roomId);
+                          return (
+                            <li key={reservation.id} className="rounded-lg border border-slate-200 p-4">
+                              <Badge>{reservationLabels[reservation.status]}</Badge>
+                              <p className="mt-2 break-words">
+                                {formatPrague(reservation.startsAt)} až {formatPrague(reservation.endsAt)}
+                              </p>
+                              <Link
+                                to={`/rooms/${encodeURIComponent(reservation.roomId)}`}
+                                className="mt-2 inline-block text-brand-700 underline"
+                              >
+                                {room ? `${room.buildingCode} / ${room.code}` : 'Detail místnosti'}
+                              </Link>
+                              {reservation.status === 'PENDING' && (
+                                <p className="mt-2 text-sm text-amber-800">
+                                  Termín čeká na schválení správce prostor.
+                                </p>
+                              )}
+                              {canManageEventReservations(user, event) &&
+                                canChangeReservation(reservation) && (
+                                  <div className="mt-3">
+                                    <ReservationChange
+                                      reservation={reservation}
+                                      rooms={rooms.data}
+                                      minCapacity={Math.max(
+                                        event.expectedAttendees,
+                                        event.capacityLimit ?? 0,
+                                      )}
+                                      impact={{
+                                        registered: event.registeredCount,
+                                        waitlisted: event.waitlistedCount,
+                                      }}
+                                      onChanged={() => void detail.refetch()}
+                                    />
+                                  </div>
+                                )}
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  )}
+                  {rooms.isError && (
+                    <p role="status" className="mt-3 text-sm text-amber-800">
+                      Názvy místností se nepodařilo načíst. Termíny rezervací zůstávají zobrazené.
+                    </p>
+                  )}
+                </Card>
+              </div>
+              <EventRegistration
+                key={`${event.id}:${user.id}:${user.role}`}
+                event={event}
+                available={registrationWritesAvailable}
+              />
+            </div>
+          </>
+        )
+      )}
+    </div>
   );
 }
