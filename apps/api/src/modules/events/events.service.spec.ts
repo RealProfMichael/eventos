@@ -17,7 +17,8 @@ const organizer: AuthUser = { id: 'org', email: 'o@eventos.local', name: 'Olga',
 const member: AuthUser = { id: 'mem', email: 'm@eventos.local', name: 'Standa', role: 'MEMBER' };
 const manager: AuthUser = { id: 'mgr', email: 's@eventos.local', name: 'Stanislav', role: 'SPACE_MANAGER' };
 const admin: AuthUser = { id: 'adm', email: 'a@eventos.local', name: 'Adéla', role: 'ADMIN' };
-const future = new Date('2026-12-01T15:00:00.000Z');
+// Relativně k dnešku: pevné datum v testu po svém uplynutí rozbilo dashboard (endsAt > now).
+const future = new Date(Date.now() + 30 * 86_400_000);
 const past = new Date('2026-10-01T15:00:00.000Z');
 
 type StoredEvent = EventRow & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
