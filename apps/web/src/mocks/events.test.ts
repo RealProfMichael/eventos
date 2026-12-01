@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { setupServer } from 'msw/node';
-import { EventSchema, ReservationSchema } from '@eventos/shared';
+import { CalendarItemSchema, EventSchema, ReservationSchema } from '@eventos/shared';
 import { handlers } from './handlers';
 import { resetMockEvents } from './events';
 import { mockEvents, mockEventRoomBlocks } from './event-data';
@@ -129,3 +129,19 @@ it.each(['expectedAttendees', 'capacityLimit'])(
     expect(event).toEqual(before);
   },
 );
+it('keeps a cancelled event in the calendar like the API, only for those who may read it', async () => {
+  const event = await create();
+  expect((await send(`/events/${event.id}/publish`, 'POST')).status).toBe(201);
+  expect((await send(`/events/${event.id}/cancel`, 'POST')).status).toBe(201);
+  const range = '?from=2026-11-16T00:00:00.000Z&to=2026-11-23T00:00:00.000Z';
+  const own = CalendarItemSchema.array().parse(await (await send(`/calendar${range}`, 'GET')).json());
+  expect(own.filter((item) => item.eventId === event.id)).toEqual([
+    expect.objectContaining({ id: 'booking', status: 'CANCELLED' }),
+  ]);
+  const student = await fetch(`${base}/calendar${range}`, {
+    headers: { Authorization: 'Bearer mock.member' },
+  });
+  expect(student.status).toBe(200);
+  const seen = CalendarItemSchema.array().parse(await student.json());
+  expect(seen.some((item) => item.eventId === event.id)).toBe(false);
+});

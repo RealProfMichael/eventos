@@ -117,7 +117,11 @@ export class EventsService {
     const campus = forAssistant ? campusBuildingScope() : undefined;
     const rows = await this.prisma.reservation.findMany({
       where: {
-        status: { in: ['PENDING', 'CONFIRMED'] },
+        // A cancelled event keeps its (cancelled) reservations visible to whoever may still read it (UC3 6b).
+        OR: [
+          { status: { in: ['PENDING', 'CONFIRMED'] } },
+          { status: 'CANCELLED', event: { status: 'CANCELLED' } },
+        ],
         startsAt: { lt: new Date(query.to) },
         endsAt: { gt: new Date(query.from) },
         roomId: query.roomId,
