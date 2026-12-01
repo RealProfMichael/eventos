@@ -58,10 +58,17 @@ const roomLabel = (room: Room | undefined, fallback = 'Místnost') =>
 const interval = (startsAt: string, endsAt: string) =>
   `${formatPrague(startsAt)} – ${formatPrague(endsAt, { timeStyle: 'short' })}`;
 
+/** Důvody konfliktu z API s časem kolize; stejné řádky (např. více hodin výuky) se nezopakují. */
 function conflictMessages(error: unknown): string[] {
   if (!(error instanceof ApiError)) return [];
-  const details = error.details as { conflicts?: { message: string }[] } | undefined;
-  return details?.conflicts?.map((conflict) => conflict.message) ?? [];
+  const details = error.details as
+    { conflicts?: { message: string; startsAt?: string; endsAt?: string }[] } | undefined;
+  const lines = (details?.conflicts ?? []).map((conflict) =>
+    conflict.startsAt && conflict.endsAt
+      ? `${conflict.message} (${interval(conflict.startsAt, conflict.endsAt)})`
+      : conflict.message,
+  );
+  return [...new Set(lines)];
 }
 
 /**
@@ -210,8 +217,8 @@ export function ReservationChange({
                 <p>{change.error.message}</p>
                 {conflicts.length > 0 && (
                   <ul className="mt-2 list-disc pl-5">
-                    {conflicts.map((message, index) => (
-                      <li key={index}>{message}</li>
+                    {conflicts.map((message) => (
+                      <li key={message}>{message}</li>
                     ))}
                   </ul>
                 )}

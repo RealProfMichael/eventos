@@ -107,7 +107,21 @@ describe('ReservationChange', () => {
     patch.mockRejectedValue(
       new ApiError(409, 'Rezervaci nelze přesunout na zvolenou místnost a termín.', {
         ok: false,
-        conflicts: [{ kind: 'RESERVATION', message: 'Místnost je mezitím obsazená.' }],
+        conflicts: [
+          { kind: 'RESERVATION', message: 'Místnost je mezitím obsazená.' },
+          {
+            kind: 'SCHEDULE',
+            message: 'Termín koliduje s rozvrhem STAG.',
+            startsAt: '2026-11-19T17:00:00.000Z',
+            endsAt: '2026-11-19T17:45:00.000Z',
+          },
+          {
+            kind: 'SCHEDULE',
+            message: 'Termín koliduje s rozvrhem STAG.',
+            startsAt: '2026-11-19T17:00:00.000Z',
+            endsAt: '2026-11-19T17:45:00.000Z',
+          },
+        ],
       }),
     );
     const onChanged = show();
@@ -115,6 +129,9 @@ describe('ReservationChange', () => {
     expect(patch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Potvrdit změnu' }));
     expect(await screen.findByText('Místnost je mezitím obsazená.')).toBeTruthy();
+    expect(
+      screen.getAllByText(/Termín koliduje s rozvrhem STAG\. \(19\. 11\. 2026 18:00 – 18:45\)/),
+    ).toHaveLength(1);
     expect(patch).toHaveBeenCalledWith('/reservations/res-1', {
       startsAt: '2026-11-19T17:00:00.000Z',
       endsAt: '2026-11-19T18:00:00.000Z',
