@@ -7,7 +7,7 @@ import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { PRAGUE_TIME_ZONE, type Building, type CalendarItem, type Room } from '@eventos/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -107,7 +107,12 @@ export function CalendarPage() {
   });
   const events = useMemo(() => (calendar.data ?? []).map(toEvent), [calendar.data]);
 
+  // Při přechodu mezi mobilním a širokým zobrazením se kalendář vytvoří znovu (`key`);
+  // naposledy zobrazené datum se předá jako initialDate, aby se nevracel na dnešek.
+  const shownDate = useRef<Date | undefined>(undefined);
+
   const onDatesSet = (info: DatesSetArg) => {
+    shownDate.current = info.view.calendar.getDate();
     const next = { from: toInstant(info.startStr), to: toInstant(info.endStr) };
     setRange((prev) => (prev?.from === next.from && prev.to === next.to ? prev : next));
   };
@@ -181,6 +186,7 @@ export function CalendarPage() {
           key={narrow ? 'narrow' : 'wide'}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, luxon3Plugin]}
           initialView={narrow ? 'listWeek' : 'timeGridWeek'}
+          initialDate={shownDate.current}
           views={{ listWeek: { buttonText: 'Týden' }, listMonth: { buttonText: 'Měsíc' } }}
           noEventsContent="V tomto období nejsou žádné akce."
           locale={csLocale}
