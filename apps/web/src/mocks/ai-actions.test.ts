@@ -1,0 +1,59 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setupServer } from 'msw/node';
+import { AiActionSchema } from '@eventos/shared';
+import { handlers } from './handlers';
+import { mockAiActions } from './ai-actions';
+import { mockEvents } from './event-data';
+import { resetMockEvents } from './events';
+
+const server = setupServer(...handlers);
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
+beforeEach(() => {
+  resetMockEvents();
+  mockAiActions.clear();
+});
+const send = (path: string, body: unknown, token = 'organizer') =>
+  fetch(`http://localhost:5173/api${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer mock.${token}` },
+    body: JSON.stringify(body),
+  });
+
+describe('AI proposal fixture', () => {
+  const operation = { kind: 'CREATE_EVENT', input: { title: 'AI seminář', expectedAttendees: 20 } };
+  it('stores a typed proposal for the caller without creating an event', async () => {
+    const before = Date.now();
+    const response = await send('/ai/actions', { operation });
+    expect(response.status).toBe(201);
+    const action = AiActionSchema.parse(await response.json());
+    expect(action.status).toBe('PROPOSED');
+    expect(new Date(action.expiresAt).getTime()).toBeGreaterThanOrEqual(before + 600_000);
+    expect(mockAiActions.get(action.id)?.userId).toBe('organizer');
+    expect(mockEvents).toEqual([]);
+    expect((await send(`/ai/actions/${action.id}/confirm`, {})).status).toBe(501);
+    expect(mockEvents).toEqual([]);
+  });
+  it('rejects spoofed lifecycle fields, missing auth and member organizational writes', async () => {
+    expect((await send('/ai/actions', { operation }, 'missing')).status).toBe(401);
+    expect((await send('/ai/actions', { operation }, 'member')).status).toBe(403);
+    expect((await send('/ai/actions', { operation, status: 'EXECUTED' })).status).toBe(400);
+    expect((await send('/ai/actions', { operation: { kind: 'NOTIFY_ATTENDEES' } })).status).toBe(400);
+    expect(mockAiActions.size).toBe(0);
+  });
+  it('hides foreign drafts and reservations while allowing the owner to propose', async () => {
+    const eventResponse = await send('/events', operation.input);
+    expect(eventResponse.status).toBe(201);
+    const event = await eventResponse.json();
+    const request = { operation: { kind: 'REGISTER_FOR_EVENT', eventId: event.id } };
+    expect((await send('/ai/actions', request, 'member')).status).toBe(404);
+    expect((await send('/ai/actions', request, 'manager')).status).toBe(404);
+    const unknown = await send('/ai/actions', {
+      operation: { kind: 'CANCEL_RESERVATION', reservationId: 'missing' },
+    });
+    expect(unknown.status).toBe(404);
+    const before = structuredClone(mockEvents);
+    expect((await send('/ai/actions', request)).status).toBe(201);
+    expect(mockEvents).toEqual(before);
+  });
+});

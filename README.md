@@ -6,6 +6,11 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
 
+Přírůstek A-20 přidává [uložené AI návrhy](docs/AI-ACTIONS.md): `POST /api/ai/actions`
+a čtyři MCP nástroje pro návrh akce, rezervace, jejího zrušení a přihlášení.
+Návrh patří přihlášenému uživateli, platí 10 minut a neprovádí doménovou změnu.
+Potvrzování v chatu zůstává A-21; nynější webový asistent dál pouze čte.
+
 Tato větev B-13 / #94 přidává [skutečný zápis a rušení rezervací](docs/RESERVATIONS.md) nad přijatým API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
 
 [Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
@@ -88,7 +93,7 @@ Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad M
 pnpm check
 ```
 
-Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech čtyř balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
+Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech pěti balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
 
 ## Mapa repozitáře
 

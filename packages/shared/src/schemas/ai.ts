@@ -6,19 +6,26 @@ export const NotifyAttendeesSchema = z.object({
   eventId: z.string().min(1),
   message: z.string().min(1).max(2000),
 });
+/** Operations which A-20 may propose, never execute. */
+export const AiProposalOperationSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }).strict(),
+  z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }).strict(),
+  z.object({ kind: z.literal('CANCEL_RESERVATION'), reservationId: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal('REGISTER_FOR_EVENT'), eventId: z.string().min(1) }).strict(),
+]);
 export const AiOperationSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }),
-  z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }),
+  ...AiProposalOperationSchema.options,
   z.object({
     kind: z.literal('CHANGE_RESERVATION'),
     reservationId: z.string().min(1),
     input: ChangeReservationSchema,
   }),
-  z.object({ kind: z.literal('CANCEL_RESERVATION'), reservationId: z.string().min(1) }),
-  z.object({ kind: z.literal('REGISTER_FOR_EVENT'), eventId: z.string().min(1) }),
   z.object({ kind: z.literal('NOTIFY_ATTENDEES'), input: NotifyAttendeesSchema }),
 ]);
 export type AiOperation = z.infer<typeof AiOperationSchema>;
+/** Identity, status, result and expiry are assigned by the server, not the client. */
+export const CreateAiActionSchema = z.object({ operation: AiProposalOperationSchema }).strict();
+export type CreateAiAction = z.infer<typeof CreateAiActionSchema>;
 export const AiActionSchema = z.object({
   id: z.string(),
   status: z.enum(['PROPOSED', 'EXECUTED', 'CANCELLED', 'EXPIRED', 'FAILED']),

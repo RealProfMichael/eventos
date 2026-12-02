@@ -12,6 +12,7 @@ const readTools = [
   'find_available_rooms',
   'check_conflicts',
 ];
+const proposalTools = ['create_event', 'create_reservation', 'cancel_reservation', 'register_for_event'];
 
 function jsonResponse(status: number, body: unknown) {
   return {
@@ -105,12 +106,12 @@ describe('MCP HTTP token isolation', () => {
     expect(calls.some((call) => call.url.includes('/auth/login'))).toBe(false);
   });
 
-  it('keeps concurrent users on separate tokens and read-only tools', async () => {
+  it('keeps concurrent users on separate tokens and exposes no confirmation tool', async () => {
     const url = await listen();
     const [clientA, clientB] = await Promise.all([connect(url, 'token-a'), connect(url, 'token-b')]);
     try {
       const tools = await clientA.listTools();
-      expect(tools.tools.map((tool) => tool.name).sort()).toEqual([...readTools].sort());
+      expect(tools.tools.map((tool) => tool.name).sort()).toEqual([...readTools, ...proposalTools].sort());
       await Promise.all([
         clientA.callTool({ name: 'search_rooms', arguments: {} }),
         clientB.callTool({ name: 'search_rooms', arguments: {} }),
@@ -152,9 +153,9 @@ describe('MCP HTTP token isolation', () => {
     const loopback = await connect(url, 'token-b', url.origin);
     try {
       expect((await allowed.listTools()).tools.map((tool) => tool.name).sort()).toEqual(
-        [...readTools].sort(),
+        [...readTools, ...proposalTools].sort(),
       );
-      expect((await loopback.listTools()).tools.length).toBe(readTools.length);
+      expect((await loopback.listTools()).tools.length).toBe(readTools.length + proposalTools.length);
     } finally {
       await Promise.all([allowed.close(), loopback.close()]);
     }

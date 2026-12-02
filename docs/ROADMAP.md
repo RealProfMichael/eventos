@@ -67,7 +67,7 @@ Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte 
 | [WP-A-11](BACKLOG.md#wp-a-11)   | ai     | Review: Backend AI modul – agent + MCP klient + streaming     | [WP-A-01](BACKLOG.md#wp-a-01), [WP-A-10](BACKLOG.md#wp-a-10), [WP-A-22](BACKLOG.md#wp-a-22) |
 | [WP-A-12](BACKLOG.md#wp-a-12)   | ai     | Review: Chat panel na FE (UC7)                                | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
 | [WP-A-13](BACKLOG.md#wp-a-13)   | ai     | Review: Systémový prompt a práce s časem                      | [WP-A-11](BACKLOG.md#wp-a-11)                                                               |
-| [WP-A-20](BACKLOG.md#wp-a-20)   | ai     | MCP návrhy základních zápisových akcí                         | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14), [WP-A-10](BACKLOG.md#wp-a-10) |
+| [WP-A-20](BACKLOG.md#wp-a-20)   | ai     | Review: MCP návrhy základních zápisových akcí                 | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14), [WP-A-10](BACKLOG.md#wp-a-10) |
 | [WP-A-21](BACKLOG.md#wp-a-21)   | ai     | Potvrzování AI akcí (human-in-the-loop)                       | [WP-A-12](BACKLOG.md#wp-a-12), [WP-A-20](BACKLOG.md#wp-a-20)                                |
 | [WP-Q-02](BACKLOG.md#wp-q-02)   | qa     | Integrační testy API                                          | [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14)                                |
 | [WP-Q-03](BACKLOG.md#wp-q-03)   | qa     | E2E testy (Playwright) hlavních UC                            | [WP-FE-11](BACKLOG.md#wp-fe-11)                                                             |

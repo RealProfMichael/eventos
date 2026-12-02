@@ -4,7 +4,9 @@ Backend přijímá přihlášený `POST /api/ai/chat` a posílá události SSE p
 `AiStreamEventSchema`. Je čtecí: hledá místnosti, ověřuje konflikty a vysvětluje
 data. Endpointy potvrzení změn nadále patří A-21 a vracejí 501. Chatovací panel
 ve webu patří A-12 a je propojený v navazující implementaci [webového chatu](AI-CHAT.md);
-backend lze také použít přes příkaz níže.
+backend lze také použít přes příkaz níže. [A-20](AI-ACTIONS.md) přidává samostatné
+ukládání návrhů přes REST/MCP. Čtecí agent je zatím nevolá; jejich připojení
+k chatu a potvrzování navazuje v A-21.
 
 ## Jak tok funguje
 
@@ -123,7 +125,8 @@ nástroje získávají data výhradně přes HTTP MCP a REST. Neplatný či dvoj
 vede k požadavku na upřesnění, ne k automatickému posunu.
 
 MCP nabízí šest čtecích nástrojů převzatých z PoC: katalog, detail, obsazenost,
-dostupnost a konflikty. Backend doplňuje výše uvedený lokální časový nástroj.
+dostupnost a konflikty. Vedle nich registruje čtyři [návrhové nástroje A-20](AI-ACTIONS.md).
+Backend je filtruje a používá pouze čtecí nástroje; doplňuje výše uvedený lokální časový nástroj.
 Seznam je explicitní. Zápisové a potvrzovací nástroje nejsou agentovi dostupné.
 Zachovává se LIVE/FIXTURE a neověřené pokrytí. Samotný katalog neprokazuje volno.
 

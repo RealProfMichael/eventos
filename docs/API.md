@@ -57,3 +57,14 @@ používají stávající shared kontrakty. Podrobnosti stavů, práv, auditu a 
 Znovuotevření přihlašování zveřejněné akce vyžaduje právě jednu CONFIRMED
 rezervaci, kapacitu a dostupnost ověřenou ve stejné transakci pod event/room
 zámky. Blokace nebo neověřený rozvrh vrací 409 bez změny a auditu.
+
+## AI návrhy (WP-A-20)
+
+`POST /ai/actions` přijímá `CreateAiActionSchema`, tělo `{ operation }`, a vrací
+201 `AiActionSchema`. Podporuje CREATE_EVENT, CREATE_RESERVATION,
+CANCEL_RESERVATION a REGISTER_FOR_EVENT. Vlastníka, stav PROPOSED a expiraci
+za 10 minut určuje server. Neprovádí změnu akce/rezervace/přihlášky.
+Neplatné tělo nebo nepodporovaná operace vrací 400, chybějící přihlášení 401,
+nedostatečná organizační role 403 a cizí/neexistující reference 404.
+Confirm/cancel endpointy návrhů zůstávají 501 (A-21).
+[Přesný rozsah, MCP nástroje a ověření](AI-ACTIONS.md).

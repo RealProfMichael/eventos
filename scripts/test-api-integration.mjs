@@ -10,6 +10,7 @@ import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
 import { verifyAiHttp } from './ai-http-integration.mjs';
+import { verifyAiActions } from './ai-actions-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
 import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
@@ -132,6 +133,7 @@ try {
   await verifyCatalogSearch({ prisma, request, token, shared });
   await verifyReservations({ prisma, request, shared, requireApi });
   await verifyRegistrations({ prisma, request, shared });
+  await verifyAiActions({ root, base, prisma, request, shared });
   await verifyDemo({
     prisma,
     request,
@@ -573,7 +575,7 @@ try {
   });
   await mcp.connect(transport);
   const tools = await mcp.listTools();
-  assert.equal(tools.tools.length, 6);
+  assert.equal(tools.tools.length, 10);
   const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
   assert(!buildings.isError);
   const schedule = await mcp.callTool({
@@ -586,7 +588,7 @@ try {
   await verifyAiPoc({ root, base, token, prisma, request });
   await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
-    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 10 MCP tools.`,
   );
 } finally {
   await syncSource.close();
