@@ -6,7 +6,7 @@ import {
   UserSchema,
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
-import { mockToken, mockUser, users } from './data';
+import { expireMockSessions, mockToken, mockUser, users } from './data';
 
 export const mockPasswords = new Map(users.map((user) => [user.email, 'eventos123']));
 const invalidInput = () => HttpResponse.json({ statusCode: 400, message: 'Neplatný vstup' }, { status: 400 });
@@ -66,6 +66,7 @@ export const authHandlers = [
       return HttpResponse.json({ statusCode: 400, message: 'Současné heslo není správné' }, { status: 400 });
     }
     mockPasswords.set(user.email, body.data.newPassword);
+    expireMockSessions(user.id);
     return HttpResponse.json(UserSchema.parse(user), { status: 200 });
   }),
 ];

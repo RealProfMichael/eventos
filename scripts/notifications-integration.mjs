@@ -50,7 +50,7 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
     assert.equal((await notify('Invalid key', 'bad key')).status, 400);
     const results = await Promise.all([notify(`Message ${tag}`, tag), notify(`Message ${tag}`, tag)]);
     for (const res of results) {
-      assert.equal(res.status, 201);
+      assert.equal(res.status, 201, `Concurrent notify returned ${JSON.stringify(res.data)}`);
       assert.deepEqual(shared.NotifyAttendeesResponseSchema.parse(res.data), { recipientCount: 2 });
     }
     assert.equal((await rows()).length, 2, 'Concurrent replay cannot duplicate in-app messages');

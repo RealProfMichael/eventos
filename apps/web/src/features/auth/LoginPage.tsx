@@ -14,13 +14,10 @@ function requestedReturnPath(state: unknown) {
   return (state as { from?: unknown }).from;
 }
 
-function sessionExpired(state: unknown) {
-  return (
-    !!state &&
-    typeof state === 'object' &&
-    'reason' in state &&
-    (state as { reason?: unknown }).reason === 'expired'
-  );
+function sessionNotice(state: unknown) {
+  if (!state || typeof state !== 'object' || !('reason' in state)) return undefined;
+  if (state.reason === 'expired') return 'Vaše přihlášení vypršelo. Přihlaste se znovu.';
+  if (state.reason === 'password-changed') return 'Heslo bylo změněno. Přihlaste se znovu novým heslem.';
 }
 
 export function LoginPage() {
@@ -28,7 +25,7 @@ export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = safeReturnPath(requestedReturnPath(location.state));
-  const expired = sessionExpired(location.state);
+  const notice = sessionNotice(location.state);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -67,12 +64,12 @@ export function LoginPage() {
         <div className="mb-6 flex items-center gap-2 text-xl font-semibold">
           <CalendarCheck2 className="h-7 w-7 text-brand-600" /> EventOS
         </div>
-        {expired && (
+        {notice && (
           <p
             className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
             role="status"
           >
-            Vaše přihlášení vypršelo. Přihlaste se znovu.
+            {notice}
           </p>
         )}
         <form onSubmit={onSubmit} autoComplete="off" className="space-y-4">

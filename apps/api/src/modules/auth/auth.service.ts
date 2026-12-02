@@ -55,11 +55,17 @@ export class AuthService {
       throw new BadRequestException('Nové heslo se musí lišit od současného');
     }
     const changed = await this.prisma.user.updateMany({
-      where: { id: user.id, disabledAt: null, passwordHash: user.passwordHash },
+      where: {
+        id: user.id,
+        disabledAt: null,
+        passwordHash: user.passwordHash,
+        sessionVersion: user.sessionVersion,
+      },
       data: {
         passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
         passwordResetHash: null,
         passwordResetExpiresAt: null,
+        sessionVersion: { increment: 1 },
       },
     });
     if (!changed.count) throw new ConflictException('Účet se mezitím změnil. Zkuste to znovu.');

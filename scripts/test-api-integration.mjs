@@ -237,21 +237,19 @@ try {
   assert.equal(changed.status, 200);
   assert.equal(shared.UserSchema.parse(changed.data).id, registeredUserId);
   assert.equal(Object.hasOwn(changed.data, 'passwordHash'), false);
-  assert.equal((await request('/auth/me', { token: member.accessToken })).status, 200);
-  assert.equal(
-    (
-      await request('/auth/login', {
-        method: 'POST',
-        body: { email: memberEmail, password: 'noveheslo1' },
-      })
-    ).status,
-    201,
-  );
+  assert.equal((await request('/auth/me', { token: member.accessToken })).status, 401);
+  const signedInAgain = await request('/auth/login', {
+    method: 'POST',
+    body: { email: memberEmail, password: 'noveheslo1' },
+  });
+  assert.equal(signedInAgain.status, 201);
+  const newMemberSession = shared.LoginResponseSchema.parse(signedInAgain.data);
+  assert.equal((await request('/auth/me', { token: newMemberSession.accessToken })).status, 200);
   assert.equal(
     (
       await request('/auth/password', {
         method: 'POST',
-        token: member.accessToken,
+        token: newMemberSession.accessToken,
         body: { currentPassword: 'spatneheslo', newPassword: 'jineheslo1' },
       })
     ).status,
@@ -261,7 +259,7 @@ try {
     (
       await request('/auth/password', {
         method: 'POST',
-        token: member.accessToken,
+        token: newMemberSession.accessToken,
         body: { currentPassword: 'noveheslo1', newPassword: 'noveheslo1' },
       })
     ).status,
@@ -616,6 +614,9 @@ try {
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
   );
+} catch (error) {
+  if (output) console.error(`Výstup testovacího API před selháním:\n${output}`);
+  throw error;
 } finally {
   await syncSource.close();
   await recoverySmtp.close();

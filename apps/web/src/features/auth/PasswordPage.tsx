@@ -1,20 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { ChangePasswordSchema } from '@eventos/shared';
 import { Card, Input, PageHeader } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { api, tokenStorage } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 
 export function PasswordPage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    setSaved(false);
+    const values = new FormData(event.currentTarget);
     const input = ChangePasswordSchema.safeParse(Object.fromEntries(values));
     if (!input.success) {
       setError('Zadejte jiné heslo o délce alespoň 8 znaků.');
@@ -22,10 +23,13 @@ export function PasswordPage() {
     }
     setError('');
     setBusy(true);
+    const token = tokenStorage.get();
     try {
       await api.post('/auth/password', input.data);
-      form.reset();
-      setSaved(true);
+      if (tokenStorage.get() === token) {
+        logout();
+        navigate('/login', { replace: true, state: { reason: 'password-changed', from: '/' } });
+      }
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Heslo se nepodařilo změnit.');
     } finally {
@@ -52,11 +56,6 @@ export function PasswordPage() {
           {error && (
             <p role="alert" className="text-sm text-rose-800">
               {error}
-            </p>
-          )}
-          {saved && (
-            <p role="status" className="text-sm text-emerald-800">
-              Heslo bylo změněno.
             </p>
           )}
         </form>
