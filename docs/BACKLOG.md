@@ -594,11 +594,11 @@ Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené noti
 
 ## WP-A-10
 
-**MCP čtecí nástroje** · ai · M · planned
+**MCP čtecí nástroje** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-MCP čtení: search_rooms/list_buildings/get_room_detail/get_room_schedule existují; A-01 PoC doplňuje find_available_rooms a check_conflicts přes skutečné REST se shared schématy a tokenem uživatele. Stále chybí list_events, get_event a list_my_reservations po dokončení jejich API, proto A-10 není celé hotové. get_history bude A-23 po implementaci auditu.
+MCP čtení list_events, get_event a list_my_reservations volá existující REST se shared schématy a tokenem uživatele. find_available_rooms a check_conflicts zůstávají. get_history je A-23. Čeká na review.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

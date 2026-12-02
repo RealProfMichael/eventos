@@ -63,6 +63,32 @@ describe('chat tool results', () => {
     expect(screen.queryByText(/FIXTURE|LIVE/)).toBeNull();
   });
 
+  it('renders an event list as links and does not offer to create one', () => {
+    show('list_events', {
+      items: [
+        {
+          id: 'evt 1',
+          title: 'Workshop',
+          description: null,
+          organizerId: 'user-1',
+          status: 'PUBLISHED',
+          visibility: 'PUBLIC',
+          expectedAttendees: 20,
+          capacityLimit: null,
+          registrationOpen: true,
+          createdAt: '2026-11-01T10:00:00.000Z',
+          updatedAt: '2026-11-02T10:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+    });
+    expect(screen.getByRole('link', { name: 'Workshop' }).getAttribute('href')).toBe('/events/evt%201');
+    expect(screen.getByText('zveřejněná')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('rejects invalid tool data without printing arbitrary JSON or secrets', () => {
     show('get_room_detail', { secret: 'private-key', name: '<script>alert(1)</script>' });
     expect(screen.getByText(/Výsledek nástroje nelze zobrazit/)).toBeTruthy();

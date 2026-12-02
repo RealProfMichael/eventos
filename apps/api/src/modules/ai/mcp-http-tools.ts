@@ -14,7 +14,11 @@ import {
   OccupancyResponseSchema,
   AvailabilityResponseSchema,
   ConflictCheckResultSchema,
+  EventDetailSchema,
+  EventSchema,
+  ReservationSchema,
   TimeRangeSchema,
+  paginated,
 } from '@eventos/shared';
 
 const resultSchemas = {
@@ -37,6 +41,9 @@ const resultSchemas = {
   get_room_schedule: OccupancyResponseSchema,
   find_available_rooms: AvailabilityResponseSchema,
   check_conflicts: ConflictCheckResultSchema,
+  list_events: paginated(EventSchema),
+  get_event: EventDetailSchema,
+  list_my_reservations: ReservationSchema.array(),
 };
 
 export async function connectHttpReadTools(url: string, token: string, signal: AbortSignal) {
