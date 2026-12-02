@@ -25,9 +25,11 @@ async function main() {
     const { startMcpHttp } = await import('./http.js');
     const port = Number(process.env.MCP_PORT ?? 3001);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Neplatný MCP_PORT');
+    const host = process.env.MCP_HOST?.trim() || '127.0.0.1';
     const http = await startMcpHttp({
       baseUrl: process.env.EVENTOS_API_URL ?? 'http://localhost:3000/api',
       port,
+      host,
       allowedOrigins: (process.env.MCP_ALLOWED_ORIGINS ?? '')
         .split(',')
         .map((origin) => origin.trim())
@@ -35,7 +37,7 @@ async function main() {
     });
     const address = http.address();
     const actual = address && typeof address === 'object' ? address.port : port;
-    console.error(`[eventos-mcp] HTTP na 127.0.0.1:${actual}/mcp`);
+    console.error(`[eventos-mcp] HTTP na ${host}:${actual}/mcp`);
     return;
   }
 

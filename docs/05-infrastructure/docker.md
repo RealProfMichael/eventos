@@ -19,8 +19,10 @@ Soubor `docker-compose.yml` v kořeni repozitáře spouští jen **vývojovou in
 
 | Příkaz                            | Co dělá                                                                              |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm db:up`                      | spustí služby na pozadí (`docker compose up -d`)                                     |
+| `pnpm db:up`                      | spustí jen databázi, Mailpit a Adminer (`docker compose up -d`)                      |
 | `pnpm db:down`                    | zastaví a odstraní kontejnery, **svazek zachová** (`docker compose down`)            |
+| `pnpm stack:up`                   | sestaví a spustí profil `full`: API, web, MCP a vývojovou infrastrukturu             |
+| `pnpm stack:down`                 | zastaví profil `full`, **svazek databáze zachová**                                   |
 | `docker compose ps`               | stav služeb a zdraví databáze                                                        |
 | `docker compose logs -f postgres` | průběžný výpis logu databáze                                                         |
 | `pnpm db:deploy`                  | aplikuje uložené migrace (bezpečné i opakovaně)                                      |
@@ -40,13 +42,21 @@ Soubor `docker-compose.yml` v kořeni repozitáře spouští jen **vývojovou in
 
 Integrační testy potřebují samostatnou PostgreSQL 17 s názvem končícím `_test` a s právem použít rozšíření `btree_gist` (vylučovací omezení rezervací). Postup je v [README](README.md#integrační-testy). Tato databáze **není součástí `docker-compose.yml`**; běží jako dočasný kontejner a po testu se odstraní.
 
-## Co zatím chybí (O-01)
+## Profil `full` (O-01)
 
-- Dockerfile pro API, web a MCP,
-- compose profil `full` pro spuštění celého systému jedním příkazem,
-- proces migrací při startu nebo nasazení,
-- kontrola zdraví aplikačních kontejnerů,
-- volitelné nasazení (Render nebo Railway).
+`Dockerfile` v kořeni má tři cíle: `api`, `web` a `mcp`. `pnpm stack:up` je sestaví a spustí spolu s Postgresem, Mailpitem a Adminerem. Mailpit a Adminer zůstávají jen u lokálního profilu; do cizího hostingu se nekopírují.
+
+| Služba | Obraz     | Port na localhostu | Poznámka                                                                 |
+| ------ | --------- | ------------------ | ------------------------------------------------------------------------ |
+| `api`  | cíl `api` | `3000`             | při startu spustí `prisma migrate deploy`, pak `node dist/main.js`       |
+| `web`  | cíl `web` | `8088`             | statický build s `VITE_USE_MOCKS=false`, `/api` proxy na kontejner `api` |
+| `mcp`  | cíl `mcp` | `3001`             | HTTP režim, uvnitř kontejneru `0.0.0.0`, ven jen `127.0.0.1`             |
+
+API čeká, až `GET /api/health` vrátí `db: true`. Samotný HTTP 200 při chybě databáze dál nestačí. Web a MCP startují až po této kontrole. Seed se nespouští automaticky. Až je API zdravé, demo data nahraje stávající `pnpm db:seed` proti publikovanému portu `5432`.
+
+`JWT_SECRET` v profilu `full` má vývojovou výchozí hodnotu. Před jiným než lokálním během ji nastav v prostředí. Heslo databáze v compose zůstává `eventos/eventos` a porty jsou vázané na `127.0.0.1`.
+
+Volitelné nasazení na Render nebo Railway používá stejné tři cíle jako samostatné služby a spravovanou PostgreSQL. Postup a proměnné jsou v [deployment.md](deployment.md). Tento repozitář sám účet u poskytovatele nezakládá.
 
 ## Doporučení (návrh)
 

@@ -18,6 +18,8 @@
     "test": "turbo run test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "stack:up": "docker compose --profile full up --build -d",
+    "stack:down": "docker compose --profile full down",
     "db:migrate": "pnpm --filter @eventos/api db:migrate",
     "db:deploy": "pnpm --filter @eventos/api db:deploy",
     "db:generate": "pnpm --filter @eventos/api db:generate",

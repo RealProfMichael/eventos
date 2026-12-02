@@ -1,6 +1,6 @@
 # Nasazení
 
-> **Stav: návrh.** Produkční nasazení neexistuje. Balíček **O-01** (Dockerfile pro API/web/MCP, compose profil `full`, volitelně Render nebo Railway) je plánovaný. Tento dokument popisuje, co z toho plyne z aktuálního kódu a jak by nasazení mělo vypadat. Skutečný postup se po realizaci O-01 upřesní.
+> **Stav: lokální profil `full` existuje.** Obrazy API, webu a MCP a jeden příkaz `pnpm stack:up` jsou v repozitáři. Účet na Render nebo Railway tento balíček nezakládá; níže je volitelný postup, jak ty samé obrazy nasadit.
 
 ## 1. Co existuje dnes
 
@@ -9,7 +9,7 @@
 | Build               | `pnpm build` (Turborepo) sestaví všechny balíčky; API se spouští z `apps/api` příkazem `node dist/main.js` (tak ho spouští i integrační test) |
 | CI                  | GitHub Actions: `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 (bez nasazení, tedy bez CD)                                          |
 | Migrace             | `pnpm db:deploy` aplikuje uložené migrace; je bezpečný i opakovaně                                                                            |
-| Docker              | jen vývojová infrastruktura (DB, Mailpit, Adminer), viz [docker.md](docker.md)                                                                |
+| Docker              | vývojová infrastruktura a profil `full` (API, web, MCP), viz [docker.md](docker.md)                                                           |
 | Kontrola zdraví API | veřejný `GET /api/health` (bez tokenu); při chybě DB vrací také HTTP 200, viz sekce 6                                                         |
 
 ## 2. Cílová topologie (návrh)
@@ -27,7 +27,7 @@ flowchart LR
   A -->|synchronizace| T["UHK STAG"]
 ```
 
-- **Web** je statický build; `VITE_USE_MOCKS` musí být při buildu `false`. Způsob, jakým web zná adresu API v produkčním buildu, určí O-01 (v dokumentovaných podkladech není).
+- **Web** je statický build s `VITE_USE_MOCKS=false`. V profilu `full` nginx servíruje soubory a stejný původ proxyuje `/api` na API, takže prohlížeč nepotřebuje absolutní adresu backendu.
 - **API** drží i plánovanou synchronizaci (`STAG_SYNC_CRON`) a paměťový event bus. Dokud B-23 nezavede perzistentní doručení, doporučuje se **jediná instance API** (jinak by se cron spouštěl vícekrát a události by nebyly sdílené mezi instancemi).
 - **MCP** používá v HTTP režimu Bearer token každého uživatele (A-22). Nikdy se neprovozuje s demo přihlášením.
 - **Mailpit a Adminer se v produkci nenasazují.** Místo Mailpitu je nutná skutečná poštovní služba.
@@ -67,10 +67,17 @@ Tajné hodnoty patří do správce tajemství hostingu, ne do gitu a ne do image
 
 - **Existující stav:** API má veřejný `GET /api/health` (`HealthController` v `apps/api/src/modules/health/health.module.ts`, zapojený v `AppModule`). Nevyžaduje token, provede `SELECT 1` přes Prisma a vrací `{ status: 'ok', db: true, time }`.
 - **Omezení:** při chybě databáze vrací `{ status: 'degraded', db: false, time }` se stejným HTTP 200. Provozní kontrola proto musí číst tělo odpovědi, samotný kód 200 nedokazuje zdravou DB. Swagger (`/api/docs`) kontrolu dostupnosti databáze nenahrazuje.
-- **Návrh (O-01):** při nedostupné DB vracet HTTP 503 nebo přidat samostatný readiness endpoint, aby ho hosting a Docker mohly volat bez čtení těla. Dnes tomu tak není.
+- Profil `full` zdraví API posuzuje podle `db: true` v těle. HTTP kód zůstává 200 i při chybě databáze, jak je popsáno výše.
 - Logy do standardního výstupu, bez hesel, tokenů a obsahu zpráv.
 - Viditelnost `SyncRun` v admin UI (poslední běh, výsledek, pokrytí), viz UC10.
 
-## 7. Volitelné hostování (O-01)
+## 7. Volitelné hostování
 
-O-01 počítá s možností Render nebo Railway. Výběr není rozhodnutý. Jakmile bude, zapíše se do ADR a do tohoto dokumentu (cena, limity, region, správa tajemství, zálohy databáze u poskytovatele).
+Render nebo Railway mohou nasadit tři služby ze stejného `Dockerfile` (`target` `api`, `web`, `mcp`) a spravovanou PostgreSQL 17. Účet, region a tarif zůstávají na tom, kdo nasazuje; tento balíček je nezakládá.
+
+1. Sestav `api` a nastav `DATABASE_URL`, vlastní `JWT_SECRET`, `WEB_ORIGIN` na veřejnou adresu webu a `MCP_URL` na interní adresu MCP. Startovní příkaz obrazu už aplikuje migrace.
+2. Sestav `web`. Veřejná adresa musí proxyovat `/api` na API, stejně jako `apps/web/nginx.conf`, nebo stejný původ jinak zařiď reverzní proxy hostingu.
+3. Sestav `mcp` s `EVENTOS_API_URL` na interní API a `MCP_HOST=0.0.0.0`. Veřejný přístup k MCP nech jen přes HTTPS a Bearer token uživatele.
+4. Mailpit, Adminer, demo `JWT_SECRET` a `pnpm db:seed` do tohoto nasazení nepatří.
+
+Cena, limity a zálohy databáze u poskytovatele se doplní, až bude poskytovatel vybraný.
