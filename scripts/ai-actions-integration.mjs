@@ -30,7 +30,7 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
   const validate = async (dto, actor, before) => {
     const action = shared.AiActionSchema.parse(dto);
     assert.equal(action.status, 'PROPOSED');
-    assert.equal(action.result, undefined);
+    assert.equal(action.result, null);
     assert.equal(dto.userId, undefined);
     const row = await prisma.aiAction.findUniqueOrThrow({ where: { id: action.id } });
     assert.equal(row.userId, actor.id);
@@ -245,28 +245,64 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
     );
     for (const name of ['confirm_action', 'execute_action'])
       assert((await ownerClient.callTool({ name, arguments: { id: member.data.id } })).isError);
-    for (const path of ['confirm', 'cancel'])
-      assert.equal(
-        (
-          await request(`/ai/actions/${member.data.id}/${path}`, {
-            method: 'POST',
-            token: actors.member.token,
-          })
-        ).status,
-        501,
+    const decide = (id, decision, actor = actors.owner) =>
+      request(`/ai/actions/${id}/${decision}`, {
+        method: 'POST',
+        token: actor.token,
+      });
+    for (const kind of ['CREATE_RESERVATION', 'CANCEL_RESERVATION', 'REGISTER_FOR_EVENT']) {
+      const row = await prisma.aiAction.findFirstOrThrow({
+        where: { userId: actors.owner.id, operation: { path: ['kind'], equals: kind } },
+      });
+      const beforeAction = await prisma.aiAction.findUniqueOrThrow({ where: { id: row.id } });
+      assert.equal((await decide(row.id, 'confirm', actors.other)).status, 404);
+      assert.equal((await decide(row.id, 'confirm')).status, 409);
+      assert.deepEqual(await prisma.aiAction.findUniqueOrThrow({ where: { id: row.id } }), beforeAction);
+      assert.deepEqual(
+        await snapshot(),
+        beforeDomain,
+        'Unsupported confirmation must not write domain data or audit.',
       );
+    }
+    assert.equal((await decide(member.data.id, 'confirm', actors.member)).status, 409);
+    assert.equal((await decide(member.data.id, 'cancel', actors.member)).data.status, 'CANCELLED');
     assert.deepEqual(
       await snapshot(),
       beforeDomain,
       'Neither proposals nor unsupported confirmation may change domain data or audit.',
     );
+    // REST-created concepts resolve through exactly the same owner/role/AI-audit path as chat proposals.
+    const conceptResponse = await post({
+      ...operations[0],
+      input: { ...operations[0].input, registrationOpen: true },
+    });
+    assert.equal(conceptResponse.status, 201);
+    const concept = shared.AiActionSchema.parse(conceptResponse.data);
+    assert.equal(concept.operation.input.registrationOpen, false);
+    assert.equal((await decide(concept.id, 'confirm', actors.other)).status, 404);
+    await prisma.user.update({ where: { id: actors.owner.id }, data: { role: 'MEMBER' } });
+    assert.equal((await decide(concept.id, 'confirm')).status, 403);
+    await prisma.user.update({ where: { id: actors.owner.id }, data: { role: 'ORGANIZER' } });
+    const confirmations = await Promise.all([decide(concept.id, 'confirm'), decide(concept.id, 'confirm')]);
+    assert(confirmations.every((result) => result.status === 200));
+    assert.deepEqual(confirmations[0], confirmations[1]);
+    const executed = shared.AiActionSchema.parse(confirmations[0].data);
+    assert.equal(executed.status, 'EXECUTED');
+    const created = await prisma.event.findUniqueOrThrow({ where: { id: executed.result.eventId } });
+    assert.equal(created.status, 'DRAFT');
+    assert.equal(created.registrationOpen, false);
+    const audit = await prisma.auditLog.findMany({ where: { entityId: created.id } });
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].actorType, 'AI');
+    assert.equal(audit[0].actorId, actors.owner.id);
     console.log(
-      'AI proposals OK: four REST/MCP tools, owner/role isolation, 10-minute persistence, no business writes.',
+      'AI proposals OK: shared resolver/AI audit, REST concept confirmation/replay, unsupported types without writes, owner/role isolation and four MCP tools.',
     );
   } finally {
     await Promise.all(clients.map((client) => client.close()));
     if (mcp) await new Promise((done) => mcp.close(done));
     await prisma.aiAction.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.auditLog.deleteMany({ where: { actorId: { in: userIds } } });
     await prisma.event.deleteMany({ where: { organizerId: { in: userIds } } });
     if (building) {
       await prisma.room.deleteMany({ where: { buildingId: building.id } });

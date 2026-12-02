@@ -21,7 +21,9 @@ notifikace. Nevzniká rezervace ani přihláška a nemění se akce.
 Odpověď HTTP 201 odpovídá `AiActionSchema`: `id`, `status: PROPOSED`,
 normalizovaná `operation` a UTC `expiresAt`. Server dosadí vlastníka z aktuálního
 přihlášení a expiraci za 10 minut. Defaulty vstupu jsou stejné jako při ručním
-vytvoření: PUBLIC a zavřené přihlašování. Klient nemůže přepsat `userId`, stav,
+vytvoření: PUBLIC a zavřené přihlašování. U CREATE_EVENT společný návrhový tok
+vždy normalizuje `registrationOpen=false`, i když klient požádá o otevření.
+Klient nemůže přepsat `userId`, stav,
 expiraci nebo výsledek; taková pole na obálce návrhu se odmítají. Identita
 vnořená do doménového vstupu se odstraní stávajícím shared schématem a neukládá se.
 
@@ -39,11 +41,25 @@ Role se stejně jako u ostatních endpointů načítá z DB při každém požad
 Neplatné tělo/interval nebo nepodporovaná operace je 400, chybějící či neplatný
 token 401 a nedostatečná organizační role 403.
 
-Návrh neověřuje aktuální kapacitu, stav akce, termín ani dostupnost rozvrhu
-a není příslibem provedení. Tyto business podmínky musí budoucí A-21 znovu
-ověřit ve stejné transakci jako zápis, audit AI a změnu stavu návrhu.
-Expirace je uložený deadline; tento přírůstek nespouští úklid ani nemění stav
-starých návrhů na EXPIRED. Žádné provedení návrhu zatím neexistuje.
+REST/MCP návrhy používají stejný `AiDraftActions` jako chat z PR #112.
+Přepínač `AI_DRAFT_PROPOSALS_ENABLED=true` je společný pro vytvoření i vyřízení.
+Při vypnutí je nový návrh odmítnut 403 a confirm/cancel 404.
+
+Shared `AiConfirmableOperationSchema` výslovně povoluje potvrzení CREATE_EVENT
+a PLAN_RESERVATION. První vytvoří DRAFT se zavřeným přihlašováním; druhý
+je ověřený plán z chatových nástrojů a může vytvořit koncept i rezervaci.
+REST/MCP endpoint nepřijímá PLAN_RESERVATION od klienta s vlastními popisky.
+`AiProposalOnlyOperationSchema` zahrnuje CREATE_RESERVATION, CANCEL_RESERVATION
+a REGISTER_FOR_EVENT: zatím nemají vykonavatele. Confirm vlastníka vrátí 409
+a nezmění návrh, doménová data ani audit. Tyto návrhy nezaručují dostupnost,
+budoucí termín, kapacitu ani přípustný stav akce.
+
+Všechny návrhy mají společný resolver: cizí vlastník má 404, zrušení návrhu
+vede na CANCELLED a prošlá platnost na EXPIRED. Potvrditelné operace znovu
+ověří aktuální roli pod zámkem účtu a provedou změnu, audit AI a stav EXECUTED
+v jedné transakci; dvojí confirm vrátí stejný výsledek. Při rezervaci se znovu
+ověří dostupnost a konflikty společnou rezervační službou. Neexistuje druhý
+potvrzovací endpoint, vykonavatel ani auditní identita z klienta.
 
 ## MCP a chat
 
@@ -56,18 +72,24 @@ a `idempotentHint: false` (opakovaný požadavek vytvoří nový návrh).
 Popis nástroje výslovně odlišuje návrh od provedení.
 
 MCP nenabízí nástroj pro confirm/execute. `POST /ai/actions/:id/confirm`
-a `POST /ai/actions/:id/cancel` zůstávají 501, protože patří A-21.
-Backendový čtecí agent i CLI PoC dál filtrují seznam na původní čtecí nástroje;
-žádný návrh automaticky nevytvářejí. Webový panel zůstává čtecí.
-Propojení návrhového agenta s kartou Potvrdit/Zrušit patří navazujícímu A-21.
+a `POST /ai/actions/:id/cancel` používají existující tok #112 a HTTP 200 při úspěchu.
+Backend a CLI filtrují nové MCP návrhové nástroje; chat navrhuje pomocí svých
+`propose_event_draft` a `propose_reservation` z #112. Webová potvrzovací karta
+používá stejný shared seznam podporovaných operací. Nepodporovaný typ zobrazí
+výslovně bez potvrzovacího tlačítka. Model sám návrhy nepotvrzuje.
 
 Mock má vlastní `mocks/ai-actions.ts`, sdílí akce/rezervace s ostatními mocky,
 ukládá pouze místní návrhy a nepřechází na skutečné API nebo LLM.
+Mock vrací 404 pro cizí návrhy, 409 pro typy bez vykonavatele a umí místně
+zrušit či expirovat návrh. Potvrzení konceptu v offline fixture vrací výslovnou
+501; skutečný zápis se ověřuje přes API/PostgreSQL, nikoli tímto mockem.
 
 ## Spuštění a ověření
 
 Stačí plný backend podle [README](../README.md); tento endpoint nepotřebuje
-klíč modelu. Používá existující model `AiAction`, bez nové migrace. MCP spusť
+klíč modelu. Zapni `AI_DRAFT_PROPOSALS_ENABLED=true`. Přírůstek používá existující
+model `AiAction`, bez vlastní nové migrace. Základ #112 má své migrace,
+proto po aktualizaci větve použij `pnpm db:deploy`. MCP spusť
 po buildu přes `pnpm mcp:http` nebo `pnpm mcp:stdio` s vlastním uživatelským
 tokenem podle [návodu MCP](03-architecture/mcp.md).
 
@@ -77,9 +99,14 @@ validaci intervalu, mock oprávnění, HTTP MCP seznam a regresi čtecího asist
 Nový `scripts/ai-actions-integration.mjs` běží přes skutečné REST, HTTP MCP
 a PostgreSQL: čtyři operace, expirace, persistence, současní uživatelé,
 změněná role se starým tokenem, chybové vstupy a zákaz cizích zásahů.
-Porovnává doménové záznamy i audit před/po návrzích. Základní runner dále
+Porovnává doménové záznamy i audit před/po návrzích a odmítnutých potvrzeních
+všech tří nepodporovaných typů. REST koncept se potvrzuje souběžně přes
+společný resolver s jediným auditem AI. Základní HTTP AI regrese zachovává
+potvrzení chatového konceptu a PLAN_RESERVATION včetně rezervace a auditu.
+Základní runner dále
 kontroluje OpenAPI, stdio MCP a stávající čtecí AI cesty.
 Nejde o živé ověření modelu; žádný LLM ani jeho kvóta nejsou potřeba.
 
 A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
-Potvrzování A-21 a operativní změny A-23 se tímto neuzavírají.
+PR #113 je nyní závislé na integrační větvi #112; po jejím přijetí se přesměruje
+na master. Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.

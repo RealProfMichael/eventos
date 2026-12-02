@@ -1,5 +1,11 @@
 import { http, HttpResponse } from 'msw';
-import { AiActionSchema, CreateAiActionSchema, type AiAction, type User } from '@eventos/shared';
+import {
+  AiActionSchema,
+  AiConfirmableOperationSchema,
+  CreateAiActionSchema,
+  type AiAction,
+  type User,
+} from '@eventos/shared';
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockEvents, type StoredEvent } from './event-data';
@@ -20,12 +26,34 @@ function canRead(user: User, event: StoredEvent) {
 }
 
 export const aiActionHandlers = [
+  ...(['confirm', 'cancel'] as const).map((decision) =>
+    http.post(`*/api/ai/actions/:id/${decision}`, ({ request, params }) => {
+      const user = mockUser(request);
+      if (!user) return unauthorized();
+      const record = mockAiActions.get(String(params.id));
+      if (!record || record.userId !== user.id) return error(404, 'Návrh nebyl nalezen.');
+      if (record.action.status !== 'PROPOSED') return HttpResponse.json(record.action);
+      if (Date.parse(record.action.expiresAt) <= Date.now() || decision === 'cancel') {
+        record.action = AiActionSchema.parse({
+          ...record.action,
+          status: Date.parse(record.action.expiresAt) <= Date.now() ? 'EXPIRED' : 'CANCELLED',
+        });
+        return HttpResponse.json(record.action);
+      }
+      if (!AiConfirmableOperationSchema.safeParse(record.action.operation).success)
+        return error(409, 'Tento typ návrhu není dostupný.');
+      return error(501, 'Potvrzení konceptu tato offline fixture neimplementuje. Použijte skutečné API.');
+    }),
+  ),
   http.post('*/api/ai/actions', async ({ request }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();
     const body = CreateAiActionSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return error(400, 'Neplatný vstup');
-    const { operation } = body.data;
+    const operation =
+      body.data.operation.kind === 'CREATE_EVENT'
+        ? { ...body.data.operation, input: { ...body.data.operation.input, registrationOpen: false } }
+        : body.data.operation;
     if (operation.kind !== 'REGISTER_FOR_EVENT' && user.role === 'MEMBER')
       return error(403, 'Na tuto akci nemáte oprávnění.');
     if (operation.kind === 'CREATE_RESERVATION') {

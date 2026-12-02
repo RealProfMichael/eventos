@@ -121,6 +121,41 @@ describe('reservation mock and shared availability', () => {
     }
   });
 
+  it('lets a manager approve from a queue without disclosing the owner note', async () => {
+    const room = rooms.find((row) => row.id === body.roomId)!;
+    const previous = room.requiresApproval;
+    room.requiresApproval = true;
+    try {
+      const row = ReservationSchema.parse(
+        await (await request('/reservations', { ...body, note: 'private' })).json(),
+      );
+      const queue = '/reservations/approval-queue';
+      expect((await request(queue)).status).toBe(403);
+      const entries = await (await request(queue, undefined, 'manager')).json();
+      expect(entries).toContainEqual({
+        id: row.id,
+        roomId: row.roomId,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        status: 'PENDING',
+        requiredCapacity: 10,
+      });
+      expect(JSON.stringify(entries)).not.toContain('private');
+      const path = `/reservations/${row.id}/approve`;
+      expect((await request(path, {}, 'organizer')).status).toBe(403);
+      const approved = await request(path, { reason: 'Ověřeno' }, 'manager');
+      expect(approved.status).toBe(201);
+      expect(ReservationSchema.parse(await approved.json())).toMatchObject({
+        status: 'CONFIRMED',
+        note: null,
+        decidedById: 'manager',
+      });
+      expect(await (await request(queue, undefined, 'manager')).json()).toEqual([]);
+    } finally {
+      room.requiresApproval = previous;
+    }
+  });
+
   it('checks identity, terminal states, capacity and unverified coverage', async () => {
     expect((await request('/reservations', body, '')).status).toBe(401);
     expect((await request('/reservations', body, 'member')).status).toBe(403);

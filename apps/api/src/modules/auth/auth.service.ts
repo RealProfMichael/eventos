@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
-const BCRYPT_ROUNDS = 10;
+export const BCRYPT_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
@@ -15,8 +15,10 @@ export class AuthService {
   ) {}
 
   async login({ email, password }: LoginRequest): Promise<LoginResponse> {
-    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    const domain = process.env.LOCAL_LOGIN_DOMAIN;
+    const address = !email.includes('@') && domain ? `${email}@${domain}` : email;
+    const user = await this.prisma.user.findUnique({ where: { email: address.toLowerCase() } });
+    if (!user || user.disabledAt || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Nesprávný e-mail nebo heslo');
     }
     return { accessToken: await this.sign(user), user: this.toDto(user) };
@@ -52,11 +54,22 @@ export class AuthService {
     if (await bcrypt.compare(newPassword, user.passwordHash)) {
       throw new BadRequestException('Nové heslo se musí lišit od současného');
     }
-    const updated = await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+    const changed = await this.prisma.user.updateMany({
+      where: {
+        id: user.id,
+        disabledAt: null,
+        passwordHash: user.passwordHash,
+        sessionVersion: user.sessionVersion,
+      },
+      data: {
+        passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+        passwordResetHash: null,
+        passwordResetExpiresAt: null,
+        sessionVersion: { increment: 1 },
+      },
     });
-    return this.toDto(updated);
+    if (!changed.count) throw new ConflictException('Účet se mezitím změnil. Zkuste to znovu.');
+    return this.toDto(user);
   }
 
   async me(userId: string): Promise<User> {
@@ -65,9 +78,16 @@ export class AuthService {
     return this.toDto(user);
   }
 
-  private sign(user: { id: string; email: string; name: string; role: User['role'] }) {
+  private sign(user: {
+    id: string;
+    email: string;
+    name: string;
+    role: User['role'];
+    sessionVersion: number;
+  }) {
     return this.jwt.signAsync({
       sub: user.id,
+      ver: user.sessionVersion,
       email: user.email,
       name: user.name,
       role: user.role,

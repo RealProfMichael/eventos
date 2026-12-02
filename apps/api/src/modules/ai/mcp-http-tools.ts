@@ -39,6 +39,43 @@ const resultSchemas = {
   check_conflicts: ConflictCheckResultSchema,
 };
 
+function publicOccupancy(item: { kind: 'SCHEDULE' | 'RESERVATION' | 'BLOCK'; title: string }, index: number) {
+  return {
+    ...item,
+    refId: `occupancy-${index}`,
+    title: { SCHEDULE: 'Rozvrh STAG', RESERVATION: 'Rezervováno', BLOCK: 'Provozní blokace' }[item.kind],
+  };
+}
+
+// Calendar titles and free-text notes can contain internal user content. Model tools need time and kind.
+function publicRoom<T extends { note: string | null; department: string | null }>(room: T): T {
+  return { ...room, note: null, department: null };
+}
+
+function modelToolResult(name: string, value: unknown) {
+  if (name === 'get_room_detail') return publicRoom(RoomSchema.parse(value));
+  if (name === 'get_room_schedule') {
+    const data = OccupancyResponseSchema.parse(value);
+    return { ...data, items: data.items.map(publicOccupancy) };
+  }
+  if (name === 'find_available_rooms') {
+    const data = AvailabilityResponseSchema.parse(value);
+    return {
+      ...data,
+      items: data.items.map((item) => ({
+        ...item,
+        room: publicRoom(item.room),
+        occupancy: item.occupancy.map(publicOccupancy),
+      })),
+    };
+  }
+  if (name === 'check_conflicts') {
+    const data = ConflictCheckResultSchema.parse(value);
+    return { ...data, conflicts: data.conflicts.map((item) => ({ ...item, refId: undefined })) };
+  }
+  return value;
+}
+
 export async function connectHttpReadTools(url: string, token: string, signal: AbortSignal) {
   if (!token.trim()) throw new AssistantError('MISSING_EVENTOS_TOKEN');
   const client = new Client({ name: 'eventos-backend-agent', version: '1.0.0' });
@@ -61,7 +98,17 @@ export async function connectHttpReadTools(url: string, token: string, signal: A
             .map((tool) => ({
               name: tool.name,
               description: tool.description ?? tool.name,
-              inputSchema: tool.inputSchema,
+              inputSchema:
+                tool.name === 'check_conflicts'
+                  ? {
+                      ...tool.inputSchema,
+                      properties: Object.fromEntries(
+                        Object.entries(tool.inputSchema.properties ?? {}).filter(
+                          ([name]) => name !== 'ignoreReservationId',
+                        ),
+                      ),
+                    }
+                  : tool.inputSchema,
             })),
           {
             name: 'resolve_local_time',
@@ -79,6 +126,8 @@ export async function connectHttpReadTools(url: string, token: string, signal: A
       call: async (call: ToolCall, abort) => {
         abort.throwIfAborted();
         if (!READ_TOOL_NAMES.has(call.name)) throw new AssistantError('TOOL_NOT_ALLOWED');
+        if (call.name === 'check_conflicts' && Object.hasOwn(call.args, 'ignoreReservationId'))
+          throw new AssistantError('TOOL_INVALID_ARGUMENTS');
         if (call.name === 'resolve_local_time') {
           try {
             return TimeRangeSchema.parse(resolveAiTimeRange(call.args));
@@ -99,7 +148,7 @@ export async function connectHttpReadTools(url: string, token: string, signal: A
           throw new AssistantError('MCP_INVALID_RESULT');
         if (Buffer.byteLength(content.text) > 128 * 1024) throw new AssistantError('TOOL_RESULT_TOO_LARGE');
         try {
-          return schema.parse(JSON.parse(content.text));
+          return modelToolResult(call.name, schema.parse(JSON.parse(content.text)));
         } catch {
           throw new AssistantError('MCP_INVALID_RESULT');
         }

@@ -76,12 +76,13 @@ export class StagScheduleImporter {
           room.scheduleSyncedAt > snapshot.fetchedAt
         )
           throw new StagScheduleImportError('STALE_SNAPSHOT');
-        const occurrences = await replaceRoomSchedule(tx, room.id, plan, {
-          from,
-          to,
-          fetchedAt: snapshot.fetchedAt,
-          source: 'LIVE',
-        });
+        const occurrences = await replaceRoomSchedule(
+          tx,
+          room.id,
+          plan,
+          { from, to, fetchedAt: snapshot.fetchedAt, source: 'LIVE' },
+          room.scheduleSource === 'LIVE',
+        );
         return {
           roomId: room.id,
           source: 'LIVE' as const,

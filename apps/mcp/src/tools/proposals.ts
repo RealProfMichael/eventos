@@ -17,5 +17,8 @@ export const proposalAnnotations = {
 
 export const proposalNotice =
   'Pouze uloží návrh platný 10 minut pro přihlášeného uživatele. ' +
-  'Akci neprovede; uživatel ji musí samostatně potvrdit v EventOS. ' +
+  'Akci neprovede. ' +
   'Návrh nezaručuje dostupnost, kapacitu ani úspěch budoucího potvrzení.';
+
+export const proposalOnlyNotice =
+  proposalNotice + ' Tento typ zatím nelze potvrdit; confirm jej odmítne bez doménového zápisu.';

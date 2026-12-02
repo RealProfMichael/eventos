@@ -29,6 +29,14 @@ export const navItems: NavItem[] = [
   { to: '/rooms', label: 'Budovy a místnosti', icon: Building2 },
   { to: '/approvals', label: 'Schvalování', icon: CheckSquare, roles: ['SPACE_MANAGER'] },
   { to: '/notifications', label: 'Notifikace', icon: Bell },
-  { to: '/audit', label: 'Historie změn', icon: History, roles: ['ORGANIZER', 'SPACE_MANAGER'] },
+  { to: '/audit', label: 'Historie změn', icon: History },
   { to: '/admin', label: 'Administrace', icon: Settings, roles: ['ADMIN'] },
 ];
+
+export function pageTitle(pathname: string): string {
+  if (pathname === '/account/password') return 'Změnit heslo – EventOS';
+  const current = navItems.find((item) =>
+    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+  return current ? `${current.label} – EventOS` : 'EventOS';
+}

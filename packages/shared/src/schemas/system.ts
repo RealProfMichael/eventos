@@ -12,10 +12,12 @@ export const NotificationSchema = z.object({
   createdAt: isoDateTime,
 });
 export type Notification = z.infer<typeof NotificationSchema>;
+export const NotificationsReadAllResponseSchema = z.object({ updatedCount: z.number().int().nonnegative() });
 
 export const AuditLogSchema = z.object({
   id: z.string(),
   actorId: z.string().nullable(),
+  actorName: z.string().nullable().optional(),
   actorType: z.enum(ActorTypes),
   entityType: z.string(),
   entityId: z.string(),

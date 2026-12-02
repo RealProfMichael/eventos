@@ -26,6 +26,22 @@ Boolean query přijímá `true`/`false`; text `false` se nikdy nepřevádí pře
 
 Nový endpoint: nejprve malý PR se schématem a položkou `ApiContracts`, potom controller s validací, mock s parsováním schématu, klient a smysluplné ověření. API service nikdy nedůvěřuje role/actorType/organizerId z klienta. Přidání stránkování nebo změna odpovědi vyžaduje současnou aktualizaci všech klientů.
 
+## Notifikace (WP-B-23)
+
+`GET /notifications`, `POST /notifications/:id/read`,
+`POST /notifications/read-all` a `POST /events/:id/notify` jsou implementované.
+Ukládání je transakční, SMTP doručení se opakuje z trvalé fronty. Kontrakt,
+oprávnění, volitelný `Idempotency-Key` a Mailpit popisuje
+[NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+## Audit (WP-B-24)
+
+`GET /audit` vrací `AuditLog[]` a zachovává filtry `entityType`, `entityId`
+a `actorType`. Admin čte vše, vlastník historii své akce a souvisejících rezervací
+a přihlášek, ostatní pouze vlastní přihlášku. Cizí i neexistující entity vracejí
+prázdný seznam. Transakční zápis, serverový původ aktéra, klient, mock a scénáře
+ověření popisuje [AUDIT.md](AUDIT.md).
+
 ## Synchronizace STAG
 
 Admin synchronizace je implementovaná: `POST /admin/stag/sync` přijímá `StagSyncRequestSchema` a vrací **202 `{runId}`**, nikoli úspěch importu. `GET /admin/stag/runs?limit=20` vrací `StagSyncRun[]` s uloženým stavem a výsledky. Obě operace vyžadují ADMIN; druhý současný běh dostane 409. Rozsah, cron, částečné selhání a obnova přerušených běhů jsou v [návodu I-04](STAG-SYNC-RUNS.md). Nový požadavek má explicitní budovy a období, proto musí klient posílat JSON tělo. FE mock nevytváří LIVE data.
@@ -36,14 +52,20 @@ Rezervační zápisy a seznam (`GET/POST /reservations`, `POST /reservations/{id
 jsou implementované jako závislý přírůstek B-13. Formát request/response se nemění;
 platí HTTP 200 pro seznam a 201 pro create/cancel, 409 pro business konflikt.
 Oprávnění, viditelnost poznámek, atomický audit a zbývající integraci s B-12
-popisuje [návod rezervací](RESERVATIONS.md). Ostatní rezervační operace B-20/B-21/B-22
-zůstávají 501.
+popisuje [návod rezervací](RESERVATIONS.md).
+
+Správce prostor a admin načtou čekající žádosti přes `GET /reservations/approval-queue`.
+Položka obsahuje ID rezervace a místnosti, termín, stav a požadovanou kapacitu.
+`POST /reservations/{id}/approve` a `POST /reservations/{id}/reject` vrací 201
+a uloží rozhodnutí i případný `reason` do auditu. Schválení znovu ověří kapacitu,
+pokrytí a konflikty. Neaktuální žádost nebo kolize vrací 409. Opakování téhož
+rozhodnutí vrátí uložený stav. Změna rezervace a blokace patří B-21 a B-22.
 
 `POST /availability/search` i `POST /availability/check` jsou implementované čtecí operace s HTTP 200. Vyžadují přihlášení. Search přijímá `AvailabilitySearchSchema` a vrací `AvailabilityResponseSchema`, tedy objekt místo původně plánovaného pole. Současně jsou upraveny Swagger, mock i web; budoucí MCP tool musí parsovat tento objekt.
 
 `summary` obsahuje počty před aplikací `limit`: `matchingRooms` odpovídá tvrdým filtrům, `verifiedRooms` má úplné ověřené pokrytí okna, `unverifiedRooms` je rozdíl a `availableRooms` počet skutečně vhodných místností. Položka zahrnuje místnost, celé volné úseky `freeSlots`, zdroj/pokrytí, obsazenost, skóre a důvody. Chybějící `durationMinutes` požaduje celé okno; uvedená délka musí být alespoň 15 minut a vejít se do okna. Pravidla řazení popisuje [návod](ROOM-SEARCH.md).
 
-Check vrací `{ok, conflicts}`; business konflikt má HTTP 200 s `ok=false`, ne transportní chybu. `ignoreReservationId` lze použít jen pro rezervaci spravovanou volajícím; cizí i neexistující ID vrátí 404. Výsledek kontroly není rezervace ani záruka budoucího zápisu. B-13/B-20 musí pod společnými zámky znovu ověřit současná data přes `AvailabilityService.check(input, actor, tx)`; předat sloučený výsledný interval při PATCH. Žádná druhá kontrola konfliktů pro AI.
+Check vrací `{ok, conflicts}`. Business konflikt má HTTP 200 s `ok=false`. Ve veřejném API lze `ignoreReservationId` použít jen pro rezervaci spravovanou volajícím. Cizí i neexistující ID vrátí 404. Vytvoření i schválení používají stejná pravidla dostupnosti pod společnými zámky. Schválení má vlastní kontrolu role a při vyhodnocení vynechá právě zpracovávanou žádost.
 
 ## Akce (WP-B-12)
 
@@ -66,5 +88,8 @@ CANCEL_RESERVATION a REGISTER_FOR_EVENT. Vlastníka, stav PROPOSED a expiraci
 za 10 minut určuje server. Neprovádí změnu akce/rezervace/přihlášky.
 Neplatné tělo nebo nepodporovaná operace vrací 400, chybějící přihlášení 401,
 nedostatečná organizační role 403 a cizí/neexistující reference 404.
-Confirm/cancel endpointy návrhů zůstávají 501 (A-21).
+S `AI_DRAFT_PROPOSALS_ENABLED=true` používá endpoint stejnou službu jako chat.
+Confirm/cancel z #112 vrací 200; confirm přijímá CREATE_EVENT a PLAN_RESERVATION.
+Potvrzení ostatních tří typů z A-20 vrací 409 bez doménového zápisu; cizí vlastník
+má 404. Vypnutá funkce odmítá nové návrhy 403 a resolve 404.
 [Přesný rozsah, MCP nástroje a ověření](AI-ACTIONS.md).

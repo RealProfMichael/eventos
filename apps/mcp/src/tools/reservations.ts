@@ -2,13 +2,16 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CreateEventSchema, CreateReservationSchema } from '@eventos/shared';
 import { z } from 'zod';
 import type { EventosApiClient } from '../api-client.js';
-import { proposalAnnotations, proposalNotice, proposeAction } from './proposals.js';
+import { proposalAnnotations, proposalNotice, proposalOnlyNotice, proposeAction } from './proposals.js';
 
 export function registerReservationProposalTools(server: McpServer, api: EventosApiClient) {
   server.registerTool(
     'create_event',
     {
-      description: 'Navrhne vytvoření konceptu akce. ' + proposalNotice,
+      description:
+        'Navrhne vytvoření konceptu akce. ' +
+        proposalNotice +
+        ' Samostatné potvrzení konceptu je dostupné v EventOS při zapnuté funkci AI návrhů.',
       inputSchema: CreateEventSchema.shape,
       annotations: proposalAnnotations,
     },
@@ -17,7 +20,7 @@ export function registerReservationProposalTools(server: McpServer, api: Eventos
   server.registerTool(
     'create_reservation',
     {
-      description: 'Navrhne rezervaci místnosti pro existující vlastní akci. ' + proposalNotice,
+      description: 'Navrhne rezervaci místnosti pro existující vlastní akci. ' + proposalOnlyNotice,
       inputSchema: CreateReservationSchema.innerType().shape,
       annotations: proposalAnnotations,
     },
@@ -28,7 +31,7 @@ export function registerReservationProposalTools(server: McpServer, api: Eventos
   server.registerTool(
     'cancel_reservation',
     {
-      description: 'Navrhne zrušení vlastní rezervace. ' + proposalNotice,
+      description: 'Navrhne zrušení vlastní rezervace. ' + proposalOnlyNotice,
       inputSchema: cancel.shape,
       annotations: proposalAnnotations,
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CreateAiActionSchema } from './ai';
+import { AiConfirmableOperationSchema, AiProposalOnlyOperationSchema, CreateAiActionSchema } from './ai';
 
 describe('AI proposal boundary', () => {
   const operation = { kind: 'CREATE_EVENT', input: { title: 'Seminář', expectedAttendees: 20 } };
@@ -35,5 +35,26 @@ describe('AI proposal boundary', () => {
         },
       }).success,
     ).toBe(false);
+  });
+  it('distinguishes confirmed chat planning from proposal-only operations', () => {
+    expect(AiConfirmableOperationSchema.safeParse(operation).success).toBe(true);
+    for (const proposal of [
+      { kind: 'CANCEL_RESERVATION', reservationId: 'reservation' },
+      { kind: 'REGISTER_FOR_EVENT', eventId: 'event' },
+      {
+        kind: 'CREATE_RESERVATION',
+        input: {
+          eventId: 'event',
+          roomId: 'room',
+          startsAt: '2027-01-03T13:00:00Z',
+          endsAt: '2027-01-03T14:00:00Z',
+        },
+      },
+    ]) {
+      expect(CreateAiActionSchema.safeParse({ operation: proposal }).success).toBe(true);
+      expect(AiProposalOnlyOperationSchema.safeParse(proposal).success).toBe(true);
+      expect(AiConfirmableOperationSchema.safeParse(proposal).success).toBe(false);
+    }
+    expect(CreateAiActionSchema.safeParse({ operation: { kind: 'PLAN_RESERVATION' } }).success).toBe(false);
   });
 });

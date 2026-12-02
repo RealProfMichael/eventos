@@ -19,6 +19,12 @@ import { verifyReservations } from './reservations-integration.mjs';
 import { verifyRegistrations } from './registrations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
+import { verifyRoomBlocks } from './room-blocks-integration.mjs';
+import { verifyNotifications } from './notifications-integration.mjs';
+import { verifyAudit } from './audit-integration.mjs';
+import { verifyUsers } from './users-integration.mjs';
+import { createNotificationSmtp } from './notification-smtp-fixture.mjs';
+import { verifyAccountRecoveryAndCover } from './account-recovery-and-cover-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -31,17 +37,27 @@ assert(
   'Integrační test smí použít pouze PostgreSQL DB s názvem končícím _test.',
 );
 const syncSource = await createSyncSource();
+const recoverySmtp = await createNotificationSmtp();
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
   // The base API tests missing configuration; the controlled AI child supplies its own fake key.
   GOOGLE_GENERATIVE_AI_API_KEY: '',
+  AI_DRAFT_PROPOSALS_ENABLED: 'true',
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
   STAG_BASE_URL: syncSource.url,
   STAG_CACHE_TTL_MS: '0',
   STAG_HTTP_MAX_ATTEMPTS: '1',
   STAG_SYNC_ENABLED: 'false',
+  NOTIFICATIONS_EMAIL_ENABLED: 'false',
+  PASSWORD_RESET_ORIGIN: 'http://127.0.0.1:5173',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(recoverySmtp.port),
+  SMTP_USER: '',
+  SMTP_PASSWORD: '',
+  SMTP_SECURE: 'false',
+  LOCAL_LOGIN_DOMAIN: 'eventos.local',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
@@ -101,11 +117,15 @@ let registeredUserId;
 const extraUserIds = [];
 const guardEventIds = [];
 let mcp;
-const request = async (path, { token, body, ...options } = {}) => {
+const request = async (path, { token, body, headers, ...options } = {}) => {
   const response = await fetch(base + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      ...headers,
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, data: await response.json() };
 };
@@ -123,6 +143,10 @@ try {
     await new Promise((r) => setTimeout(r, 200));
   }
   const shared = requireApi('@eventos/shared');
+  await verifyNotifications({ prisma, request, shared, requireApi });
+  await verifyAudit({ prisma, request, shared, requireApi });
+  await verifyUsers({ prisma, request, shared });
+  await verifyAccountRecoveryAndCover({ prisma, request, shared, smtp: recoverySmtp });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },
@@ -165,15 +189,16 @@ try {
     assert.equal(shared.UserSchema.parse(me.data).role, role);
     assert.equal(
       (await request('/users', { token: session.data.accessToken })).status,
-      role === 'ADMIN' ? 501 : 403,
+      role === 'ADMIN' ? 200 : 403,
     );
-    // Event writes are implemented; approval/block endpoints still exercise their guarded 501 stubs.
+    const canDecide = role === 'ADMIN' || role === 'SPACE_MANAGER';
     for (const [path, method, body, expected] of [
       ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER' ? 201 : 403],
       ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER' ? 404 : 403],
-      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
-      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
-      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/reservations/approval-queue', 'GET', undefined, canDecide ? 200 : 403],
+      ['/reservations/missing/approve', 'POST', {}, canDecide ? 404 : 403],
+      ['/reservations/missing/reject', 'POST', {}, canDecide ? 404 : 403],
+      ['/room-blocks/missing', 'DELETE', undefined, canDecide ? 404 : 403],
     ]) {
       const response = await request(path, { method, body, token: session.data.accessToken });
       if (path === '/events' && response.status === 201) guardEventIds.push(response.data.id);
@@ -215,21 +240,19 @@ try {
   assert.equal(changed.status, 200);
   assert.equal(shared.UserSchema.parse(changed.data).id, registeredUserId);
   assert.equal(Object.hasOwn(changed.data, 'passwordHash'), false);
-  assert.equal((await request('/auth/me', { token: member.accessToken })).status, 200);
-  assert.equal(
-    (
-      await request('/auth/login', {
-        method: 'POST',
-        body: { email: memberEmail, password: 'noveheslo1' },
-      })
-    ).status,
-    201,
-  );
+  assert.equal((await request('/auth/me', { token: member.accessToken })).status, 401);
+  const signedInAgain = await request('/auth/login', {
+    method: 'POST',
+    body: { email: memberEmail, password: 'noveheslo1' },
+  });
+  assert.equal(signedInAgain.status, 201);
+  const newMemberSession = shared.LoginResponseSchema.parse(signedInAgain.data);
+  assert.equal((await request('/auth/me', { token: newMemberSession.accessToken })).status, 200);
   assert.equal(
     (
       await request('/auth/password', {
         method: 'POST',
-        token: member.accessToken,
+        token: newMemberSession.accessToken,
         body: { currentPassword: 'spatneheslo', newPassword: 'jineheslo1' },
       })
     ).status,
@@ -239,7 +262,7 @@ try {
     (
       await request('/auth/password', {
         method: 'POST',
-        token: member.accessToken,
+        token: newMemberSession.accessToken,
         body: { currentPassword: 'noveheslo1', newPassword: 'noveheslo1' },
       })
     ).status,
@@ -438,13 +461,16 @@ try {
     privateOccupancy.data.items.every((item) => item.title === 'Rezervováno'),
     'Obsazenost nesmí prozradit obsah cizího draftu.',
   );
+  // Rezervace pro zveřejnění musí být budoucí při každém běhu, i když historie obsazenosti má pevný den.
+  const day = 86_400_000;
+  const publicationDay = (Math.floor(Date.now() / day) + 2) * day;
   await prisma.room.update({
     where: { id: roomId },
     data: {
       scheduleSource: 'LIVE',
       scheduleSyncedAt: new Date(),
-      scheduleCoveredFrom: new Date('2026-12-01T00:00:00Z'),
-      scheduleCoveredTo: new Date('2026-12-02T00:00:00Z'),
+      scheduleCoveredFrom: new Date(Math.min(Date.parse('2026-12-01T00:00:00Z'), publicationDay)),
+      scheduleCoveredTo: new Date(Math.max(Date.parse('2026-12-02T00:00:00Z'), publicationDay + day)),
     },
   });
   const dayPath = `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`;
@@ -473,8 +499,8 @@ try {
     data: {
       eventId: apiEventId,
       roomId,
-      startsAt: new Date('2026-12-01T15:00:00.000Z'),
-      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+      startsAt: new Date(publicationDay + 15 * 3_600_000),
+      endsAt: new Date(publicationDay + 16 * 3_600_000),
       status: 'CONFIRMED',
       requestedById: organizer.id,
     },
@@ -509,8 +535,9 @@ try {
   const dashboard = await request('/me/dashboard', { token });
   assert.equal(dashboard.status, 200);
   shared.DashboardSchema.parse(dashboard.data);
-  await verifyEvents({ prisma, request, token, shared, organizer, roomId });
+  await verifyEvents({ prisma, request, token, shared, organizer, roomId, publicationDay });
   await verifyCalendar({ prisma, request, token, shared, roomId });
+  await verifyRoomBlocks({ prisma, request, token, shared, roomId });
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
@@ -590,8 +617,12 @@ try {
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 10 MCP tools.`,
   );
+} catch (error) {
+  if (output) console.error(`Výstup testovacího API před selháním:\n${output}`);
+  throw error;
 } finally {
   await syncSource.close();
+  await recoverySmtp.close();
   if (mcp) await mcp.close();
   child.kill();
   await new Promise((done) => {

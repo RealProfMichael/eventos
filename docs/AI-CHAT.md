@@ -40,9 +40,11 @@ budovami; nesimuluje rozhodování modelu a nikdy nepřechází na skutečnou AI
 - Chyby 401 navazují na odhlášení aplikace, 404 nabízí srozumitelný pokyn začít
   nový rozhovor; 429/503 a přerušený stream jsou přiznané chyby. Přenos ani
   zastavené generování se automaticky neopakují.
-- Panel nevolá potvrzovací endpointy, nevytváří rezervace ani eventy. Karta
-  návrhu akce pouze oznámí, že její potvrzení není v panelu podporováno. To patří
-  A-21 / #49, nikoli tomuto balíčku.
+- Integrační základ #112 přidává kartu Potvrdit/Zrušit pro CREATE_EVENT
+  a PLAN_RESERVATION při zapnuté funkci AI návrhů. [REST/MCP přírůstek A-20](AI-ACTIONS.md)
+  používá stejný resolver a shared seznam potvrditelných operací. Tři další
+  typy lze zatím jen uložit; karta u nich vysvětlí nedostupné potvrzení bez tlačítka.
+  Samotný návrh nic neprovede, zápis vznikne až po úspěšném potvrzení serverem.
 
 ## Složení implementace
 

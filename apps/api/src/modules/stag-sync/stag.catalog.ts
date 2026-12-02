@@ -83,6 +83,7 @@ export class StagCatalogImporter {
         let missingRooms = 0;
         const importedIds: string[] = [];
         const affectedIds = new Set<string>();
+        const invalidatedCoverage = new Set<string>();
         for (const building of plan.buildings) {
           const { rooms, fetchedAt, ...metadata } = building;
           const saved = await tx.building.upsert({
@@ -92,8 +93,12 @@ export class StagCatalogImporter {
           });
           const oldRooms = existingBuildings.find((item) => item.id === saved.id)?.rooms ?? [];
           const currentCodes = rooms.map((room) => room.code);
-          for (const old of oldRooms)
-            if (old.source === 'STAG' && !currentCodes.includes(old.code)) affectedIds.add(old.id);
+          for (const old of oldRooms) {
+            if (old.source === 'STAG' && !currentCodes.includes(old.code)) {
+              affectedIds.add(old.id);
+              invalidatedCoverage.add(old.id);
+            }
+          }
           // Keep the physical identity of removed aliases: their existing reservations/blocks
           // must still prevent a different code for the same space from appearing independent.
           const removed = await tx.room.updateMany({
@@ -116,6 +121,7 @@ export class StagCatalogImporter {
             });
             importedIds.push(row.id);
             affectedIds.add(row.id);
+            if (invalidate) invalidatedCoverage.add(row.id);
           }
         }
 
@@ -141,6 +147,9 @@ export class StagCatalogImporter {
             where: { id: { in: ambiguousIds } },
             data: { isActive: false, ...unverified },
           });
+        for (const id of ambiguousIds) invalidatedCoverage.add(id);
+        if (invalidatedCoverage.size)
+          await tx.roomScheduleCoverage.deleteMany({ where: { roomId: { in: [...invalidatedCoverage] } } });
         const activeRooms = await tx.room.count({ where: { id: { in: importedIds }, isActive: true } });
         return {
           buildings: plan.buildings.length,

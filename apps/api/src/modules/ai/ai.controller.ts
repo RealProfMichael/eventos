@@ -1,7 +1,7 @@
 import { Body, Controller, Param, Post, Req, Res, HttpCode, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import { ZodValidationPipe } from '../../common/zod';
 import {
   AiChatRequestSchema,
   CreateAiActionSchema,
@@ -10,8 +10,8 @@ import {
 } from '@eventos/shared';
 import { CurrentUser, type AuthUser } from '../../common/auth/decorators';
 import { AiService } from './ai.service';
-import { AiActionsService } from './ai-actions.service';
 import { createAiStreamWriter, aiErrorMessage } from './ai-stream';
+import { AiDraftActions } from './ai-draft-actions';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -19,7 +19,7 @@ import { createAiStreamWriter, aiErrorMessage } from './ai-stream';
 export class AiController {
   constructor(
     private readonly ai: AiService,
-    private readonly actions: AiActionsService,
+    private readonly drafts: AiDraftActions,
   ) {}
 
   @Post('chat')
@@ -47,7 +47,7 @@ export class AiController {
       });
       response.flushHeaders();
       try {
-        await this.ai.chat(handle, token, body, controller.signal, emit);
+        await this.ai.chat(handle, user, token, body, controller.signal, emit);
       } catch (error) {
         if (!controller.signal.aborted) await emit({ type: 'error', message: aiErrorMessage(error) });
       }
@@ -67,16 +67,18 @@ export class AiController {
     @Body(new ZodValidationPipe(CreateAiActionSchema)) body: CreateAiAction,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.actions.propose(body, user);
+    return this.drafts.proposeOperation(user, body);
   }
 
   @Post('actions/:id/confirm')
-  confirm(@Param('id') _id: string) {
-    return notImplemented('WP-A-21');
+  @HttpCode(200)
+  confirm(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.drafts.resolve(id, user, 'confirm');
   }
 
   @Post('actions/:id/cancel')
-  cancel(@Param('id') _id: string) {
-    return notImplemented('WP-A-21');
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.drafts.resolve(id, user, 'cancel');
   }
 }

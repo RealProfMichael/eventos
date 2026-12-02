@@ -46,6 +46,7 @@ function fixture() {
     return [];
   });
   const tx = {
+    notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: query,
     event: { findUnique: vi.fn(async () => structuredClone(event)) },
     registration: {
@@ -78,7 +79,7 @@ function fixture() {
   };
   const service = new RegistrationsService(
     prisma as unknown as PrismaService,
-    new AuditService(),
+    new AuditService(prisma as unknown as PrismaService),
     bus as unknown as EventEmitter2,
   );
   return { event, steps, tx, prisma, bus, service };
@@ -92,6 +93,14 @@ const row = (
 afterEach(() => vi.restoreAllMocks());
 
 describe('registrations transaction and domain events', () => {
+  it('keeps the organizer outside the participant limit, including a legacy registration', async () => {
+    const f = fixture();
+    const owner = { ...member, id: f.event.organizerId, role: 'ORGANIZER' as const };
+    f.event.registrations.push(row('old-organizer-registration', owner.id, 'REGISTERED'));
+    await expect(f.service.register('evt', owner)).rejects.toThrow('Pořadatel je součástí akce');
+    expect(await f.service.list('evt', owner)).toEqual([]);
+    expect(await f.service.register('evt', member)).toMatchObject({ status: 'REGISTERED' });
+  });
   it('locks the same event resource and emits only after audit and commit', async () => {
     const f = fixture();
     expect(await f.service.register('evt', member)).toMatchObject({
@@ -108,9 +117,11 @@ describe('registrations transaction and domain events', () => {
   });
 
   it('does not emit when the audit or transaction commit fails', async () => {
-    for (const stage of ['audit', 'commit']) {
+    for (const stage of ['audit', 'notification', 'commit']) {
       const f = fixture();
       if (stage === 'audit') f.tx.auditLog.create.mockRejectedValueOnce(new Error('audit failed'));
+      else if (stage === 'notification')
+        f.tx.notification.createMany.mockRejectedValueOnce(new Error('notification failed'));
       else
         f.prisma.$transaction.mockImplementationOnce(async (run) => {
           await run(f.tx);

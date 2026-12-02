@@ -1,20 +1,50 @@
 import { z } from 'zod';
 import { isoDateTime } from './common';
+import { RoomSelectionSchema } from './availability';
 import { CreateEventSchema, CreateReservationSchema, ChangeReservationSchema } from './events';
 
 export const NotifyAttendeesSchema = z.object({
   eventId: z.string().min(1),
   message: z.string().min(1).max(2000),
 });
-/** Operations which A-20 may propose, never execute. */
-export const AiProposalOperationSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }).strict(),
+export const NotifyAttendeesResponseSchema = z.object({ recipientCount: z.number().int().nonnegative() });
+export const AiReservationTargetSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('existing'), eventId: z.string().min(1) }),
+  z.object({ type: z.literal('new'), event: CreateEventSchema }),
+]);
+export type AiReservationTarget = z.infer<typeof AiReservationTargetSchema>;
+export const AiReservationProposalSchema = z.object({
+  kind: z.literal('PLAN_RESERVATION'),
+  target: AiReservationTargetSchema,
+  slot: RoomSelectionSchema,
+  roomLabel: z.string(),
+  requiresApproval: z.boolean(),
+  eventLabel: z.string(),
+});
+export type AiReservationProposal = z.infer<typeof AiReservationProposalSchema>;
+const createEventOperation = z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }).strict();
+/** These operations have a transactional executor in AiDraftActions (requires the feature flag). */
+export const AiConfirmableOperationSchema = z.discriminatedUnion('kind', [
+  createEventOperation,
+  AiReservationProposalSchema,
+]);
+export type AiConfirmableOperation = z.infer<typeof AiConfirmableOperationSchema>;
+/** Persistable intent only. Confirm must reject these without any domain write. */
+export const AiProposalOnlyOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }).strict(),
   z.object({ kind: z.literal('CANCEL_RESERVATION'), reservationId: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('REGISTER_FOR_EVENT'), eventId: z.string().min(1) }).strict(),
 ]);
+/** Public REST/MCP proposals cannot forge PLAN_RESERVATION with unverified labels/availability. */
+export const AiProposalOperationSchema = z.discriminatedUnion('kind', [
+  createEventOperation,
+  ...AiProposalOnlyOperationSchema.options,
+]);
+export const CreateAiActionSchema = z.object({ operation: AiProposalOperationSchema }).strict();
+export type CreateAiAction = z.infer<typeof CreateAiActionSchema>;
 export const AiOperationSchema = z.discriminatedUnion('kind', [
-  ...AiProposalOperationSchema.options,
+  ...AiConfirmableOperationSchema.options,
+  ...AiProposalOnlyOperationSchema.options,
   z.object({
     kind: z.literal('CHANGE_RESERVATION'),
     reservationId: z.string().min(1),
@@ -23,9 +53,6 @@ export const AiOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('NOTIFY_ATTENDEES'), input: NotifyAttendeesSchema }),
 ]);
 export type AiOperation = z.infer<typeof AiOperationSchema>;
-/** Identity, status, result and expiry are assigned by the server, not the client. */
-export const CreateAiActionSchema = z.object({ operation: AiProposalOperationSchema }).strict();
-export type CreateAiAction = z.infer<typeof CreateAiActionSchema>;
 export const AiActionSchema = z.object({
   id: z.string(),
   status: z.enum(['PROPOSED', 'EXECUTED', 'CANCELLED', 'EXPIRED', 'FAILED']),

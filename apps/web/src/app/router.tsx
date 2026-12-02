@@ -3,6 +3,8 @@ import { AdminPage } from '@/features/admin/AdminPage';
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
 import { AuditPage } from '@/features/audit/AuditPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { PasswordPage } from '@/features/auth/PasswordPage';
+import { PasswordRecoveryPage } from '@/features/auth/PasswordRecoveryPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { RoomDetailPage } from '@/features/catalog/RoomDetailPage';
 import { RoomsPage } from '@/features/catalog/RoomsPage';
@@ -21,11 +23,14 @@ import { RequireRole } from './RequireRole';
  */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/forgot-password', element: <PasswordRecoveryPage key="forgot" /> },
+  { path: '/reset-password', element: <PasswordRecoveryPage key="reset" reset /> },
   {
     path: '/',
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'account/password', element: <PasswordPage /> },
       {
         path: 'search',
         element: (
@@ -56,14 +61,7 @@ export const router = createBrowserRouter([
         ),
       },
       { path: 'notifications', element: <NotificationsPage /> },
-      {
-        path: 'audit',
-        element: (
-          <RequireRole roles={['ORGANIZER', 'SPACE_MANAGER']}>
-            <AuditPage />
-          </RequireRole>
-        ),
-      },
+      { path: 'audit', element: <AuditPage /> },
       {
         path: 'admin',
         element: (

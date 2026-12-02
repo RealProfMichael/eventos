@@ -53,7 +53,12 @@ describe('AI proposal fixture', () => {
     });
     expect(unknown.status).toBe(404);
     const before = structuredClone(mockEvents);
-    expect((await send('/ai/actions', request)).status).toBe(201);
+    const proposed = await send('/ai/actions', request);
+    expect(proposed.status).toBe(201);
+    const proposal = AiActionSchema.parse(await proposed.json());
+    expect((await send(`/ai/actions/${proposal.id}/confirm`, {}, 'member')).status).toBe(404);
+    expect((await send(`/ai/actions/${proposal.id}/confirm`, {})).status).toBe(409);
+    expect(mockAiActions.get(proposal.id)?.action.status).toBe('PROPOSED');
     expect(mockEvents).toEqual(before);
   });
 });

@@ -15,6 +15,8 @@ export const EventSchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   organizerId: z.string(),
+  organizerName: z.string().optional(),
+  hasImage: z.boolean().optional(),
   status: z.enum(EventStatuses),
   visibility: z.enum(EventVisibilities),
   expectedAttendees: z.number().int(),
@@ -24,13 +26,41 @@ export const EventSchema = z.object({
   updatedAt: isoDateTime,
 });
 export type Event = z.infer<typeof EventSchema>;
+export const EVENT_IMAGE_MAX_BYTES = 1024 * 1024;
+export const EventImageTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const DEFAULT_IMAGE_POSITION = { x: 50, y: 50 };
+export const EventImagePositionSchema = z.object({
+  x: z.number().int().min(0).max(100),
+  y: z.number().int().min(0).max(100),
+});
+export type EventImagePosition = z.infer<typeof EventImagePositionSchema>;
+export const EventImageSchema = z.object({
+  contentType: EventImageTypeSchema,
+  base64: z.string().max(1_398_104),
+  position: EventImagePositionSchema.default(DEFAULT_IMAGE_POSITION),
+});
+export type EventImage = z.infer<typeof EventImageSchema>;
+export type EventImageType = z.infer<typeof EventImageTypeSchema>;
 
 export const CreateEventSchema = z.object({
-  title: z.string().min(3).max(200),
-  description: z.string().max(5000).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Název akce musí mít alespoň 3 znaky.')
+    .max(200, 'Název akce může mít nejvýše 200 znaků.'),
+  description: z.string().max(5000, 'Popis může mít nejvýše 5 000 znaků.').optional(),
   visibility: z.enum(EventVisibilities).default('PUBLIC'),
-  expectedAttendees: z.number().int().min(1).max(2_147_483_647),
-  capacityLimit: z.number().int().min(1).max(2_147_483_647).optional(),
+  expectedAttendees: z
+    .number({ invalid_type_error: 'Zadejte počet.' })
+    .int('Zadejte celé číslo.')
+    .min(1, 'Zadejte alespoň 1.')
+    .max(2_147_483_647, 'Zadané číslo je příliš vysoké.'),
+  capacityLimit: z
+    .number({ invalid_type_error: 'Zadejte počet.' })
+    .int('Zadejte celé číslo.')
+    .min(1, 'Zadejte alespoň 1.')
+    .max(2_147_483_647, 'Zadané číslo je příliš vysoké.')
+    .optional(),
   registrationOpen: z.boolean().default(false),
 });
 export type CreateEvent = z.infer<typeof CreateEventSchema>;
@@ -75,6 +105,16 @@ export const ReservationSchema = z.object({
   note: z.string().nullable(),
 });
 export type Reservation = z.infer<typeof ReservationSchema>;
+const ReservationSlotSchema = ReservationSchema.pick({ roomId: true, startsAt: true, endsAt: true });
+type ReservationSlot = z.infer<typeof ReservationSlotSchema>;
+
+export function sameReservationSlot(expected: ReservationSlot, actual: ReservationSlot) {
+  return (
+    expected.roomId === actual.roomId &&
+    Date.parse(expected.startsAt) === Date.parse(actual.startsAt) &&
+    Date.parse(expected.endsAt) === Date.parse(actual.endsAt)
+  );
+}
 
 export const CreateReservationSchema = z
   .object({
@@ -93,8 +133,11 @@ export const ChangeReservationSchema = z
     startsAt: isoDateTime.optional(),
     endsAt: isoDateTime.optional(),
     note: z.string().max(1000).optional(),
+    expectedSlot: ReservationSlotSchema.optional(),
   })
-  .refine((r) => Object.keys(r).length > 0, { message: 'Změna nesmí být prázdná' })
+  .refine((r) => [r.roomId, r.startsAt, r.endsAt, r.note].some((value) => value !== undefined), {
+    message: 'Změna nesmí být prázdná',
+  })
   .refine((r) => !r.startsAt || !r.endsAt || validTimeRange({ startsAt: r.startsAt, endsAt: r.endsAt }), {
     message: 'Začátek musí být před koncem',
     path: ['endsAt'],
@@ -109,7 +152,18 @@ export function validateReservationChange(
   return TimeRangeSchema.parse({ ...current, ...change });
 }
 
-export const DecideReservationSchema = z.object({ reason: z.string().max(1000).optional() });
+export const DecideReservationSchema = z.object({
+  reason: z.string().max(1000).trim().optional(),
+  expectedSlot: ReservationSlotSchema.optional(),
+});
+export type DecideReservation = z.infer<typeof DecideReservationSchema>;
+export const ReservationApprovalItemSchema = ReservationSchema.pick({
+  id: true,
+  roomId: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+}).extend({ status: z.literal('PENDING'), requiredCapacity: z.number().int().positive() });
 
 export const CreateRoomBlockSchema = z
   .object({
