@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyAiReservationActions } from './ai-reservation-actions-integration.mjs';
 
 /** Real REST + MCP HTTP + PostgreSQL; no provider/key needed and no business writes are expected. */
 export async function verifyAiActions({ root, base, prisma, request, shared }) {
@@ -250,7 +251,7 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
         method: 'POST',
         token: actor.token,
       });
-    for (const kind of ['CREATE_RESERVATION', 'CANCEL_RESERVATION', 'REGISTER_FOR_EVENT']) {
+    for (const kind of ['CANCEL_RESERVATION', 'REGISTER_FOR_EVENT']) {
       const row = await prisma.aiAction.findFirstOrThrow({
         where: { userId: actors.owner.id, operation: { path: ['kind'], equals: kind } },
       });
@@ -295,6 +296,7 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
     assert.equal(audit.length, 1);
     assert.equal(audit[0].actorType, 'AI');
     assert.equal(audit[0].actorId, actors.owner.id);
+    await verifyAiReservationActions({ prisma, request, shared, actors, building, mcpClient: ownerClient });
     console.log(
       'AI proposals OK: shared resolver/AI audit, REST concept confirmation/replay, unsupported types without writes, owner/role isolation and four MCP tools.',
     );

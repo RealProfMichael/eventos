@@ -42,7 +42,7 @@ export const aiActionHandlers = [
       }
       if (!AiConfirmableOperationSchema.safeParse(record.action.operation).success)
         return error(409, 'Tento typ návrhu není dostupný.');
-      return error(501, 'Potvrzení konceptu tato offline fixture neimplementuje. Použijte skutečné API.');
+      return error(501, 'Provedení návrhu tato offline fixture neimplementuje. Použijte skutečné API.');
     }),
   ),
   http.post('*/api/ai/actions', async ({ request }) => {

@@ -174,6 +174,8 @@ export class AiDraftActions {
           `room:${operation.slot.roomId}`,
           ...(operation.target.type === 'existing' ? [`event:${operation.target.eventId}`] : []),
         ]);
+      } else if (operation.kind === 'CREATE_RESERVATION') {
+        await lockResources(tx, [`room:${operation.input.roomId}`, `event:${operation.input.eventId}`]);
       }
       // Role changes and account removals use this same user row. Lock it after room/event locks.
       const [current] = await tx.$queryRaw<(Pick<AuthUser, 'role'> & { disabledAt: Date | null })[]>`
@@ -191,7 +193,7 @@ export class AiDraftActions {
       const eventInput =
         operation.kind === 'CREATE_EVENT'
           ? operation.input
-          : operation.target.type === 'new'
+          : operation.kind === 'PLAN_RESERVATION' && operation.target.type === 'new'
             ? operation.target.event
             : undefined;
       const eventId = eventInput
@@ -203,25 +205,27 @@ export class AiDraftActions {
               audit,
             )
           ).id
-        : operation.kind === 'PLAN_RESERVATION' && operation.target.type === 'existing'
-          ? operation.target.eventId
-          : undefined;
+        : operation.kind === 'CREATE_RESERVATION'
+          ? operation.input.eventId
+          : operation.kind === 'PLAN_RESERVATION' && operation.target.type === 'existing'
+            ? operation.target.eventId
+            : undefined;
       if (!eventId) throw new ConflictException('Chybí akce pro návrh.');
 
-      const booking =
+      const bookingInput =
         operation.kind === 'PLAN_RESERVATION'
-          ? await this.reservations.createInTransaction(
-              tx,
-              {
-                eventId,
-                roomId: operation.slot.roomId,
-                startsAt: operation.slot.startsAt,
-                endsAt: operation.slot.endsAt,
-              },
-              actor,
-              audit,
-            )
-          : undefined;
+          ? {
+              eventId,
+              roomId: operation.slot.roomId,
+              startsAt: operation.slot.startsAt,
+              endsAt: operation.slot.endsAt,
+            }
+          : operation.kind === 'CREATE_RESERVATION'
+            ? operation.input
+            : undefined;
+      const booking = bookingInput
+        ? await this.reservations.createInTransaction(tx, bookingInput, actor, audit)
+        : undefined;
       const saved = await tx.aiAction.update({
         where: { id },
         data: {

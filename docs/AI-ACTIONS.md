@@ -45,12 +45,12 @@ REST/MCP návrhy používají stejný `AiDraftActions` jako chat z PR #112.
 Přepínač `AI_DRAFT_PROPOSALS_ENABLED=true` je společný pro vytvoření i vyřízení.
 Při vypnutí je nový návrh odmítnut 403 a confirm/cancel 404.
 
-Shared `AiConfirmableOperationSchema` výslovně povoluje potvrzení CREATE_EVENT
-a PLAN_RESERVATION. První vytvoří DRAFT se zavřeným přihlašováním; druhý
+Shared `AiConfirmableOperationSchema` výslovně povoluje potvrzení CREATE_EVENT,
+CREATE_RESERVATION a PLAN_RESERVATION. CREATE_EVENT vytvoří DRAFT se zavřeným přihlašováním; PLAN_RESERVATION
 je ověřený plán z chatových nástrojů a může vytvořit koncept i rezervaci.
 REST/MCP endpoint nepřijímá PLAN_RESERVATION od klienta s vlastními popisky.
-`AiProposalOnlyOperationSchema` zahrnuje CREATE_RESERVATION, CANCEL_RESERVATION
-a REGISTER_FOR_EVENT: zatím nemají vykonavatele. Confirm vlastníka vrátí 409
+`AiProposalOnlyOperationSchema` zahrnuje CANCEL_RESERVATION a REGISTER_FOR_EVENT:
+zatím nemají vykonavatele. Confirm vlastníka vrátí 409
 a nezmění návrh, doménová data ani audit. Tyto návrhy nezaručují dostupnost,
 budoucí termín, kapacitu ani přípustný stav akce.
 
@@ -60,6 +60,31 @@ ověří aktuální roli pod zámkem účtu a provedou změnu, audit AI a stav E
 v jedné transakci; dvojí confirm vrátí stejný výsledek. Při rezervaci se znovu
 ověří dostupnost a konflikty společnou rezervační službou. Neexistuje druhý
 potvrzovací endpoint, vykonavatel ani auditní identita z klienta.
+
+## Potvrzení rezervace z REST/MCP — mezikrok A-21
+
+CREATE_RESERVATION přidává rezervaci k existující akci. Uložení návrhu samo
+nic nezapisuje do rezervací. Při výslovném `POST /ai/actions/:id/confirm` se
+pod společnými event/room zámky zavolá `ReservationsService.createInTransaction`.
+Ta znovu načte vlastnictví akce, stav, kapacitu, aktivní rezervace a ověřené
+pokrytí rozvrhu a konflikty. Zachová se přesný UTC interval a vlastní poznámka.
+`requiresApproval` rozhodne o PENDING nebo CONFIRMED podle aktuální místnosti.
+Žádná kopie dostupnosti ani druhá implementace rezervace se nepřidává.
+
+Výsledek návrhu obsahuje eventId, reservationId a reservationStatus.
+Rezervace, případné zavření přihlašování, notifikace v DB, audit AI a EXECUTED
+vznikají v jedné transakci. Událost se publikuje až po commitu. Konflikt nebo
+selhání auditu vše vrátí zpět; návrh zůstane PROPOSED a klient dostane důvod.
+Stejný confirm je idempotentní. Dva různé návrhy na stejnou akci nesmějí vytvořit
+dvě aktivní rezervace: jeden uspěje, druhý má 409 bez částečného zápisu.
+
+Karta pro CREATE_RESERVATION načte aktuální názvy akce a místnosti přes běžné
+autorizované čtecí endpointy. Zobrazuje pražský čas, poznámku a informaci
+o schvalování; neoznačuje souhrn za ověřenou dostupnost. Při chybě souhrnu
+zůstává potvrzení vypnuté a lze znovu načíst údaje nebo zrušit návrh.
+Po úspěchu ukáže skutečný stav a odkaz na akci a obnoví související cache.
+Stávající plánovaná rezervace z chatu používá dál vlastní ověřený souhrn;
+agentovi se další MCP nástroj ani automatický confirm nepřidává.
 
 ## MCP a chat
 
@@ -82,7 +107,8 @@ Mock má vlastní `mocks/ai-actions.ts`, sdílí akce/rezervace s ostatními moc
 ukládá pouze místní návrhy a nepřechází na skutečné API nebo LLM.
 Mock vrací 404 pro cizí návrhy, 409 pro typy bez vykonavatele a umí místně
 zrušit či expirovat návrh. Potvrzení konceptu v offline fixture vrací výslovnou
-501; skutečný zápis se ověřuje přes API/PostgreSQL, nikoli tímto mockem.
+501 pro potvrzení konceptu i rezervace; skutečný zápis se ověřuje přes
+API/PostgreSQL, nikoli tímto mockem.
 
 ## Spuštění a ověření
 
@@ -100,13 +126,20 @@ Nový `scripts/ai-actions-integration.mjs` běží přes skutečné REST, HTTP M
 a PostgreSQL: čtyři operace, expirace, persistence, současní uživatelé,
 změněná role se starým tokenem, chybové vstupy a zákaz cizích zásahů.
 Porovnává doménové záznamy i audit před/po návrzích a odmítnutých potvrzeních
-všech tří nepodporovaných typů. REST koncept se potvrzuje souběžně přes
+obou nepodporovaných typů. REST koncept se potvrzuje souběžně přes
 společný resolver s jediným auditem AI. Základní HTTP AI regrese zachovává
 potvrzení chatového konceptu a PLAN_RESERVATION včetně rezervace a auditu.
 Základní runner dále
 kontroluje OpenAPI, stdio MCP a stávající čtecí AI cesty.
 Nejde o živé ověření modelu; žádný LLM ani jeho kvóta nejsou potřeba.
 
+`scripts/ai-reservation-actions-integration.mjs` navíc testuje skutečný MCP návrh
+a potvrzení rezervace, PENDING/CONFIRMED, zachování poznámky, souběh stejného
+i různých návrhů, změnu role/vlastníka/kapacity/pokrytí a novou kolizi.
+Vynucená chyba auditu ověřuje rollback návrhu i rezervace. Prošlý a zrušený
+návrh nesmí vytvořit rezervaci. Doménové podmínky se nepředstírají mockem.
+
 A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
 PR #113 je nyní závislé na integrační větvi #112; po jejím přijetí se přesměruje
-na master. Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.
+na master. Mezikrok potvrzení CREATE_RESERVATION navazuje samostatnou větví
+na #113. Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.

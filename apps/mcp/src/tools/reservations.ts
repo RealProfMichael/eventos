@@ -20,7 +20,10 @@ export function registerReservationProposalTools(server: McpServer, api: Eventos
   server.registerTool(
     'create_reservation',
     {
-      description: 'Navrhne rezervaci místnosti pro existující vlastní akci. ' + proposalOnlyNotice,
+      description:
+        'Navrhne rezervaci místnosti pro existující vlastní akci. ' +
+        proposalNotice +
+        ' Uživatel ji může samostatně potvrdit v EventOS; server znovu ověří oprávnění a dostupnost.',
       inputSchema: CreateReservationSchema.innerType().shape,
       annotations: proposalAnnotations,
     },

@@ -9,7 +9,8 @@ Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [web
 [AI návrhy A-20](docs/AI-ACTIONS.md) navazují na společný tok PR #112:
 `POST /api/ai/actions` a čtyři MCP nástroje ukládají návrhy s vlastníkem a platností
 10 minut. Při `AI_DRAFT_PROPOSALS_ENABLED=true` lze v EventOS potvrdit CREATE_EVENT
-a plánovanou rezervaci PLAN_RESERVATION z chatu. Samotné CREATE_RESERVATION,
+a plánovanou rezervaci PLAN_RESERVATION z chatu. Navazující A-21 přidává potvrzení
+CREATE_RESERVATION z REST/MCP se stejnou rezervační službou a auditem AI.
 CANCEL_RESERVATION a REGISTER_FOR_EVENT jsou zatím pouze návrhy; confirm je odmítne
 bez doménového zápisu. Vytvoření návrhu samo nic neprovede.
 

@@ -41,20 +41,26 @@ describe('AI proposal boundary', () => {
     for (const proposal of [
       { kind: 'CANCEL_RESERVATION', reservationId: 'reservation' },
       { kind: 'REGISTER_FOR_EVENT', eventId: 'event' },
-      {
-        kind: 'CREATE_RESERVATION',
-        input: {
-          eventId: 'event',
-          roomId: 'room',
-          startsAt: '2027-01-03T13:00:00Z',
-          endsAt: '2027-01-03T14:00:00Z',
-        },
-      },
     ]) {
       expect(CreateAiActionSchema.safeParse({ operation: proposal }).success).toBe(true);
       expect(AiProposalOnlyOperationSchema.safeParse(proposal).success).toBe(true);
       expect(AiConfirmableOperationSchema.safeParse(proposal).success).toBe(false);
     }
     expect(CreateAiActionSchema.safeParse({ operation: { kind: 'PLAN_RESERVATION' } }).success).toBe(false);
+  });
+  it('allows the same validated reservation input to be proposed and explicitly confirmed', () => {
+    const operation = {
+      kind: 'CREATE_RESERVATION',
+      input: {
+        eventId: 'event',
+        roomId: 'room',
+        startsAt: '2027-01-03T13:00:00Z',
+        endsAt: '2027-01-03T14:00:00Z',
+        note: 'Vlastní poznámka',
+      },
+    };
+    expect(CreateAiActionSchema.parse({ operation }).operation).toEqual(operation);
+    expect(AiConfirmableOperationSchema.parse(operation)).toEqual(operation);
+    expect(AiProposalOnlyOperationSchema.safeParse(operation).success).toBe(false);
   });
 });
