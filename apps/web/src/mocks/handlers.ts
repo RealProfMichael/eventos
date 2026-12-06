@@ -3,6 +3,7 @@ import { authHandlers } from './auth';
 import { availabilityHandlers } from './availability';
 import { stagHandlers } from './stag';
 import { aiHandlers } from './ai';
+import { auditHandlers } from './audit';
 import { catalogHandlers } from './catalog';
 import { eventHandlers } from './events';
 import { reservationHandlers } from './reservations';
@@ -18,6 +19,7 @@ export const handlers = [
   ...eventHandlers,
   ...reservationHandlers,
   ...registrationHandlers,
+  ...auditHandlers,
   http.all('*/api/*', () =>
     HttpResponse.json(
       {
