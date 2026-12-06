@@ -26,14 +26,7 @@ export default tseslint.config(
     },
   },
   {
-    files: [
-      'apps/api/**/*.ts',
-      'apps/mcp/**/*.ts',
-      'scripts/**/*.mjs',
-      'packages/**/*.ts',
-      'tests/**/*.mjs',
-      'playwright.config.mjs',
-    ],
+    files: ['apps/api/**/*.ts', 'apps/mcp/**/*.ts', 'scripts/**/*.mjs', 'packages/**/*.ts', 'tests/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -41,6 +34,10 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    files: ['playwright.config.mjs'],
+    languageOptions: { globals: globals.node },
   },
   prettier,
 );
