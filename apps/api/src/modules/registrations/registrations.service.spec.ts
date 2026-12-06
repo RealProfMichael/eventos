@@ -46,6 +46,7 @@ function fixture() {
     return [];
   });
   const tx = {
+    notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: query,
     event: { findUnique: vi.fn(async () => structuredClone(event)) },
     registration: {
@@ -108,9 +109,11 @@ describe('registrations transaction and domain events', () => {
   });
 
   it('does not emit when the audit or transaction commit fails', async () => {
-    for (const stage of ['audit', 'commit']) {
+    for (const stage of ['audit', 'notification', 'commit']) {
       const f = fixture();
       if (stage === 'audit') f.tx.auditLog.create.mockRejectedValueOnce(new Error('audit failed'));
+      else if (stage === 'notification')
+        f.tx.notification.createMany.mockRejectedValueOnce(new Error('notification failed'));
       else
         f.prisma.$transaction.mockImplementationOnce(async (run) => {
           await run(f.tx);

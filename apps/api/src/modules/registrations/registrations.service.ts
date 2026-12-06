@@ -8,6 +8,7 @@ import { canReadEvent, canReadEventParticipants } from '../../common/auth/polici
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { AuditService } from '../audit/audit.service';
+import { persistDomainNotifications } from '../notifications/notification-writer';
 
 const include = { registrations: true, reservations: true } satisfies Prisma.EventInclude;
 type LoadedEvent = Prisma.EventGetPayload<{ include: typeof include }>;
@@ -148,7 +149,7 @@ export class RegistrationsService {
         registration: { before: before ? toRegistrationDto(before) : null, after: toRegistrationDto(after) },
       },
     });
-    return {
+    const message: RegistrationEvent = {
       id: log.id,
       name: action === 'cancelled' ? 'registration.cancelled' : 'registration.created',
       occurredAt: log.createdAt.toISOString(),
@@ -159,6 +160,8 @@ export class RegistrationsService {
         userId: after.userId,
       },
     };
+    await persistDomainNotifications(tx, message);
+    return message;
   }
 
   private publish(messages: RegistrationEvent[]) {

@@ -35,7 +35,12 @@ import {
   DecideReservationSchema,
   CreateRoomBlockSchema,
 } from './schemas/events';
-import { NotificationSchema, AuditLogSchema, AuditQuerySchema } from './schemas/system';
+import {
+  NotificationSchema,
+  NotificationsReadAllResponseSchema,
+  AuditLogSchema,
+  AuditQuerySchema,
+} from './schemas/system';
 import {
   StagSyncRequestSchema,
   StagSyncAcceptedSchema,
@@ -47,6 +52,7 @@ import {
   AiChatRequestSchema,
   AiStreamEventSchema,
   NotifyAttendeesSchema,
+  NotifyAttendeesResponseSchema,
 } from './schemas/ai';
 
 export const EventDetailSchema = EventSchema.extend({
@@ -212,13 +218,12 @@ export const ApiContracts: readonly Contract[] = [
     response: z.array(CalendarItemSchema),
     workPackage: 'B-15',
   },
-  { method: 'get', path: '/notifications', response: z.array(NotificationSchema), workPackage: 'B-23' },
-  { method: 'post', path: '/notifications/{id}/read', response: NotificationSchema, workPackage: 'B-23' },
+  { method: 'get', path: '/notifications', response: z.array(NotificationSchema) },
+  { method: 'post', path: '/notifications/{id}/read', response: NotificationSchema },
   {
     method: 'post',
     path: '/notifications/read-all',
-    response: z.object({ updatedCount: z.number().int() }),
-    workPackage: 'B-23',
+    response: NotificationsReadAllResponseSchema,
   },
   { method: 'get', path: '/users', response: z.array(UserSchema), workPackage: 'B-25' },
   {
@@ -262,8 +267,7 @@ export const ApiContracts: readonly Contract[] = [
     method: 'post',
     path: '/events/{id}/notify',
     request: NotifyAttendeesSchema.omit({ eventId: true }),
-    response: z.object({ recipientCount: z.number().int() }),
-    workPackage: 'B-23',
+    response: NotifyAttendeesResponseSchema,
   },
   { method: 'get', path: '/me/dashboard', response: DashboardSchema },
 ];

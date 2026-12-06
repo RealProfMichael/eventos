@@ -15,6 +15,7 @@ import { unauthorized } from './auth';
 import { mockUser, rooms } from './data';
 import { mockEvents as events, mockEventRoomBlocks, type StoredEvent } from './event-data';
 import { mockOccupancy } from './occupancy';
+import { mockNotifications, mockNotificationRequests, mockDomainNotification } from './notification-data';
 
 let sequence = 1;
 
@@ -22,6 +23,8 @@ export function resetMockEvents() {
   sequence = 1;
   events.splice(0, events.length);
   mockEventRoomBlocks.length = 0;
+  mockNotifications.length = 0;
+  mockNotificationRequests.clear();
 }
 
 const json = (body: object, status: number) => HttpResponse.json(body, { status });
@@ -153,7 +156,8 @@ export const eventHandlers = [
           )
           .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
           .slice(0, 50),
-        unreadNotifications: 0,
+        unreadNotifications: mockNotifications.filter((r) => r.userId === user.id && r.readAt === null)
+          .length,
       }),
       200,
     );
@@ -256,6 +260,7 @@ export const eventHandlers = [
     const problem = checkEvent(event);
     if (problem) return problem;
     event.status = 'PUBLISHED';
+    mockDomainNotification(event, 'event.updated', 'Akce změněna');
     event.updatedAt = new Date().toISOString();
     return json(EventSchema.parse(event), 201);
   }),
@@ -268,6 +273,7 @@ export const eventHandlers = [
     if (event.status === 'COMPLETED') return conflict('Dokončenou akci nelze zrušit.');
     if (event.status === 'CANCELLED') return conflict('Akce už je zrušená.');
     event.status = 'CANCELLED';
+    mockDomainNotification(event, 'event.cancelled', 'Akce zrušena');
     event.registrationOpen = false;
     event.updatedAt = new Date().toISOString();
     for (const reservation of event.reservations) {
@@ -314,6 +320,7 @@ export const eventHandlers = [
     );
     if (!changed) return json(EventSchema.parse(event), 200);
     Object.assign(event, parsed.data, { updatedAt: new Date().toISOString() });
+    mockDomainNotification(event, 'event.updated', 'Akce změněna');
     return json(EventSchema.parse(event), 200);
   }),
 ];
