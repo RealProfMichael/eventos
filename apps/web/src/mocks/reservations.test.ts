@@ -92,6 +92,17 @@ describe('reservation mock and shared availability', () => {
     expect(JSON.stringify(await check())).not.toContain('secret');
     expect((await request('/reservations')).status).toBe(200);
     expect(await (await request('/reservations', undefined, 'member')).json()).toEqual([]);
+    const foreign = mockEvents.find((item) => item.organizerId === 'manager');
+    foreign?.reservations.push({ ...row, id: 'foreign-request', eventId: foreign.id });
+    expect(await (await request('/reservations?mine=true')).json()).toEqual([row]);
+    const requested = ReservationSchema.array().parse(
+      await (await request('/reservations?requestedByMe=true')).json(),
+    );
+    expect(requested.map((item) => item.id).sort()).toEqual([row.id, 'foreign-request'].sort());
+    expect(requested.find((item) => item.id === 'foreign-request')?.eventId).toBe(foreign?.id);
+    expect(await (await request('/reservations?requestedByMe=true', undefined, 'member')).json()).toEqual([]);
+    const added = foreign?.reservations.findIndex((item) => item.id === 'foreign-request') ?? -1;
+    if (foreign && added >= 0) foreign.reservations.splice(added, 1);
     expect((await request(`/reservations/${row.id}/cancel`, {}, 'manager')).status).toBe(404);
     for (let n = 0; n < 2; n++)
       expect((await request(`/reservations/${row.id}/cancel`, {})).status).toBe(201);

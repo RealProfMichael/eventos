@@ -40,7 +40,10 @@ export class ReservationsService {
 
   async list(query: z.infer<typeof ReservationQuerySchema>, actor: AuthUser): Promise<Reservation[]> {
     // Full reservation notes/history belong to owners/admins; public occupancy is separately redacted.
-    if (query.eventId) {
+    // requestedByMe is the caller as requester, including a request an admin made on someone else's event.
+    // mine stays "reservations of events I organize" and is not the same question.
+    const requestedByMe = query.requestedByMe === true;
+    if (query.eventId && !requestedByMe) {
       const event = await this.prisma.event.findUnique({ where: { id: query.eventId } });
       if (!event || (actor.role !== 'ADMIN' && event.organizerId !== actor.id))
         throw new NotFoundException('Akce nenalezena.');
@@ -49,7 +52,11 @@ export class ReservationsService {
       where: {
         eventId: query.eventId,
         status: query.status,
-        ...(actor.role !== 'ADMIN' || query.mine ? { event: { organizerId: actor.id } } : {}),
+        ...(requestedByMe
+          ? { requestedById: actor.id }
+          : actor.role !== 'ADMIN' || query.mine
+            ? { event: { organizerId: actor.id } }
+            : {}),
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });

@@ -13,15 +13,16 @@ HTTP režim: **ověřený Bearer token, samostatná instance MCP pro každého k
 
 ## Nástroje
 
-| Typ                   | Nástroje                                                                                      | Balíček  |
-| --------------------- | --------------------------------------------------------------------------------------------- | -------- |
-| čtení (bez potvrzení) | `list_buildings`, `search_rooms`, `get_room_detail`, `get_room_schedule` (včetně coverage)    | existují |
-| čtení                 | `find_available_rooms`, `check_conflicts`, `list_events`, `get_event`, `list_my_reservations` | A-10     |
-| čtení                 | `get_history`, `find_alternatives`                                                            | A-23     |
-| návrh zápisu          | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`              | A-20     |
-| návrh zápisu          | `change_reservation`, `notify_attendees`                                                      | A-23     |
+| Typ                   | Nástroje                                                                                      | Balíček         |
+| --------------------- | --------------------------------------------------------------------------------------------- | --------------- |
+| čtení (bez potvrzení) | `list_buildings`, `search_rooms`, `get_room_detail`, `get_room_schedule` (včetně coverage)    | existují        |
+| čtení                 | `find_available_rooms`, `check_conflicts`, `list_events`, `get_event`, `list_my_reservations` | existují (A-10) |
+| čtení                 | `get_history`, `find_alternatives`                                                            | A-23            |
+| návrh zápisu          | `create_event`, `create_reservation`, `cancel_reservation`, `register_for_event`              | A-20            |
+| návrh zápisu          | `change_reservation`, `notify_attendees`                                                      | A-23            |
 
 - Každý nástroj má samostatný soubor v `apps/mcp/src/tools/`; schémata a výstupy pocházejí z `packages/shared`.
+- `list_my_reservations` rozlišuje rezervace akcí pořadatele (`organized`, `mine=true`) a rezervace, které uživatel žádal (`requested`, `requestedByMe=true`), včetně žádosti na cizí akci. Agent do modelu posílá jen plánovací pole, bez popisu akce a poznámky rezervace.
 - **Žádný nástroj nezapisuje přímo.** Zápisové nástroje vracejí persistovaný návrh `AiAction` (`POST /ai/actions`).
 - Chyby API se vracejí srozumitelně (včetně `UNVERIFIED_SCHEDULE`), asistent je nezamlčí.
 

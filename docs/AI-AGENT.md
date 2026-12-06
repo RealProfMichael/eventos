@@ -122,9 +122,14 @@ Nejde o čtení nebo zápis business dat, proto nepotřebuje REST ani DB. Ostatn
 nástroje získávají data výhradně přes HTTP MCP a REST. Neplatný či dvojznačný čas
 vede k požadavku na upřesnění, ne k automatickému posunu.
 
-MCP nabízí šest čtecích nástrojů převzatých z PoC: katalog, detail, obsazenost,
-dostupnost a konflikty. Backend doplňuje výše uvedený lokální časový nástroj.
-Seznam je explicitní. Zápisové a potvrzovací nástroje nejsou agentovi dostupné.
+MCP nabízí čtecí nástroje převzaté z PoC (katalog, detail, obsazenost, dostupnost
+a konflikty) a k nim `list_events`, `get_event` a `list_my_reservations`.
+`list_my_reservations` vrací dva seznamy: `organized` jsou rezervace akcí, které
+uživatel pořádá, `requested` jsou rezervace, které sám žádal, včetně žádosti na
+cizí akci. Než výsledek uvidí model, backend z akcí a rezervací odebere popisy a
+soukromé poznámky a nechá jen pole potřebná k plánování. Backend doplňuje výše
+uvedený lokální časový nástroj. Seznam je explicitní. Zápisové a potvrzovací
+nástroje nejsou agentovi dostupné.
 Zachovává se LIVE/FIXTURE a neověřené pokrytí. Samotný katalog neprokazuje volno.
 
 Zdroj rozvrhu smí odpověď uvést jen z explicitního `coverage.source` konkrétního
