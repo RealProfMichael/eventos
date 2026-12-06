@@ -76,20 +76,20 @@ Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte 
 
 Výpadek místnosti -> alternativy -> přesun -> upozornění a audit; úplná ruční i AI cesta. Druhá konzultace proběhne před touto uzávěrkou (termín dohodne vedoucí).
 
-| Balíček                         | Oblast | Výsledek                                         | Dokončit po                                                                                                                |
-| ------------------------------- | ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| [WP-B-20](BACKLOG.md#wp-b-20)   | be     | Schvalovací workflow rezervací (UC6)             | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
-| [WP-B-21](BACKLOG.md#wp-b-21)   | be     | Změna rezervace + alternativy (UC5)              | [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-13](BACKLOG.md#wp-b-13)                                                               |
-| [WP-B-22](BACKLOG.md#wp-b-22)   | be     | Blokace místností (výpadek) a zasažené rezervace | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
-| [WP-B-23](BACKLOG.md#wp-b-23)   | be     | Notifikace – in-app + e-mail do Mailpitu         | —                                                                                                                          |
-| [WP-B-24](BACKLOG.md#wp-b-24)   | be     | Audit – historie změn (USER/AI/SYSTEM)           | —                                                                                                                          |
-| [WP-B-25](BACKLOG.md#wp-b-25)   | be     | Správa uživatelů a rolí (admin API)              | [WP-B-02](BACKLOG.md#wp-b-02)                                                                                              |
-| [WP-FE-20](BACKLOG.md#wp-fe-20) | fe     | Fronta schvalování (UC6)                         | [WP-B-20](BACKLOG.md#wp-b-20)                                                                                              |
-| [WP-FE-21](BACKLOG.md#wp-fe-21) | fe     | Změna rezervace a výběr alternativ (UC5)         | [WP-B-21](BACKLOG.md#wp-b-21)                                                                                              |
-| [WP-FE-22](BACKLOG.md#wp-fe-22) | fe     | Notifikační centrum (UC9)                        | [WP-B-23](BACKLOG.md#wp-b-23)                                                                                              |
-| [WP-FE-23](BACKLOG.md#wp-fe-23) | fe     | Historie změn (UC8)                              | [WP-B-24](BACKLOG.md#wp-b-24)                                                                                              |
-| [WP-FE-24](BACKLOG.md#wp-fe-24) | fe     | Administrace (UC10)                              | [WP-B-22](BACKLOG.md#wp-b-22), [WP-B-25](BACKLOG.md#wp-b-25), [WP-I-04](BACKLOG.md#wp-i-04)                                |
-| [WP-A-23](BACKLOG.md#wp-a-23)   | ai     | Operativní AI nástroje a historie                | [WP-A-21](BACKLOG.md#wp-a-21), [WP-B-21](BACKLOG.md#wp-b-21), [WP-B-23](BACKLOG.md#wp-b-23), [WP-B-24](BACKLOG.md#wp-b-24) |
+| Balíček                         | Oblast | Výsledek                                                 | Dokončit po                                                                                                                |
+| ------------------------------- | ------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [WP-B-20](BACKLOG.md#wp-b-20)   | be     | Schvalovací workflow rezervací (UC6)                     | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
+| [WP-B-21](BACKLOG.md#wp-b-21)   | be     | Změna rezervace + alternativy (UC5)                      | [WP-B-10](BACKLOG.md#wp-b-10), [WP-B-13](BACKLOG.md#wp-b-13)                                                               |
+| [WP-B-22](BACKLOG.md#wp-b-22)   | be     | Review: Blokace místností (výpadek) a zasažené rezervace | [WP-B-13](BACKLOG.md#wp-b-13)                                                                                              |
+| [WP-B-23](BACKLOG.md#wp-b-23)   | be     | Notifikace – in-app + e-mail do Mailpitu                 | —                                                                                                                          |
+| [WP-B-24](BACKLOG.md#wp-b-24)   | be     | Audit – historie změn (USER/AI/SYSTEM)                   | —                                                                                                                          |
+| [WP-B-25](BACKLOG.md#wp-b-25)   | be     | Správa uživatelů a rolí (admin API)                      | [WP-B-02](BACKLOG.md#wp-b-02)                                                                                              |
+| [WP-FE-20](BACKLOG.md#wp-fe-20) | fe     | Fronta schvalování (UC6)                                 | [WP-B-20](BACKLOG.md#wp-b-20)                                                                                              |
+| [WP-FE-21](BACKLOG.md#wp-fe-21) | fe     | Změna rezervace a výběr alternativ (UC5)                 | [WP-B-21](BACKLOG.md#wp-b-21)                                                                                              |
+| [WP-FE-22](BACKLOG.md#wp-fe-22) | fe     | Notifikační centrum (UC9)                                | [WP-B-23](BACKLOG.md#wp-b-23)                                                                                              |
+| [WP-FE-23](BACKLOG.md#wp-fe-23) | fe     | Historie změn (UC8)                                      | [WP-B-24](BACKLOG.md#wp-b-24)                                                                                              |
+| [WP-FE-24](BACKLOG.md#wp-fe-24) | fe     | Administrace (UC10)                                      | [WP-B-22](BACKLOG.md#wp-b-22), [WP-B-25](BACKLOG.md#wp-b-25), [WP-I-04](BACKLOG.md#wp-i-04)                                |
+| [WP-A-23](BACKLOG.md#wp-a-23)   | ai     | Operativní AI nástroje a historie                        | [WP-A-21](BACKLOG.md#wp-a-21), [WP-B-21](BACKLOG.md#wp-b-21), [WP-B-23](BACKLOG.md#wp-b-23), [WP-B-24](BACKLOG.md#wp-b-24) |
 
 ## Fáze 4 – Kvalita a prezentace · 2026-12-09
 

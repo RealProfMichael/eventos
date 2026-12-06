@@ -179,15 +179,14 @@ export const ApiContracts: readonly Contract[] = [
     path: '/room-blocks',
     request: CreateRoomBlockSchema,
     response: z.object({ id: z.string(), affectedReservationIds: z.array(z.string()) }),
-    workPackage: 'B-22',
+    status: 201,
   },
-  { method: 'get', path: '/room-blocks', response: z.array(RoomBlockSchema), workPackage: 'B-22' },
+  { method: 'get', path: '/room-blocks', response: z.array(RoomBlockSchema), status: 200 },
   {
     method: 'delete',
     path: '/room-blocks/{id}',
     status: 200,
     response: z.object({ deleted: z.literal(true) }),
-    workPackage: 'B-22',
   },
   {
     method: 'get',

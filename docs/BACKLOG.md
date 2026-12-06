@@ -702,7 +702,7 @@ PATCH /reservations/:id s kontrolou konfliktů; GET /reservations/:id/alternativ
 
 ## WP-B-22
 
-**Blokace místností (výpadek) a zasažené rezervace** · be · M · planned
+**Blokace místností (výpadek) a zasažené rezervace** · be · M · review
 
 Fáze 3, uzávěrka 2026-11-25.
 
