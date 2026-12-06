@@ -6,6 +6,18 @@ export const NotifyAttendeesSchema = z.object({
   eventId: z.string().min(1),
   message: z.string().min(1).max(2000),
 });
+/** Operativní návrhy A-23 (změna rezervace, upozornění). Základní A-20 návrhy doplní samostatný PR. */
+export const AiOperationalProposalSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('CHANGE_RESERVATION'),
+      reservationId: z.string().min(1),
+      input: ChangeReservationSchema,
+    })
+    .strict(),
+  z.object({ kind: z.literal('NOTIFY_ATTENDEES'), input: NotifyAttendeesSchema }).strict(),
+]);
+export type AiOperationalProposal = z.infer<typeof AiOperationalProposalSchema>;
 export const AiOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }),
   z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }),
@@ -19,6 +31,9 @@ export const AiOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('NOTIFY_ATTENDEES'), input: NotifyAttendeesSchema }),
 ]);
 export type AiOperation = z.infer<typeof AiOperationSchema>;
+/** Klient posílá jen operation; id, status, expiry a result přidělí server. */
+export const CreateAiActionSchema = z.object({ operation: AiOperationalProposalSchema }).strict();
+export type CreateAiAction = z.infer<typeof CreateAiActionSchema>;
 export const AiActionSchema = z.object({
   id: z.string(),
   status: z.enum(['PROPOSED', 'EXECUTED', 'CANCELLED', 'EXPIRED', 'FAILED']),
