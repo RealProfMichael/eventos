@@ -3,11 +3,28 @@
  * Používej přes TanStack Query: useQuery({ queryKey: ['rooms', q], queryFn: () => api.get<Room[]>('/rooms', q) })
  */
 const TOKEN_KEY = 'eventos.token';
+const memoryToken = new Map<string, string>();
+
+function browserStorage(): Storage | null {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+  } catch {
+    /* jsdom / Node 26 bez localStorage */
+  }
+  return null;
+}
 
 export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => browserStorage()?.getItem(TOKEN_KEY) ?? memoryToken.get(TOKEN_KEY) ?? null,
+  set: (t: string) => {
+    const store = browserStorage();
+    if (store) store.setItem(TOKEN_KEY, t);
+    else memoryToken.set(TOKEN_KEY, t);
+  },
+  clear: () => {
+    browserStorage()?.removeItem(TOKEN_KEY);
+    memoryToken.delete(TOKEN_KEY);
+  },
 };
 
 export class ApiError extends Error {
