@@ -40,6 +40,12 @@ export async function verifyAudit({ prisma, request, shared, requireApi }) {
     return log;
   };
   try {
+    const swagger = await request('/docs-json');
+    assert.equal(swagger.status, 200);
+    const auditOperation = (swagger.data.paths['/api/audit'] ?? swagger.data.paths['/audit']).get;
+    assert.doesNotMatch(auditOperation.description ?? '', /501/);
+    assert.equal(auditOperation.responses['200'].content['application/json'].schema.type, 'array');
+
     await get();
     assert.equal((await request('/audit?actorType=INVALID', { token: owner.token })).status, 400);
     assert.deepEqual(await get(owner, { entityId: "' OR TRUE --" }), []);
