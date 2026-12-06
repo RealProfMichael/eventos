@@ -53,7 +53,8 @@ Rezervace, zavření přihlašování a audit USER jsou jedna transakce. Typovan
 `reservation.created/cancelled` se emituje až po commitu se stabilním ID auditu.
 Chyba posluchače nezmění úspěch DB zápisu. Samotný paměťový bus nemá garanci
 doručení po pádu; perzistentní notifikace/retry zůstávají B-23. Čtení historie
-přes endpoint zůstává B-24; AI potvrzení a audit AI zůstávají A-21.
+přes `GET /audit` a společný transakční zápis popisuje [AUDIT.md](AUDIT.md).
+Potvrzování AI akcí zůstává A-21.
 
 ## Ověření a návaznosti
 
