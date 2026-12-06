@@ -904,7 +904,7 @@
       "depends": ["B-13", "B-14"],
       "desc": "Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.",
       "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "paths": ["scripts/test-api-integration.mjs", "tests/integration/"],
       "acceptance": [
         "Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

@@ -952,7 +952,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/integration/`.
 
 **Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14).
 
