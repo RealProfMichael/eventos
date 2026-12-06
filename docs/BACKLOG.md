@@ -1058,7 +1058,7 @@ Slidy: problém, řešení, architektura, živé demo (ruční i AI), přínosy.
 
 Fáze 4, uzávěrka 2026-12-09.
 
-docs/USER-GUIDE.md popisuje mock i plný režim, demo role a obrazovky, které už jdou použít. Plánované obrazovky jsou vyjmenované jako nedokončené. Odkaz je v README. Čeká na review.
+docs/USER-GUIDE.md popisuje společnou verzi: mock i plný režim, založení účtu, MCP vedle API, akce, schvalování, notifikace, historii, administraci a potvrzení návrhu asistenta. Odkaz je v README. Čeká na review.
 
 **Rozsah:** `docs/USER-GUIDE.md`.
 

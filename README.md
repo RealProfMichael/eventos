@@ -105,7 +105,7 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `packages/shared/src/`       | Zod kontrakty, typy, časové funkce, doménové události     |
 | `scripts/work-packages.json` | jediný zdroj pracovních balíčků                           |
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
-| `docs/USER-GUIDE.md`         | spuštění a to, co už jde použít v prohlížeči              |
+| `docs/USER-GUIDE.md`         | spuštění a použití společné verze v prohlížeči            |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
 [Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient](docs/STAG-CLIENT.md) · [Živý katalog a import](docs/STAG-CATALOG.md) · [Živé rozvrhy](docs/STAG-SCHEDULE.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
