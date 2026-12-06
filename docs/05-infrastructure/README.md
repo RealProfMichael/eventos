@@ -42,4 +42,6 @@ Q-04 rozšiřuje integraci o `scripts/demo-integration.mjs`: seed běží s blok
 
 GitHub Actions běží při PR i push do `master`, používá uzamčené závislosti a stejný `pnpm check` jako vývojář. PostgreSQL service dovolí ověřit migrace a API bez STAG či LLM klíče. Živé STAG/LLM PoC jsou zvláštní ověření s doloženým výsledkem, nejsou skrytou internetovou závislostí základního CI.
 
+V CI spouští `pnpm test:e2e` integrační sadu a přidává Chromium proti témuž API a DB. Browser scénáře Q-03 běží bez MSW a LLM. Instalace, reporty a navazující kroky tvorby a přihlášení jsou v [návodu E2E](../../tests/e2e/README.md).
+
 Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.

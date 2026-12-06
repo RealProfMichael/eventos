@@ -583,6 +583,17 @@ try {
   assert(!schedule.isError);
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
+  if (process.argv.includes('--browser-smoke')) {
+    // Reuse the isolated DB once role and write checks have finished, before running AI scenarios.
+    const beforeSmoke = await count();
+    execFileSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'], {
+      cwd: root,
+      env: { ...env, SMOKE_API_URL: base.replace(/\/api$/, '') },
+      stdio: 'inherit',
+      timeout: 240_000,
+    });
+    assert.deepEqual(await count(), beforeSmoke, 'Současný UI smoke nesmí vytvářet akce ani rezervace.');
+  }
   await verifyAiPoc({ root, base, token, prisma, request });
   await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
