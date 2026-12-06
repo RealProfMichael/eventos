@@ -32,3 +32,11 @@ export const navItems: NavItem[] = [
   { to: '/audit', label: 'Historie změn', icon: History, roles: ['ORGANIZER', 'SPACE_MANAGER'] },
   { to: '/admin', label: 'Administrace', icon: Settings, roles: ['ADMIN'] },
 ];
+
+/** Titulek záložky pro danou cestu, např. „Kalendář – EventOS“ (i pro podstránky jako /events/123). */
+export function pageTitle(pathname: string): string {
+  const current = navItems.find((item) =>
+    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+  return current ? `${current.label} – EventOS` : 'EventOS';
+}

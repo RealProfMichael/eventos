@@ -26,6 +26,16 @@ body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
 
+/*
+ * Jednotný viditelný fokus z klávesnice (WP-FE-30) pro odkazy a další prvky bez vlastního stylu.
+ * Komponenty s vlastním fokusem (Button, pole formulářů) ho přepisují svými třídami.
+ */
+:where(a, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
 /* FullCalendar (WP-FE-12): na úzkých displejích se ovládací prvky zalomí místo přetečení. */
 .fc .fc-toolbar {
   flex-wrap: wrap;

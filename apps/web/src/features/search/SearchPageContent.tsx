@@ -9,7 +9,7 @@ import {
   type AvailabilitySearch,
 } from '@eventos/shared';
 import { Button } from '@/components/ui/button';
-import { Card, Input, PageHeader } from '@/components/ui/primitives';
+import { Card, Input, NativeSelect, PageHeader } from '@/components/ui/primitives';
 import { api } from '@/lib/api';
 import { defaultSearchWindow, searchFromForm } from './search-time';
 import { SearchResultCard } from './SearchResultCard';
@@ -102,34 +102,25 @@ export function SearchPageContent() {
             <label htmlFor="search-building" className="mb-1 block text-sm font-medium">
               Budova
             </label>
-            <select
-              id="search-building"
-              name="building"
-              defaultValue={params.get('building') ?? ''}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
-            >
+            <NativeSelect id="search-building" name="building" defaultValue={params.get('building') ?? ''}>
               <option value="">Všechny budovy</option>
               {buildings.data?.map((building) => (
                 <option key={building.id} value={building.code}>
                   {building.code} – {building.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div>
             <label htmlFor="search-type" className="mb-1 block text-sm font-medium">
               Typ místnosti
             </label>
-            <select
-              id="search-type"
-              name="type"
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
-            >
+            <NativeSelect id="search-type" name="type">
               <option value="">Všechny typy</option>
               {roomTypes.map((type) => (
                 <option key={type}>{type}</option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="search-features" className="mb-1 block text-sm font-medium">
