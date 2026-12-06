@@ -49,7 +49,8 @@ async function request<T>(
     throw new ApiError(res.status, 'Server nevrátil očekávanou odpověď. Zkontrolujte běh API.');
   }
   if (!res.ok) {
-    if (res.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('eventos:unauthorized'));
+    if (res.status === 401 && path !== '/auth/login' && tokenStorage.get() === token)
+      window.dispatchEvent(new Event('eventos:unauthorized'));
     throw new ApiError(res.status, data?.message ?? res.statusText, data?.details);
   }
   return data as T;
