@@ -47,7 +47,13 @@ export const EventQuerySchema = PaginationQuerySchema.extend({
 export type EventQuery = z.infer<typeof EventQuerySchema>;
 export const ReservationQuerySchema = z.object({
   status: z.enum(ReservationStatuses).optional(),
+  /** Rezervace akcí, které přihlášený uživatel pořádá. */
   mine: queryBoolean.optional(),
+  /**
+   * Rezervace, které přihlášený uživatel sám žádal, včetně žádosti na cizí akci.
+   * Má přednost před `mine`.
+   */
+  requestedByMe: queryBoolean.optional(),
   eventId: z.string().optional(),
 });
 export const RoomBlockSchema = z.object({

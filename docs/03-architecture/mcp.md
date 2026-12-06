@@ -22,6 +22,7 @@ HTTP režim: **ověřený Bearer token, samostatná instance MCP pro každého k
 | návrh zápisu          | `change_reservation`, `notify_attendees`                                                      | A-23            |
 
 - Každý nástroj má samostatný soubor v `apps/mcp/src/tools/`; schémata a výstupy pocházejí z `packages/shared`.
+- `list_my_reservations` rozlišuje rezervace akcí pořadatele (`organized`, `mine=true`) a rezervace, které uživatel žádal (`requested`, `requestedByMe=true`), včetně žádosti na cizí akci. Agent do modelu posílá jen plánovací pole, bez popisu akce a poznámky rezervace.
 - **Žádný nástroj nezapisuje přímo.** Zápisové nástroje vracejí persistovaný návrh `AiAction` (`POST /ai/actions`).
 - Chyby API se vracejí srozumitelně (včetně `UNVERIFIED_SCHEDULE`), asistent je nezamlčí.
 

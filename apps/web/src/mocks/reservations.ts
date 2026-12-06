@@ -23,8 +23,13 @@ export const reservationHandlers = [
     if (!user) return unauthorized();
     const query = ReservationQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!query.success) return error(400, 'Neplatný vstup');
+    const requestedByMe = query.data.requestedByMe === true;
     const event = mockEvents.find((item) => item.id === query.data.eventId);
-    if (query.data.eventId && (!event || (user.role !== 'ADMIN' && event.organizerId !== user.id)))
+    if (
+      query.data.eventId &&
+      !requestedByMe &&
+      (!event || (user.role !== 'ADMIN' && event.organizerId !== user.id))
+    )
       return error(404, 'Akce nenalezena.');
     const own = user.role !== 'ADMIN' || query.data.mine;
     const result = reservations()
@@ -32,7 +37,9 @@ export const reservationHandlers = [
         (row) =>
           (!query.data.eventId || row.eventId === query.data.eventId) &&
           (!query.data.status || row.status === query.data.status) &&
-          (!own || mockEvents.some((item) => item.id === row.eventId && item.organizerId === user.id)),
+          (requestedByMe
+            ? row.requestedById === user.id
+            : !own || mockEvents.some((item) => item.id === row.eventId && item.organizerId === user.id)),
       )
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
     return HttpResponse.json(ReservationSchema.array().parse(result));

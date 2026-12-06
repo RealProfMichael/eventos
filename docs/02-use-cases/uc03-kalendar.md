@@ -25,7 +25,7 @@
 
 ## AI ekvivalent
 
-„Co mám tenhle týden?“ / „Jaké akce jsou ve čtvrtek v budově J?“ → `list_events`, `list_my_reservations` (čtení bez potvrzení). Asistent odpovídá jen z dat, která uživatel smí číst.
+„Co mám tenhle týden?“ / „Jaké akce jsou ve čtvrtek v budově J?“ → `list_events`, `list_my_reservations` (čtení bez potvrzení). `list_my_reservations` odděluje rezervace akcí, které uživatel pořádá, od rezervací, které sám žádal. Asistent odpovídá jen z dat, která uživatel smí číst, a nedostane soukromé poznámky.
 
 ## Wireframe
 

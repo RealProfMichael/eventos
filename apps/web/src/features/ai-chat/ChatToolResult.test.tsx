@@ -86,7 +86,54 @@ describe('chat tool results', () => {
     });
     expect(screen.getByRole('link', { name: 'Workshop' }).getAttribute('href')).toBe('/events/evt%201');
     expect(screen.getByText('zveřejněná')).toBeTruthy();
+    expect(screen.getByText('Zobrazeno 1 z 1. Seznam nezakládá akci.')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('counts only the ten event rows the card actually renders', () => {
+    show('list_events', {
+      items: Array.from({ length: 12 }, (_, index) => ({
+        id: `evt-${index}`,
+        title: `Akce ${index}`,
+        status: 'PUBLISHED',
+      })),
+      total: 50,
+      page: 1,
+      pageSize: 50,
+    });
+    expect(screen.getByText('Zobrazeno 10 z 50. Seznam nezakládá akci.')).toBeTruthy();
+    expect(screen.getAllByRole('link')).toHaveLength(10);
+    expect(screen.queryByRole('link', { name: 'Akce 10' })).toBeNull();
+  });
+
+  it('labels reservations of my events separately from reservations I requested', () => {
+    show('list_my_reservations', {
+      organized: [
+        {
+          id: 'res-1',
+          eventId: 'evt-1',
+          startsAt: '2026-11-18T12:00:00.000Z',
+          endsAt: '2026-11-18T13:00:00.000Z',
+          status: 'CONFIRMED',
+          note: 'Soukromá poznámka',
+        },
+      ],
+      requested: [
+        {
+          id: 'res-2',
+          eventId: 'evt-foreign',
+          startsAt: '2026-11-19T12:00:00.000Z',
+          endsAt: '2026-11-19T13:00:00.000Z',
+          status: 'PENDING',
+          note: 'Žádost na cizí akci',
+        },
+      ],
+    });
+    expect(screen.getByText('Rezervace mých akcí: zobrazeno 1 z 1.')).toBeTruthy();
+    expect(screen.getByText('Rezervace, které jsem žádal: zobrazeno 1 z 1.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /18\. 11\. 2026/ }).getAttribute('href')).toBe('/events/evt-1');
+    expect(document.body.textContent).not.toContain('Soukromá poznámka');
+    expect(document.body.textContent).not.toContain('Žádost na cizí akci');
   });
 
   it('rejects invalid tool data without printing arbitrary JSON or secrets', () => {

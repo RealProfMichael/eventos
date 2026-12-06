@@ -92,14 +92,25 @@ describe('event read tools', () => {
     expect(api.get).toHaveBeenCalledWith('/events/evt%201');
   });
 
-  it('always asks for the caller reservations and never another event', async () => {
-    const { api, client } = await connected(async () => [reservation]);
+  it('separates reservations of the caller events from reservations the caller requested', async () => {
+    const organized = { ...reservation, id: 'res-organized', note: 'poznámka účastníka' };
+    const requested = {
+      ...reservation,
+      id: 'res-requested',
+      eventId: 'evt-foreign',
+      note: 'žádost na cizí akci',
+    };
+    const { api, client } = await connected(async (_path, query) => {
+      const scope = query as { requestedByMe?: boolean } | undefined;
+      return scope?.requestedByMe ? [requested] : [organized];
+    });
     const result = text(
       await client.callTool({ name: 'list_my_reservations', arguments: { status: 'CONFIRMED' } }),
     );
     expect(result.error).toBe(false);
-    expect(result.body).toEqual([reservation]);
+    expect(result.body).toEqual({ organized: [organized], requested: [requested] });
     expect(api.get).toHaveBeenCalledWith('/reservations', { mine: true, status: 'CONFIRMED' });
+    expect(api.get).toHaveBeenCalledWith('/reservations', { requestedByMe: true, status: 'CONFIRMED' });
   });
 
   it('returns the API error without inventing an event', async () => {

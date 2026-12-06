@@ -43,8 +43,62 @@ const resultSchemas = {
   check_conflicts: ConflictCheckResultSchema,
   list_events: paginated(EventSchema),
   get_event: EventDetailSchema,
-  list_my_reservations: ReservationSchema.array(),
+  list_my_reservations: z.object({
+    organized: ReservationSchema.array(),
+    requested: ReservationSchema.array(),
+  }),
 };
+
+function planningEvent(event: z.infer<typeof EventSchema>) {
+  return {
+    id: event.id,
+    title: event.title,
+    status: event.status,
+    visibility: event.visibility,
+    expectedAttendees: event.expectedAttendees,
+    capacityLimit: event.capacityLimit,
+    registrationOpen: event.registrationOpen,
+  };
+}
+
+function planningReservation(row: z.infer<typeof ReservationSchema>) {
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    roomId: row.roomId,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    status: row.status,
+  };
+}
+
+/**
+ * Fields the model needs to plan a room or an event.
+ * Descriptions and reservation notes stay with the authorized REST/MCP caller and are not sent to Gemini.
+ */
+export function planningToolResult(name: string, value: unknown) {
+  if (name === 'list_events') {
+    const page = paginated(EventSchema).parse(value);
+    return { ...page, items: page.items.map(planningEvent) };
+  }
+  if (name === 'get_event') {
+    const detail = EventDetailSchema.parse(value);
+    return {
+      ...planningEvent(detail),
+      registeredCount: detail.registeredCount,
+      waitlistedCount: detail.waitlistedCount,
+      reservations: detail.reservations.map(planningReservation),
+    };
+  }
+  if (name === 'list_my_reservations') {
+    const data = resultSchemas.list_my_reservations.parse(value);
+    return {
+      organized: data.organized.map(planningReservation),
+      requested: data.requested.map(planningReservation),
+    };
+  }
+  return value;
+}
 
 export async function connectHttpReadTools(url: string, token: string, signal: AbortSignal) {
   if (!token.trim()) throw new AssistantError('MISSING_EVENTOS_TOKEN');
@@ -106,7 +160,7 @@ export async function connectHttpReadTools(url: string, token: string, signal: A
           throw new AssistantError('MCP_INVALID_RESULT');
         if (Buffer.byteLength(content.text) > 128 * 1024) throw new AssistantError('TOOL_RESULT_TOO_LARGE');
         try {
-          return schema.parse(JSON.parse(content.text));
+          return planningToolResult(call.name, schema.parse(JSON.parse(content.text)));
         } catch {
           throw new AssistantError('MCP_INVALID_RESULT');
         }

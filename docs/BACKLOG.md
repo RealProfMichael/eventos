@@ -598,7 +598,7 @@ Moje nadcházející akce, rezervace se stavem, přihlášky, nepřečtené noti
 
 Fáze 2, uzávěrka 2026-11-04.
 
-MCP čtení list_events, get_event a list_my_reservations volá existující REST se shared schématy a tokenem uživatele. find_available_rooms a check_conflicts zůstávají. get_history je A-23. Čeká na review.
+MCP čtení list_events, get_event a list_my_reservations volá existující REST se shared schématy a tokenem uživatele. list_my_reservations rozlišuje rezervace vlastních akcí a rezervace, kde je uživatel žadatel. Model dostane jen plánovací pole, bez popisů a poznámek. find_available_rooms a check_conflicts zůstávají. get_history je A-23. Čeká na review.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

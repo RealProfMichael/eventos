@@ -95,6 +95,8 @@ let organizer;
 let originalRole;
 let eventId;
 let apiEventId;
+let foreignEventId;
+let studentMcp;
 let roomId;
 let registeredUserId;
 const extraUserIds = [];
@@ -573,7 +575,17 @@ try {
   });
   await mcp.connect(transport);
   const tools = await mcp.listTools();
-  assert.equal(tools.tools.length, 6);
+  assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [
+    'check_conflicts',
+    'find_available_rooms',
+    'get_event',
+    'get_room_detail',
+    'get_room_schedule',
+    'list_buildings',
+    'list_events',
+    'list_my_reservations',
+    'search_rooms',
+  ]);
   const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
   assert(!buildings.isError);
   const schedule = await mcp.callTool({
@@ -583,13 +595,70 @@ try {
   assert(!schedule.isError);
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
+  await prisma.reservation.updateMany({
+    where: { eventId: apiEventId, requestedById: organizer.id },
+    data: { note: 'Soukromá poznámka pořadatele' },
+  });
+  const manager = await prisma.user.findUniqueOrThrow({ where: { email: 'spravce@eventos.local' } });
+  const foreignEvent = await prisma.event.create({
+    data: {
+      title: 'Cizí akce pro žadatele',
+      expectedAttendees: 5,
+      organizerId: manager.id,
+      status: 'PUBLISHED',
+      visibility: 'INTERNAL',
+    },
+  });
+  foreignEventId = foreignEvent.id;
+  await prisma.reservation.create({
+    data: {
+      eventId: foreignEvent.id,
+      roomId,
+      startsAt: new Date('2026-12-01T11:00:00.000Z'),
+      endsAt: new Date('2026-12-01T12:00:00.000Z'),
+      status: 'CONFIRMED',
+      requestedById: organizer.id,
+      note: 'Poznámka žadatele na cizí akci',
+    },
+  });
+  const ownEvents = await mcp.callTool({ name: 'list_events', arguments: { mine: true, q: suffix } });
+  assert(!ownEvents.isError, ownEvents.content?.[0]?.text);
+  const ownPage = JSON.parse(ownEvents.content[0].text);
+  assert.equal(ownPage.items.filter((item) => item.id === apiEventId).length, 1);
+  assert(ownPage.items.every((item) => item.id !== foreignEventId));
+  const ownDetail = await mcp.callTool({ name: 'get_event', arguments: { eventId: apiEventId } });
+  assert(!ownDetail.isError, ownDetail.content?.[0]?.text);
+  const ownBody = JSON.parse(ownDetail.content[0].text);
+  assert.equal(ownBody.organizerId, organizer.id);
+  assert(ownBody.reservations.some((item) => item.note === 'Soukromá poznámka pořadatele'));
+  studentMcp = new Client({ name: 'integration-student', version: '1.0.0' });
+  await studentMcp.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [resolve(root, 'apps/mcp/dist/server.js')],
+      env: { EVENTOS_API_URL: base, EVENTOS_TOKEN: studentToken },
+      stderr: 'pipe',
+    }),
+  );
+  const foreignDetail = await studentMcp.callTool({ name: 'get_event', arguments: { eventId: apiEventId } });
+  assert(foreignDetail.isError);
+  assert(foreignDetail.content[0].text.includes('404'));
+  assert(!foreignDetail.content[0].text.includes('Soukromá poznámka pořadatele'));
+  const mine = await mcp.callTool({ name: 'list_my_reservations', arguments: {} });
+  assert(!mine.isError, mine.content?.[0]?.text);
+  const lists = JSON.parse(mine.content[0].text);
+  assert(lists.organized.some((item) => item.eventId === apiEventId));
+  assert(lists.organized.every((item) => item.eventId !== foreignEventId));
+  assert(lists.requested.some((item) => item.eventId === apiEventId));
+  assert(lists.requested.some((item) => item.eventId === foreignEventId && item.note.includes('cizí akci')));
   await verifyAiPoc({ root, base, token, prisma, request });
   await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
-    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 9 MCP tools.`,
   );
 } finally {
   await syncSource.close();
+  if (studentMcp) await studentMcp.close();
   if (mcp) await mcp.close();
   child.kill();
   await new Promise((done) => {
@@ -601,6 +670,7 @@ try {
   });
   if (organizer && originalRole)
     await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  if (foreignEventId) await prisma.event.delete({ where: { id: foreignEventId } });
   if (apiEventId) await prisma.event.delete({ where: { id: apiEventId } });
   await prisma.event.deleteMany({ where: { id: { in: guardEventIds } } });
   if (registeredUserId) await prisma.user.delete({ where: { id: registeredUserId } }).catch(() => undefined);

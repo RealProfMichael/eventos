@@ -14,6 +14,10 @@ import { errorResult, jsonResult } from './util.js';
 
 const eventPage = paginated(EventSchema);
 const reservations = z.array(ReservationSchema);
+const myReservations = z.object({
+  organized: reservations,
+  requested: reservations,
+});
 
 const listEventsInput = z.object({
   status: z.enum(EventStatuses).optional(),
@@ -80,15 +84,22 @@ export function registerEventTools(server: McpServer, api: EventosApiClient) {
     {
       title: 'Moje rezervace',
       description:
-        'Rezervace akcí organizovaných přihlášeným uživatelem. Vždy posílá mine=true, ' +
-        'takže ani administrátor tímto nástrojem nedostane cizí rezervace. Nic nemění.',
+        'Dva oddělené seznamy rezervací přihlášeného uživatele. ' +
+        'organized jsou rezervace akcí, které uživatel pořádá (mine=true), včetně žádostí jiných lidí na tyto akce. ' +
+        'requested jsou rezervace, které uživatel sám žádal (requestedByMe=true), včetně žádosti na cizí akci. ' +
+        'Stejná rezervace je v obou seznamech, když je žadatel zároveň pořadatel. ' +
+        'Administrátor v organized nevidí akce, které nepořádá. Nic nemění.',
       inputSchema: listMyReservationsInput.shape,
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async (args) => {
       try {
         const { status } = listMyReservationsInput.parse(args);
-        return jsonResult(reservations.parse(await api.get('/reservations', { mine: true, status })));
+        const [organized, requested] = await Promise.all([
+          api.get('/reservations', { mine: true, status }),
+          api.get('/reservations', { requestedByMe: true, status }),
+        ]);
+        return jsonResult(myReservations.parse({ organized, requested }));
       } catch (error) {
         return failed(error, 'Rezervace se nepodařilo načíst.');
       }
