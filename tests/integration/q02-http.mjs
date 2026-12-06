@@ -17,7 +17,6 @@ export async function verifyQ02Http(context) {
       makeReservation,
       suffix,
     }) => {
-      // Fail early and clean up while B-13 is absent, instead of claiming a green acceptance run.
       status(await request('/reservations?mine=true', { token: actors.owner.token }), 200, 'B-13 list');
       const post = (body, actor = actors.owner) =>
         request('/reservations', { method: 'POST', token: actor.token, body });
@@ -185,20 +184,8 @@ export async function verifyQ02Http(context) {
       const draft = await makeEvent();
       const privateRoom = await makeRoom();
       const reservation = await makeReservation(draft, privateRoom);
-      const historical = await makeReservation(draft, privateRoom, { status: 'CANCELLED' });
       // Even a pre-existing participant must not gain access to somebody else's DRAFT or full history.
       await prisma.registration.create({ data: { eventId: draft.id, userId: actors.member.id } });
-      const secret = `Q02 audit secret ${suffix}`;
-      const audit = await prisma.auditLog.create({
-        data: {
-          actorId: actors.owner.id,
-          actorType: 'USER',
-          entityType: 'Event',
-          entityId: draft.id,
-          action: 'q02-private-history',
-          changes: { secret },
-        },
-      });
       const snapshot = async () => ({
         reservations: await prisma.reservation.findMany({
           where: { eventId: draft.id },
@@ -228,22 +215,6 @@ export async function verifyQ02Http(context) {
           token: actor.token,
         });
         assert([403, 404].includes(cancel.status), 'No foreign reservation cancellation.');
-        const history = await request(`/audit?entityType=Event&entityId=${draft.id}`, { token: actor.token });
-        assert.notEqual(history.status, 501, 'B-24 private history is not yet implemented.');
-        assert([200, 403, 404].includes(history.status));
-        if (history.status === 200) assert.deepEqual(shared.AuditLogSchema.array().parse(history.data), []);
-        for (const value of [draft.title, draft.description, secret, audit.id, historical.id])
-          assert(!JSON.stringify(history.data).includes(value));
-        const broadHistory = await request('/audit', { token: actor.token });
-        assert(
-          [200, 403, 404].includes(broadHistory.status),
-          'Unfiltered history must also protect private data.',
-        );
-        if (broadHistory.status === 200) {
-          shared.AuditLogSchema.array().parse(broadHistory.data);
-          assert(!JSON.stringify(broadHistory.data).includes(secret));
-          assert(!broadHistory.data.some((row) => row.entityId === draft.id || row.id === audit.id));
-        }
         const list = await request('/events?pageSize=200', { token: actor.token });
         status(list, 200, 'B-12 event list');
         assert(!list.data.items.some((event) => event.id === draft.id));
@@ -260,17 +231,50 @@ export async function verifyQ02Http(context) {
             .parse(participants.data)
             .some((row) => row.userId === actors.member.id),
         );
-        const history = await request(`/audit?entityType=Event&entityId=${draft.id}`, { token: actor.token });
-        status(history, 200, 'Owner/admin history positive control');
-        assert(
-          shared.AuditLogSchema.array()
-            .parse(history.data)
-            .some((row) => row.id === audit.id),
-        );
       }
       console.log(
-        'Q02 HTTP acceptance OK: reservation races, last-seat races/waitlist promotion, duplicate registration and private DRAFT/history.',
+        'Q02 HTTP OK: reservation races, last-seat races/waitlist promotion, duplicate registration and private DRAFT.',
       );
     },
   );
+}
+
+export async function verifyQ02Audit(context) {
+  await withQ02Fixture(context, async ({ prisma, request, shared, actors, makeEvent, suffix }) => {
+    const draft = await makeEvent();
+    await prisma.registration.create({ data: { eventId: draft.id, userId: actors.member.id } });
+    const secret = `Q02 audit secret ${suffix}`;
+    const audit = await prisma.auditLog.create({
+      data: {
+        actorId: actors.owner.id,
+        actorType: 'USER',
+        entityType: 'Event',
+        entityId: draft.id,
+        action: 'q02-private-history',
+        changes: { secret },
+      },
+    });
+    const path = `/audit?entityType=Event&entityId=${draft.id}`;
+    for (const actor of [actors.owner, actors.admin]) {
+      const history = await request(path, { token: actor.token });
+      status(history, 200, 'B-24 owner/admin history');
+      assert(
+        shared.AuditLogSchema.array()
+          .parse(history.data)
+          .some((row) => row.id === audit.id),
+      );
+    }
+    for (const actor of [actors.other, actors.member, actors.secondMember, actors.manager]) {
+      const history = await request(path, { token: actor.token });
+      status(history, 200, 'B-24 filtered foreign history');
+      assert.deepEqual(shared.AuditLogSchema.array().parse(history.data), []);
+
+      const broadHistory = await request('/audit', { token: actor.token });
+      status(broadHistory, 200, 'B-24 unfiltered foreign history');
+      const rows = shared.AuditLogSchema.array().parse(broadHistory.data);
+      assert(!rows.some((row) => row.entityId === draft.id || row.id === audit.id));
+      assert(!JSON.stringify(rows).includes(secret));
+    }
+    console.log('Q02 audit HTTP OK: owner/admin can read private history, foreign actors cannot.');
+  });
 }

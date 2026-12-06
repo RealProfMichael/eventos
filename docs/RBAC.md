@@ -26,7 +26,7 @@ Service nejprve načte entitu, pak zavolá příslušnou politiku s ověřeným 
 
 Politika odpovídá jen na otázku oprávnění. I adminovi musí service zvlášť ověřit stav akce/rezervace, čas, kapacitu, dostupnost a souběh. Správce má právo rozhodnout rezervaci, ale tím nezískává právo měnit cizí obsah akce. Potvrzené AI operace používají stejné politiky pod aktuální identitou uživatele.
 
-CRUD akcí, zápisy rezervací, rozhodování a blokace zůstávají samostatnými balíčky B-12/B-13/B-20/B-22. Jejich endpointy zatím vracejí oprávněným uživatelům 501; při implementaci musí služby použít tyto politiky. Tento balíček nemění REST kontrakty, databázový model ani mock odpovědi.
+CRUD akcí, rozhodování a blokace zůstávají balíčkům B-12/B-20/B-22; jejich neimplementované endpointy vracejí oprávněným uživatelům 501. Přírůstek B-13 již používá uvedené politiky pro vytvoření a zrušení rezervace. Úplný seznam rezervací včetně poznámek omezuje na vlastníka/admina; správce dostane schvalovací pohled až v B-20. Vlastník po změně na MEMBER zachová čtení svých rezervací, zápisy má 403. Podrobnosti a omezení jsou v [RESERVATIONS.md](RESERVATIONS.md).
 
 ## Ověření
 

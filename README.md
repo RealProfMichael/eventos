@@ -2,9 +2,20 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, vyhledávání volných místností a kontrola konfliktů přes skutečné API. Základ zahrnuje migrace, fixture import, sdílené kontrakty, čtyři čtecí MCP nástroje a kontrolní testy. Vybraný termín se předává na stránku budoucího průvodce; akce ani rezervace tím nevznikne. Ostatní služby vracejí záměrnou chybu `501` s číslem balíčku. Živá synchronizace STAG, zápisy akcí/rezervací a skutečný AI agent jsou práce týmu v [plánu](docs/ROADMAP.md).
+**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), [admin synchronizaci a evidenci běhů](docs/STAG-SYNC-RUNS.md) z #78, migrace, fixture import a sdílené kontrakty. Automatické stahování zůstává vypnuté.
+
+Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
+
+Tato větev B-13 / #94 přidává [skutečný zápis a rušení rezervací](docs/RESERVATIONS.md) nad přijatým API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
+
+[Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 
 ## Začni tady
+
+Backend rezervací má připravené vytvoření, seznam a zrušení pro existující akce,
+včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13](docs/RESERVATIONS.md)
+navazují na přijaté vytvoření akce v B-12 a oddělují backend od dosud
+nedokončeného webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
@@ -33,6 +44,8 @@ Otevři [aplikaci](http://localhost:5173). Přihlašovací údaje jsou stejné p
 | student@eventos.local     | člen            | eventos123 |
 
 Mock obsahuje menší katalog, čtyři role a přiznaný testovací rozvrh místností J2/J3 v období září 2026 až leden 2027. Ostatní místnosti mají neověřené pokrytí. Neimplementované mock endpointy vracejí `501`; nikdy se potichu nepřipojí k živému API. Nový frontend balíček si vytvoří vlastní soubor v `apps/web/src/mocks/` a odpověď ověří příslušným Zod schématem. Postup hledání a hranice nynější implementace jsou v [návodu](docs/ROOM-SEARCH.md).
+
+Pravidla textového hledání a kombinování filtrů popisuje [návod ke katalogu](docs/CATALOG.md).
 
 ## Plný lokální režim: skutečné API a databáze
 
@@ -67,6 +80,8 @@ pnpm mcp:stdio
 
 Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. HTTP režim pro externího klienta je `pnpm mcp:http`: endpoint `http://127.0.0.1:3001/mcp` a hlavička `Authorization: Bearer <token>`. Demo účet se v HTTP režimu nepoužije. Agent má vlastní balíček A-11. Viz [architektura a MCP](docs/ARCHITECTURE.md).
 
+Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad MCP stdio. Vyžaduje vlastní klíč v backend `.env`, běžící API a explicitní token. [Návod k bezplatnému tarifu, spuštění a omezením](docs/AI-POC.md) odlišuje řízené testy od konkrétního živého ověření. HTTP transport z #70 k této ukázce nepotřebuješ.
+
 ## Kontrola před PR
 
 ```powershell
@@ -90,6 +105,6 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
-[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient a živé ověření](docs/STAG-CLIENT.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
+[Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient](docs/STAG-CLIENT.md) · [Živý katalog a import](docs/STAG-CATALOG.md) · [Živé rozvrhy](docs/STAG-SCHEDULE.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).
 
 Výchozí větev je **master**. GitHub Issues jsou závazný seznam převzaté práce; generované dokumenty popisují její zadání. Na dostupném tarifu soukromého repa není ochrana větve vynucená GitHubem; tým proto dodržuje ruční kontrolu PR a jedno schválení od kolegy.

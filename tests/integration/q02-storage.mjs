@@ -182,7 +182,7 @@ export async function verifyQ02Storage(context) {
         assert.deepEqual(foreign, missing, 'Missing and foreign IDs must not form an existence oracle.');
       }
       console.log(
-        'Q02 storage OK: mixed reservation races, registration uniqueness, transaction rollback and private DRAFT/history redaction over real HTTP. Business write endpoints not yet verified.',
+        'Q02 storage OK: mixed reservation races, registration uniqueness, transaction rollback and private DRAFT/history redaction over real HTTP.',
       );
     },
   );

@@ -7,6 +7,7 @@ export interface ApiClientOptions {
   token?: string;
   email?: string;
   password?: string;
+  signal?: AbortSignal;
 }
 
 export class EventosApiClient {
@@ -33,8 +34,8 @@ export class EventosApiClient {
     return new EventosApiClient({ baseUrl: this.opts.baseUrl, token });
   }
 
-  static forBearer(baseUrl: string, token: string): EventosApiClient {
-    return new EventosApiClient({ baseUrl, token });
+  static forBearer(baseUrl: string, token: string, signal?: AbortSignal): EventosApiClient {
+    return new EventosApiClient({ baseUrl, token, signal });
   }
 
   private async ensureToken(): Promise<string> {
@@ -65,6 +66,7 @@ export class EventosApiClient {
     }
     const res = await fetch(url, {
       method,
+      signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(this.opts.signal ? [this.opts.signal] : [])]),
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',

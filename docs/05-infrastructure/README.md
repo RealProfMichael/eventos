@@ -38,7 +38,7 @@ Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zák
 
 ## CI a provoz
 
-Q-02 průběžně rozšiřuje běžné integrace o souběh DB constraintů, rollback a redakci cizího DRAFTu/historie v dostupných čtecích API. Připravené přísné HTTP přijetí rezervací, posledního místa a privátní historie se spouští zvlášť přes `pnpm test:integration:q02`; dokud zápisové závislosti vracejí 501, nesmí projít. Rozsah, omezení a spuštění jsou v [návodu Q-02](../../tests/integration/README.md).
+Q-02 rozšiřuje běžné integrace v CI o databázový souběh a rollback, skutečné souběžné rezervace a přihlášky na poslední místo i ochranu cizího DRAFTu. `pnpm test:integration:q02` spustí HTTP scénáře včetně privátního auditu. Na větvi bez B-24 tento příkaz správně selže při čtení historie. Podrobnosti jsou v [návodu Q-02](../../tests/integration/README.md).
 
 Q-04 rozšiřuje integraci o `scripts/demo-integration.mjs`: seed běží s blokovaným HTTP(S)/fetch přes `tests/offline-seed.mjs`, demo termín a dvě alternativy se ověří skutečným API. Dočasná blokace nacvičí výpadek a vždy se uklidí. Test pokrývá i nedostatečnou kapacitu, výuku, neověřené období a zákaz ignorovat cizí rezervaci. Pevné termíny a ruční i budoucí AI postup jsou v [DEMO.md](../DEMO.md); data sdílí seed s testem přes `fixtures/demo/scenario.json`.
 

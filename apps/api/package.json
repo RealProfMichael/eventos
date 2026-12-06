@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:integration": "node --env-file-if-exists=.env ../../scripts/test-api-integration.mjs",
     "stag:probe": "node --env-file-if-exists=.env ../../scripts/stag-probe.mjs",
+    "stag:catalog": "node --env-file-if-exists=.env ../../scripts/stag-catalog.mjs",
+    "stag:schedule": "node --env-file-if-exists=.env ../../scripts/stag-schedule.mjs",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
@@ -23,6 +25,8 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@eventos/ai-core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.17.0",
     "@eventos/shared": "workspace:*",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
@@ -34,6 +38,7 @@
     "@nestjs/swagger": "^11.0.0",
     "@prisma/client": "^6.3.0",
     "bcryptjs": "^3.0.0",
+    "cron": "4.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^3.25.0",
