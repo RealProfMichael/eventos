@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type AuditLog as AuditRow } from '@prisma/client';
 import { AuditLogSchema, type AuditLog, type AuditQuery } from '@eventos/shared';
 import type { AuthUser } from '../../common/auth/decorators';
@@ -13,6 +13,7 @@ export interface AuditChange {
 
 /** Internal server context. HTTP controllers pass only AuthUser from JwtAuthGuard. */
 export type AuditActor = AuthUser | { type: 'SYSTEM' } | { type: 'AI'; userId: string; actionId: string };
+type AuditResult = AuditRow & { actorName: string | null };
 
 @Injectable()
 export class AuditService {
@@ -56,8 +57,21 @@ export class AuditService {
     const filters = [Prisma.sql`TRUE`];
     if (query.entityType !== undefined) filters.push(Prisma.sql`a."entityType" = ${query.entityType}`);
     if (query.entityId !== undefined) filters.push(Prisma.sql`a."entityId" = ${query.entityId}`);
+    if (query.action !== undefined) filters.push(Prisma.sql`a.action = ${query.action}`);
     if (query.actorType !== undefined) filters.push(Prisma.sql`a."actorType"::text = ${query.actorType}`);
-    if (actor.role !== 'ADMIN') {
+    if (query.from !== undefined) filters.push(Prisma.sql`a."createdAt" >= ${new Date(query.from)}`);
+    if (query.to !== undefined) filters.push(Prisma.sql`a."createdAt" < ${new Date(query.to)}`);
+    if (query.eventId !== undefined) {
+      filters.push(Prisma.sql`(
+        (a."entityType" = 'Event' AND a."entityId" = e.id) OR
+        (a."entityType" = 'Reservation' AND EXISTS (
+          SELECT 1 FROM "Reservation" r WHERE r.id = a."entityId" AND r."eventId" = e.id
+        )) OR
+        (a."entityType" = 'Registration' AND EXISTS (
+          SELECT 1 FROM "Registration" r WHERE r.id = a."entityId" AND r."eventId" = e.id
+        ))
+      )`);
+    } else if (actor.role !== 'ADMIN') {
       // A single DB statement checks live ownership. Neither actorId nor public visibility grants history.
       // Unknown/deleted entity types fail closed; only admins can read orphaned history.
       filters.push(Prisma.sql`(
@@ -74,12 +88,29 @@ export class AuditService {
         ))
       )`);
     }
-    const rows = await this.prisma.$queryRaw<(AuditRow & { actorName: string | null })[]>(Prisma.sql`
+    const selection = Prisma.sql`
       SELECT a.*, u.name AS "actorName" FROM "AuditLog" a
       LEFT JOIN "User" u ON u.id = a."actorId"
       WHERE ${Prisma.join(filters, ' AND ')}
-      ORDER BY a."createdAt" DESC, a.id ASC
-    `);
+    `;
+    const order = Prisma.sql`ORDER BY history."createdAt" DESC, history.id ASC`;
+    let rows: AuditResult[];
+    if (query.eventId !== undefined) {
+      const owner = actor.role === 'ADMIN' ? Prisma.empty : Prisma.sql`AND e."organizerId" = ${actor.id}`;
+      // Check access and load rows in one statement. The left join preserves an accessible empty event.
+      const result = await this.prisma.$queryRaw<(AuditResult | { id: null })[]>(Prisma.sql`
+        SELECT history.* FROM "Event" e
+        LEFT JOIN LATERAL (${selection}) history ON TRUE
+        WHERE e.id = ${query.eventId} ${owner}
+        ${order}
+      `);
+      if (result.length === 0) throw new NotFoundException('Historie akce není dostupná.');
+      rows = result.filter((row): row is AuditResult => row.id !== null);
+    } else {
+      rows = await this.prisma.$queryRaw<AuditResult[]>(Prisma.sql`
+        SELECT history.* FROM (${selection}) history ${order}
+      `);
+    }
     return rows.map((row) => AuditLogSchema.parse({ ...row, createdAt: row.createdAt.toISOString() }));
   }
 }

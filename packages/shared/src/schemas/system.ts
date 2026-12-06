@@ -27,11 +27,20 @@ export const AuditLogSchema = z.object({
 });
 export type AuditLog = z.infer<typeof AuditLogSchema>;
 
-export const AuditQuerySchema = z.object({
-  entityType: z.string().optional(),
-  entityId: z.string().optional(),
-  actorType: z.enum(ActorTypes).optional(),
-});
+export const AuditQuerySchema = z
+  .object({
+    entityType: z.string().optional(),
+    entityId: z.string().optional(),
+    eventId: z.string().trim().min(1).optional().describe('Akce včetně jejích rezervací a přihlášek'),
+    action: z.string().trim().min(1).optional(),
+    actorType: z.enum(ActorTypes).optional(),
+    from: isoDateTime.optional().describe('Začátek období včetně'),
+    to: isoDateTime.optional().describe('Konec období bez tohoto okamžiku'),
+  })
+  .refine(({ from, to }) => !from || !to || Date.parse(from) < Date.parse(to), {
+    message: 'Začátek období musí být před jeho koncem.',
+    path: ['to'],
+  });
 export type AuditQuery = z.infer<typeof AuditQuerySchema>;
 
 /**

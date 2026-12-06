@@ -80,7 +80,10 @@ export function ManageEventCover({ eventId, hasImage }: { eventId: string; hasIm
           (data) => data && { ...data, position: input.position },
         );
       }
-      await queryClient.invalidateQueries({ queryKey: ['events'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['events'] }),
+        queryClient.invalidateQueries({ queryKey: ['audit'] }),
+      ]);
       setFile(undefined);
       setPreview('');
       setDraft(undefined);

@@ -102,12 +102,33 @@ describe('audit mock and client', () => {
     expect(await list('member', { entityType: 'Event', entityId: event.id })).toEqual([]);
     expect(await list('member', { entityId: 'reservation' })).toEqual([]);
     expect((await list('admin')).length).toBe(mockAuditLogs.length);
+    const timeline = await list('organizer', { eventId: event.id });
+    expect(timeline.map((row) => row.entityId).sort()).toEqual(
+      [event.id, 'reservation', 'own', 'foreign'].sort(),
+    );
+    expect(await list('admin', { eventId: event.id })).toEqual(timeline);
+    const createdAt = timeline.find((row) => row.entityId === 'reservation')!.createdAt;
+    expect(
+      await list('organizer', {
+        eventId: event.id,
+        entityType: 'Reservation',
+        action: 'updated',
+        from: createdAt,
+      }),
+    ).toHaveLength(1);
+    expect(await list('organizer', { eventId: event.id, entityType: 'Reservation', to: createdAt })).toEqual(
+      [],
+    );
+    for (const id of [event.id, 'unknown']) {
+      expect((await fetch(`${base}/audit?eventId=${id}`, { headers: headers('member') })).status).toBe(404);
+    }
     // Ownership is retained when the role changes; restore global fixture after the assertion.
     const owner = users.find((user) => user.id === 'organizer')!;
     const role = owner.role;
     try {
       owner.role = 'MEMBER';
       expect(await list('organizer')).toHaveLength(4);
+      expect(await list('organizer', { eventId: event.id })).toEqual(timeline);
     } finally {
       owner.role = role;
     }

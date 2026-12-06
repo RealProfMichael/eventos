@@ -69,6 +69,7 @@ export function EventRegistration({ event, available }: { event: EventDetail; av
       await Promise.all([
         client.invalidateQueries({ queryKey: ['events'] }),
         client.invalidateQueries({ queryKey: ['dashboard'] }),
+        client.invalidateQueries({ queryKey: ['audit'] }),
       ]);
       if (mounted.current && tokenStorage.get() === token) setNotice(registrationLabels[result.status]);
     } catch (problem) {

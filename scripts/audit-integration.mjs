@@ -121,6 +121,29 @@ export async function verifyAudit({ prisma, request, shared, requireApi }) {
       (await get(owner, { entityType: 'Reservation', entityId: reservation.id })).map((r) => r.id),
       [reservationLog.id],
     );
+    const eventRows = await get(owner, { eventId: ownEvent });
+    assert.deepEqual(eventRows, await get(admin, { eventId: ownEvent }));
+    assert.deepEqual(new Set(eventRows.map((row) => row.entityId)), new Set([ownEvent, reservation.id]));
+    assert((await get(foreign, { eventId: otherEvent })).some((row) => row.id === ownRegistrationLog.id));
+    assert.deepEqual(await get(owner, { eventId: ownEvent, entityType: 'Registration' }), []);
+    const from = reservationLog.createdAt.toISOString();
+    const to = new Date(reservationLog.createdAt.getTime() + 1).toISOString();
+    assert.deepEqual(
+      (await get(owner, { eventId: ownEvent, action: 'updated', entityType: 'Reservation', from, to })).map(
+        (row) => row.id,
+      ),
+      [reservationLog.id],
+    );
+    assert.deepEqual(await get(owner, { eventId: ownEvent, entityType: 'Reservation', to: from }), []);
+    assert.equal(
+      (await request(`/audit?${new URLSearchParams({ from, to: from })}`, { token: owner.token })).status,
+      400,
+    );
+    const privateHistory = await request(`/audit?eventId=${otherEvent}`, { token: member.token });
+    const missingHistory = await request(`/audit?eventId=${tag}`, { token: member.token });
+    assert.equal(privateHistory.status, 404);
+    assert.equal(missingHistory.status, 404);
+    assert.deepEqual(privateHistory.data, missingHistory.data);
     for (const actor of [member, foreign]) {
       assert.deepEqual(await get(actor, { entityId: ownEvent }), []);
       assert.deepEqual(await get(actor, { entityId: reservation.id }), []);
@@ -150,6 +173,7 @@ export async function verifyAudit({ prisma, request, shared, requireApi }) {
     // Ownership continues to grant reading after role removal; the same JWT is used.
     await prisma.user.update({ where: { id: owner.id }, data: { role: 'MEMBER' } });
     assert.deepEqual(await get(owner, { entityId: ownEvent }), ownRows);
+    assert.deepEqual(await get(owner, { eventId: ownEvent }), eventRows);
     await prisma.user.update({ where: { id: owner.id }, data: { role: owner.role } });
 
     const before = await prisma.event.findUniqueOrThrow({ where: { id: ownEvent } });

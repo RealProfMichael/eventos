@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Badge, Card, PageHeader } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
+import { AuditHistory } from '@/features/audit/AuditPage';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { eventLabels, registrationWritesAvailable, reservationLabels, visibilityLabels } from './event-view';
@@ -40,7 +41,7 @@ export function EventDetailPage() {
     },
     onSuccess: () =>
       Promise.all(
-        [['events'], ['dashboard'], ['calendar']].map((queryKey) =>
+        [['events'], ['dashboard'], ['calendar'], ['audit']].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       ),
@@ -206,6 +207,14 @@ export function EventDetailPage() {
                 available={registrationWritesAvailable}
               />
             </div>
+            {(user.role === 'ADMIN' || event.organizerId === user.id) && (
+              <AuditHistory
+                key={`${event.id}:${user.id}:${user.role}`}
+                eventId={event.id}
+                account={user.id}
+                role={user.role}
+              />
+            )}
           </>
         )
       )}

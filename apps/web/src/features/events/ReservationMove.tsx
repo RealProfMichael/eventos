@@ -91,6 +91,7 @@ export function ReservationMove({
           ['events'],
           ['calendar'],
           ['dashboard'],
+          ['audit'],
           ['notifications'],
           ['approval-queue'],
           ['occupancy'],

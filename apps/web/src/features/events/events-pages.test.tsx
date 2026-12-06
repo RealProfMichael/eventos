@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -9,6 +9,7 @@ import { setupServer } from 'msw/node';
 import { EventDetailSchema, type Registration, type Reservation } from '@eventos/shared';
 import type { ReactNode } from 'react';
 import { handlers } from '@/mocks/handlers';
+import { mockAuditLogs } from '@/mocks/audit-data';
 import { mockEvents, type StoredEvent } from '@/mocks/event-data';
 import { resetMockEvents } from '@/mocks/events';
 import { users } from '@/mocks/data';
@@ -126,6 +127,66 @@ describe('event publication controls', () => {
     mount(<EventDetailPage />, '/events/e1');
     await screen.findByRole('heading', { name: 'Workshop Gitu' });
     expect(screen.queryByRole('button', { name: 'Zveřejnit a otevřít přihlášky' })).toBeNull();
+  });
+});
+
+describe('event history', () => {
+  it('shows related changes and filters a complete Prague calendar day across the clock change', async () => {
+    auth.id = 'organizer';
+    tokenStorage.set('mock.organizer');
+    event({ registrations: [registration('REGISTERED')] });
+    const change = {
+      actorId: 'organizer',
+      actorType: 'USER',
+      entityType: 'Event',
+      entityId: 'e1',
+      action: 'updated',
+      changes: { title: { before: 'Původní workshop', after: 'Workshop Gitu' } },
+      createdAt: '2026-10-24T22:30:00Z',
+    } as const;
+    mockAuditLogs.push(
+      { ...change, id: 'event' },
+      {
+        ...change,
+        id: 'reservation',
+        entityType: 'Reservation',
+        entityId: 'booking',
+        actorType: 'AI',
+        changes: { status: { before: 'PENDING', after: 'CONFIRMED' } },
+        createdAt: '2026-10-25T22:30:00Z',
+      },
+      {
+        ...change,
+        id: 'registration',
+        entityType: 'Registration',
+        entityId: 'reg1',
+        actorType: 'SYSTEM',
+        actorId: null,
+        action: 'promoted',
+        changes: { status: { before: 'WAITLISTED', after: 'REGISTERED' } },
+        createdAt: '2026-10-25T23:00:00Z',
+      },
+    );
+    mount(<EventDetailPage />, '/events/e1');
+    const history = within(await screen.findByRole('region', { name: 'Historie změn' }));
+    await history.findByText('Původní workshop → Workshop Gitu');
+    expect(history.getByText('AI asistent · vy')).toBeTruthy();
+    expect(history.getAllByRole('listitem')).toHaveLength(3);
+
+    fireEvent.change(history.getByLabelText('Datum od'), { target: { value: '2026-10-25' } });
+    fireEvent.change(history.getByLabelText('Datum do'), { target: { value: '2026-10-25' } });
+    await userEvent.click(history.getByRole('button', { name: 'Použít filtry' }));
+    await waitFor(() => expect(history.getAllByRole('listitem')).toHaveLength(2));
+    expect(history.queryByRole('heading', { name: /Přijato z čekací listiny/ })).toBeNull();
+    await userEvent.click(history.getByRole('button', { name: 'Zrušit filtry' }));
+    await history.findByRole('heading', { name: /Přijato z čekací listiny/ });
+  });
+
+  it('does not show the history section to a participant who does not own the event', async () => {
+    event({ registrations: [registration('REGISTERED')] });
+    mount(<EventDetailPage />, '/events/e1');
+    await screen.findByRole('heading', { name: 'Workshop Gitu' });
+    expect(screen.queryByRole('region', { name: 'Historie změn' })).toBeNull();
   });
 });
 
