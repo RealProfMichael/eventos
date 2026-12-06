@@ -58,7 +58,7 @@ export class NotificationsListener {
     return this.email.drain();
   }
 
-  @OnEvent(DomainEvents.StagSyncFinished)
+  @OnEvent(DomainEvents.StagSyncFinished, { suppressErrors: false })
   async onStagSyncFinished(message: DomainEvent<'stag.sync.finished'>) {
     // STAG already has a durable syncRun.eventPending outbox. Reject storage failures to retain it.
     await this.prisma.$transaction((tx) => persistDomainNotifications(tx, message));
