@@ -95,7 +95,7 @@ Odhlášení je v postranním panelu. Stránka, na kterou role nesmí, nepřesm�
 
 **Notifikace.** Zvonek v horní liště ukáže počet nepřečtených. Stránka je označí jednotlivě nebo všechny najednou.
 
-**Historie změn.** Člen a organizátor vidí historii akcí, které pořádají, a vlastních přihlášek. Administrátor vidí všechny záznamy a u každého i technický zápis. Filtr je podle typu, původce a ID.
+**Historie změn.** Kdo není administrátor, vidí historii akcí, které sám pořádá, rezervací těchto akcí a přihlášek, které sám podal nebo které patří k jeho akci. Administrátor vidí všechny záznamy a u každého i technický zápis. Filtr je podle typu, původce a ID.
 
 **Administrace.** Jen administrátor. Mění role účtů a spouští synchronizaci katalogu a rozvrhů STAG pro vybrané budovy a dny. Stav běhu je v **Poslední běhy**. Dokud synchronizace neproběhne, rozvrh zůstává ten ze seedu.
 
