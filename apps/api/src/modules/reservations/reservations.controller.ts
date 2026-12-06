@@ -41,10 +41,11 @@ export class ReservationsController {
   @Roles('ORGANIZER', 'SPACE_MANAGER')
   @Patch('reservations/:id')
   change(
-    @Param('id') _id: string,
-    @Body(new ZodValidationPipe(ChangeReservationSchema)) _b: ChangeReservation,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(ChangeReservationSchema)) body: ChangeReservation,
+    @CurrentUser() user: AuthUser,
   ) {
-    return notImplemented('WP-B-21');
+    return this.reservations.change(id, body, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')
@@ -54,8 +55,8 @@ export class ReservationsController {
   }
 
   @Get('reservations/:id/alternatives')
-  alternatives(@Param('id') _id: string) {
-    return notImplemented('WP-B-21');
+  alternatives(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.reservations.alternatives(id, user);
   }
 
   @Roles('SPACE_MANAGER')

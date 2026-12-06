@@ -17,6 +17,7 @@ import { verifySchedules } from './schedule-integration.mjs';
 import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
 import { verifyReservations } from './reservations-integration.mjs';
+import { verifyReservationChanges } from './reservation-change-integration.mjs';
 import { verifyRegistrations } from './registrations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
@@ -135,6 +136,7 @@ async function verifyExistingIntegration(shared) {
   const token = login.data.accessToken;
   await verifyCatalogSearch({ prisma, request, token, shared });
   await verifyReservations({ prisma, request, shared, requireApi });
+  await verifyReservationChanges({ prisma, request, shared });
   await verifyRegistrations({ prisma, request, shared });
   await verifyDemo({
     prisma,

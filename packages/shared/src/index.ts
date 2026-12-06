@@ -13,6 +13,7 @@ export * from './schemas/stag';
 export * from './time';
 export * from './prague-time';
 export * from './availability-rules';
+export * from './reservation-alternatives';
 export * from './schemas/ai';
 export * from './domain-events';
 export * from './contracts';

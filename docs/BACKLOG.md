@@ -684,7 +684,7 @@ approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected
 
 ## WP-B-21
 
-**Změna rezervace + alternativy (UC5)** · be · M · planned
+**Změna rezervace + alternativy (UC5)** · be · M · review
 
 Fáze 3, uzávěrka 2026-11-25.
 

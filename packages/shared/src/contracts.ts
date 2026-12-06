@@ -62,6 +62,15 @@ export const ReservationAlternativeSchema = z.object({
   endsAt: z.string().datetime(),
   reasons: z.array(z.string()),
 });
+export type ReservationAlternative = z.infer<typeof ReservationAlternativeSchema>;
+/**
+ * Tělo `details` u 409 z PATCH /reservations/{id}, když cílový termín koliduje (UC5, krok 6a):
+ * důvody kolize a nově ověřené alternativy. Původní rezervace zůstává beze změny.
+ */
+export const ReservationChangeConflictSchema = ConflictCheckResultSchema.extend({
+  alternatives: z.array(ReservationAlternativeSchema),
+});
+export type ReservationChangeConflict = z.infer<typeof ReservationChangeConflictSchema>;
 export const DashboardSchema = z.object({
   events: z.array(EventSchema),
   reservations: z.array(ReservationSchema),
@@ -158,7 +167,6 @@ export const ApiContracts: readonly Contract[] = [
     path: '/reservations/{id}',
     request: ChangeReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-21',
   },
   { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
   ...['approve', 'reject'].map((action) => ({
@@ -172,7 +180,6 @@ export const ApiContracts: readonly Contract[] = [
     method: 'get',
     path: '/reservations/{id}/alternatives',
     response: z.array(ReservationAlternativeSchema),
-    workPackage: 'B-21',
   },
   {
     method: 'post',

@@ -4,6 +4,8 @@ import {
   ConflictCheckResultSchema,
   EventDetailSchema,
   EventSchema,
+  ReservationAlternativeSchema,
+  ReservationChangeConflictSchema,
   ReservationSchema,
 } from '@eventos/shared';
 import { handlers } from './handlers';
@@ -188,5 +190,100 @@ describe('reservation mock and shared availability', () => {
         await (await request('/availability/check', { ...body, expectedAttendees: 10 }, 'member')).json(),
       ).ok,
     ).toBe(true);
+  });
+});
+
+describe('reservation change and alternatives mock (WP-B-21)', () => {
+  const later = { startsAt: '2026-11-18T18:30:00.000Z', endsAt: '2026-11-18T19:30:00.000Z' };
+  const create = async () => ReservationSchema.parse(await (await request('/reservations', body)).json());
+  const patch = (id: string, data: unknown, actor = 'organizer') =>
+    request(`/reservations/${id}`, data, actor, 'PATCH');
+
+  it('moves the reservation with conflict checks, ignoring itself, and keeps note-only edits simple', async () => {
+    const row = await create();
+    // Posun o půl hodiny se překrývá jen se sebou samým – to konflikt není.
+    const shifted = await patch(row.id, { startsAt: '2026-11-18T17:30:00Z', endsAt: '2026-11-18T18:30:00Z' });
+    expect(shifted.status).toBe(200);
+    expect(ReservationSchema.parse(await shifted.json())).toMatchObject({
+      id: row.id,
+      startsAt: '2026-11-18T17:30:00.000Z',
+      endsAt: '2026-11-18T18:30:00.000Z',
+    });
+    const noted = ReservationSchema.parse(await (await patch(row.id, { note: 'Nová poznámka' })).json());
+    expect(noted.note).toBe('Nová poznámka');
+    expect(noted.status).toBe(row.status);
+
+    const other = ReservationSchema.parse(
+      await (
+        await request('/reservations', { ...body, eventId: 'reservation-demo-manager', ...later }, 'manager')
+      ).json(),
+    );
+    const clash = await patch(row.id, { endsAt: '2026-11-18T19:00:00Z' });
+    expect(clash.status).toBe(409);
+    const details = ReservationChangeConflictSchema.parse(
+      ((await clash.json()) as { details: unknown }).details,
+    );
+    expect(details.conflicts).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'RESERVATION' })]),
+    );
+    // UC5 6a: 409 nese i nové alternativy pro původní rezervaci.
+    expect(details.alternatives.length).toBeGreaterThan(0);
+    expect(reservations().find((item) => item.id === row.id)?.endsAt).toBe('2026-11-18T18:30:00.000Z');
+    expect(other.status).not.toBe('CANCELLED');
+  });
+
+  it('validates input, ownership, state and time', async () => {
+    const row = await create();
+    expect((await patch(row.id, {})).status).toBe(400);
+    expect((await patch(row.id, { endsAt: '2026-11-18T16:00:00Z' })).status).toBe(400);
+    expect((await patch(row.id, { note: 'x' }, 'member')).status).toBe(403);
+    expect((await patch(row.id, { note: 'x' }, 'manager')).status).toBe(404);
+    expect((await patch('missing', { note: 'x' })).status).toBe(404);
+    expect((await patch(row.id, { roomId: 'missing' })).status).toBe(404);
+    expect(
+      (await patch(row.id, { startsAt: '2026-10-30T10:00:00Z', endsAt: '2026-10-30T11:00:00Z' })).status,
+    ).toBe(409);
+    expect((await request(`/reservations/${row.id}/cancel`, {})).status).toBe(201);
+    expect((await patch(row.id, { note: 'x' })).status).toBe(409);
+    expect((await request(`/reservations/${row.id}/alternatives`)).status).toBe(409);
+  });
+
+  it('offers other rooms at the same time and the same room at other times when the slot is blocked', async () => {
+    const row = await create();
+    mockEventRoomBlocks.push({
+      id: 'outage-b21',
+      roomId: row.roomId,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      reason: 'Výpadek',
+      createdById: 'manager',
+      createdAt: row.startsAt,
+    });
+    const response = await request(`/reservations/${row.id}/alternatives`);
+    expect(response.status).toBe(200);
+    const items = ReservationAlternativeSchema.array().parse(await response.json());
+    const sameRoom = items.filter((item) => item.room.id === row.roomId);
+    const otherRooms = items.filter((item) => item.room.id !== row.roomId);
+    expect(sameRoom.length).toBeGreaterThan(0);
+    for (const item of sameRoom) {
+      expect(item.startsAt).not.toBe(row.startsAt);
+      expect(Date.parse(item.endsAt) - Date.parse(item.startsAt)).toBe(3_600_000);
+      expect(item.reasons[0]).toBe('Stejná místnost v jiném čase.');
+    }
+    for (const item of otherRooms) {
+      expect(item).toMatchObject({ startsAt: row.startsAt, endsAt: row.endsAt });
+      expect(item.reasons[0]).toBe('Jiná místnost ve stejném čase.');
+    }
+    // Navržený termín ve stejné místnosti opravdu projde změnou rezervace.
+    const moved = await patch(row.id, { startsAt: sameRoom[0].startsAt, endsAt: sameRoom[0].endsAt });
+    expect(moved.status).toBe(200);
+  });
+
+  it('shows alternatives to the owner, admin and space manager only', async () => {
+    const row = await create();
+    for (const actor of ['organizer', 'admin', 'manager'])
+      expect((await request(`/reservations/${row.id}/alternatives`, undefined, actor)).status).toBe(200);
+    expect((await request(`/reservations/${row.id}/alternatives`, undefined, 'member')).status).toBe(404);
+    expect((await request(`/reservations/${row.id}/alternatives`, undefined, '')).status).toBe(401);
   });
 });

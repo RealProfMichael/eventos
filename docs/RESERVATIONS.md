@@ -55,6 +55,41 @@ Chyba posluchače nezmění úspěch DB zápisu. Samotný paměťový bus nemá 
 doručení po pádu; perzistentní notifikace/retry zůstávají B-23. Čtení historie
 přes endpoint zůstává B-24; AI potvrzení a audit AI zůstávají A-21.
 
+## Změna rezervace a alternativy (WP-B-21)
+
+`PATCH /api/reservations/{id}` (HTTP 200) mění místnost, začátek, konec nebo poznámku.
+Smí vlastník akce s rolí ORGANIZER/SPACE_MANAGER a ADMIN; MEMBER má 403, cizí
+a neexistující ID stejnou 404. Měnit lze jen PENDING/CONFIRMED rezervaci, která ještě
+nezačala, a akci, která není zrušená ani dokončená (jinak 409). Lze poslat jen jednu
+hranici; validuje se výsledný interval (400 při začátku po konci).
+
+Přesun (jiná místnost nebo čas) běží pod zámky akce, původní i nové místnosti a
+používá stejnou kontrolu jako vytvoření: kapacita včetně REGISTERED účastníků, pokrytí,
+výuka, rezervace a blokace. Vlastní rezervace se nepočítá (`ignoreReservationId`), takže
+posun o kus překrývající sám sebe projde. Konflikt vrací 409 a nic nemění; `details`
+odpovídá `ReservationChangeConflictSchema`: `conflicts` a nově ověřené `alternatives` pro
+původní rezervaci (UC5, krok 6a), takže klient může hned nabídnout jinou možnost. Přesun je nová žádost: stav se určí podle `requiresApproval` cílové místnosti
+(PENDING/CONFIRMED) a dřívější rozhodnutí správce se maže. Stejně jako vytvoření a
+zrušení přesun zavře přihlašování. Změna jen poznámky dostupnost neověřuje a stav nemění.
+Požadavek beze skutečné změny vrátí stávající záznam bez auditu a události. Každá změna
+zapíše audit `changed` (before/after) a po commitu emituje `reservation.changed`.
+
+`GET /api/reservations/{id}/alternatives` (HTTP 200) vrací pole
+`{ room, startsAt, endsAt, reasons }` pro aktivní budoucí rezervaci (jinak 409):
+
+1. až 5 jiných místností ve stejném čase, seřazených stejně jako vyhledávání
+   (kapacita pro max(expectedAttendees, capacityLimit, REGISTERED), ověřené pokrytí);
+2. až 3 jiné časy ve stejné místnosti, ±7 dní kolem původního začátku, jen v budoucnu,
+   v pokrytém období a v denní době 7–21 h pražského času. Na každém dni se míří na
+   stejnou hodinu jako původní rezervace; vlastní rezervace se jako obsazenost nepočítá.
+   Pokud ta hodina kvůli změně času v daný den neexistuje nebo nastane dvakrát, použije
+   se začátek volného úseku.
+
+Alternativy vidí vlastník, ADMIN a SPACE_MANAGER (řeší výpadky i u cizích akcí; dostane
+jen místnosti a časy). Ostatní 404. Nabídka není rezervace: zvolený termín se potvrzuje
+přes PATCH, který znovu ověří aktuální stav. Mock implementuje stejná pravidla nad
+společnými daty a sdílenou logikou výběru termínů z `@eventos/shared`.
+
 ## Ověření a návaznosti
 
 ```sh
@@ -82,5 +117,5 @@ POST /events je vidět rezervacím; rezervace je vidět v detailu akce, publikac
 obsazenosti, hledání i kontrole konfliktů. Zrušení celé akce mění stejný rezervační záznam.
 Ověřený HTTP mockový tok zahrnuje i blokaci a odmítnuté obnovení přihlášek.
 Oddělené rezervační úložiště bylo nahrazeno tímto společným zdrojem.
-Formulář, rozhodování, přesun a notifikace zůstávají navazujícím balíčkům.
+Formulář, rozhodování a notifikace zůstávají navazujícím balíčkům; přesun popisuje sekce B-21.
 Mock nevolá skutečné API a jeho paměť není produkční databáze.

@@ -3,13 +3,11 @@ import { Prisma } from '@prisma/client';
 import type { AvailabilitySearch, ConflictCheck } from '@eventos/shared';
 import type { AuthUser } from '../../common/auth/decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { checkRoomConflicts, searchRooms } from './availability.engine';
+import { checkRoomConflicts, findReservationAlternatives, searchRooms } from './availability.engine';
 
 /**
  * JÁDRO SYSTÉMU – dostupnost místností a konflikty.
  * Pomocné čisté funkce intervalsOverlap / freeGaps jsou v @eventos/shared (otestované).
- *
- * TODO(WP-B-21): findAlternatives(reservationId)
  *
  * Tuto službu používají moduly reservations a ai/mcp – drž její veřejné API stabilní.
  */
@@ -27,5 +25,14 @@ export class AvailabilityService {
       : this.prisma.$transaction((snapshot) => checkRoomConflicts(snapshot, input, actor), {
           isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
         });
+  }
+  /** Náhradní místnosti/časy pro rezervaci; oprávnění a stav ověřuje volající služba. */
+  alternatives(
+    reservation: { id: string; roomId: string; startsAt: Date; endsAt: Date },
+    minCapacity: number,
+  ) {
+    return this.prisma.$transaction((tx) => findReservationAlternatives(tx, reservation, minCapacity), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
   }
 }
