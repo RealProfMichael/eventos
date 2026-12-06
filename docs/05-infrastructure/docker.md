@@ -46,11 +46,11 @@ Integrační testy potřebují samostatnou PostgreSQL 17 s názvem končícím `
 
 `Dockerfile` v kořeni má tři cíle: `api`, `web` a `mcp`. `pnpm stack:up` je sestaví a spustí spolu s Postgresem, Mailpitem a Adminerem. Mailpit a Adminer zůstávají jen u lokálního profilu; do cizího hostingu se nekopírují.
 
-| Služba | Obraz     | Port na localhostu | Poznámka                                                                 |
-| ------ | --------- | ------------------ | ------------------------------------------------------------------------ |
-| `api`  | cíl `api` | `3000`             | při startu spustí `prisma migrate deploy`, pak `node dist/main.js`       |
+| Služba | Obraz     | Port na localhostu | Poznámka                                                                                                                   |
+| ------ | --------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `api`  | cíl `api` | `3000`             | při startu spustí `prisma migrate deploy`, pak `node dist/main.js`                                                         |
 | `web`  | cíl `web` | `8088`             | statický build s `VITE_USE_MOCKS=false`, `/api` proxy podle `API_UPSTREAM` (v Compose `http://api:3000`), limit těla 2 MiB |
-| `mcp`  | cíl `mcp` | `3001`             | HTTP režim, uvnitř kontejneru `0.0.0.0`, ven jen `127.0.0.1`; prohlížečový `Origin` musí být v `MCP_ALLOWED_ORIGINS` |
+| `mcp`  | cíl `mcp` | `3001`             | HTTP režim, uvnitř kontejneru `0.0.0.0`, ven jen `127.0.0.1`; prohlížečový `Origin` musí být v `MCP_ALLOWED_ORIGINS`       |
 
 API čeká, až `GET /api/health` vrátí `db: true`. Samotný HTTP 200 při chybě databáze dál nestačí. Web a MCP startují až po této kontrole. Seed se nespouští automaticky. Až je API zdravé, demo data nahraje stávající `pnpm db:seed` proti publikovanému portu `5432`.
 
