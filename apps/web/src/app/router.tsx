@@ -67,7 +67,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin',
         element: (
-          <RequireRole roles={['ADMIN']}>
+          <RequireRole roles={['ADMIN', 'SPACE_MANAGER']}>
             <AdminPage />
           </RequireRole>
         ),

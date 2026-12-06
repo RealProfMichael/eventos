@@ -1,14 +1,16 @@
 import { http, HttpResponse } from 'msw';
 import {
   CreateReservationSchema,
+  CreateRoomBlockSchema,
   ReservationQuerySchema,
   ReservationSchema,
+  RoomBlockSchema,
   evaluateConflicts,
 } from '@eventos/shared';
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
-import { mockEvents } from './event-data';
+import { mockEventRoomBlocks, mockEvents } from './event-data';
 
 // Event, reservation, publish and availability handlers all read the same records.
 const reservations = () => mockEvents.flatMap((event) => event.reservations);
@@ -16,8 +18,60 @@ const reservations = () => mockEvents.flatMap((event) => event.reservations);
 const error = (status: number, message: string, details?: unknown) =>
   HttpResponse.json({ statusCode: status, message, ...(details ? { details } : {}) }, { status });
 const canOrganize = (role: string) => ['ADMIN', 'ORGANIZER', 'SPACE_MANAGER'].includes(role);
+const canManageBlocks = (role: string) => role === 'ADMIN' || role === 'SPACE_MANAGER';
 
 export const reservationHandlers = [
+  // Blokace (WP-B-22 / WP-FE-24) sdílí mockEventRoomBlocks s dostupností.
+  http.get('*/api/room-blocks', ({ request }) => {
+    if (!mockUser(request)) return unauthorized();
+    const rows = [...mockEventRoomBlocks].sort(
+      (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
+    );
+    return HttpResponse.json(RoomBlockSchema.array().parse(rows));
+  }),
+  http.post('*/api/room-blocks', async ({ request }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    if (!canManageBlocks(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
+    const parsed = CreateRoomBlockSchema.safeParse(await request.json().catch(() => undefined));
+    if (!parsed.success) return error(400, 'Neplatný vstup', parsed.error.flatten());
+    const body = parsed.data;
+    if (!rooms.some((room) => room.id === body.roomId)) return error(404, 'Místnost nenalezena.');
+    const block = RoomBlockSchema.parse({
+      id: `block-${crypto.randomUUID()}`,
+      roomId: body.roomId,
+      startsAt: body.startsAt,
+      endsAt: body.endsAt,
+      reason: body.reason,
+      createdById: user.id,
+      createdAt: new Date().toISOString(),
+    });
+    const affected = reservations().filter(
+      (row) =>
+        row.roomId === block.roomId &&
+        (row.status === 'PENDING' || row.status === 'CONFIRMED') &&
+        Date.parse(row.startsAt) < Date.parse(block.endsAt) &&
+        Date.parse(row.endsAt) > Date.parse(block.startsAt),
+    );
+    const affectedReservationIds = affected.map((row) => row.id).sort();
+    mockEventRoomBlocks.push(block);
+    for (const event of mockEvents) {
+      if (event.registrationOpen && affected.some((row) => row.eventId === event.id)) {
+        event.registrationOpen = false;
+        event.updatedAt = new Date().toISOString();
+      }
+    }
+    return HttpResponse.json({ id: block.id, affectedReservationIds }, { status: 201 });
+  }),
+  http.delete('*/api/room-blocks/:id', ({ request, params }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    if (!canManageBlocks(user.role)) return error(403, 'Na tuto akci nemáte oprávnění');
+    const index = mockEventRoomBlocks.findIndex((block) => block.id === params.id);
+    if (index < 0) return error(404, 'Blokace nenalezena.');
+    mockEventRoomBlocks.splice(index, 1);
+    return HttpResponse.json({ deleted: true as const });
+  }),
   http.get('*/api/reservations', ({ request }) => {
     const user = mockUser(request);
     if (!user) return unauthorized();
