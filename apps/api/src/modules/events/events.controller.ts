@@ -6,6 +6,7 @@ import {
   EventQuerySchema,
   NotifyAttendeesSchema,
   UpdateEventSchema,
+  type CalendarQuery,
   type CreateEvent,
   type EventQuery,
   type UpdateEvent,
@@ -59,8 +60,11 @@ export class EventsController {
   }
 
   @Get('calendar')
-  calendar(@Query(new ZodValidationPipe(CalendarQuerySchema)) _query: unknown) {
-    return notImplemented('WP-B-15');
+  calendar(
+    @Query(new ZodValidationPipe(CalendarQuerySchema)) query: CalendarQuery,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.events.calendar(query, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')

@@ -193,20 +193,17 @@ export const ApiContracts: readonly Contract[] = [
     method: 'get',
     path: '/events/{eventId}/registrations',
     response: z.array(RegistrationSchema),
-    workPackage: 'B-14',
   },
   {
     method: 'post',
     path: '/events/{eventId}/registrations',
     response: RegistrationSchema,
-    workPackage: 'B-14',
   },
   {
     method: 'delete',
     path: '/events/{eventId}/registrations/me',
     response: RegistrationSchema,
     status: 200,
-    workPackage: 'B-14',
   },
   {
     method: 'get',

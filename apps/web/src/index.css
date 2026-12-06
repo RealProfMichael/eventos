@@ -25,3 +25,9 @@ body,
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/* FullCalendar (WP-FE-12): na úzkých displejích se ovládací prvky zalomí místo přetečení. */
+.fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

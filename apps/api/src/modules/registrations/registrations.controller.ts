@@ -1,23 +1,26 @@
 import { Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { notImplemented } from '../../common/zod';
+import { CurrentUser, type AuthUser } from '../../common/auth/decorators';
+import { RegistrationsService } from './registrations.service';
 
 @ApiTags('registrations')
 @ApiBearerAuth()
 @Controller('events/:eventId/registrations')
 export class RegistrationsController {
+  constructor(private readonly registrations: RegistrationsService) {}
+
   @Get()
-  list(@Param('eventId') _eventId: string) {
-    return notImplemented('WP-B-14');
+  list(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
+    return this.registrations.list(eventId, user);
   }
 
   @Post()
-  register(@Param('eventId') _eventId: string) {
-    return notImplemented('WP-B-14');
+  register(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
+    return this.registrations.register(eventId, user);
   }
 
   @Delete('me')
-  unregister(@Param('eventId') _eventId: string) {
-    return notImplemented('WP-B-14');
+  unregister(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
+    return this.registrations.unregister(eventId, user);
   }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import console from 'node:console';
@@ -19,14 +20,14 @@ assert(
   ['localhost', '127.0.0.1'].includes(new URL(base).hostname),
   'Browser verification is limited to a local test stack.',
 );
-const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport: { width: 1280, height: 950 } });
-const page = await context.newPage();
-const errors = [];
-page.on('pageerror', (error) => errors.push(error.message));
-const title = `FE11 browser ${randomUUID()}`;
+const requireApi = createRequire(new URL('../../api/package.json', import.meta.url));
+const { PrismaClient } = requireApi('@prisma/client');
+const prisma = new PrismaClient({ datasourceUrl: db.href });
+const id = randomUUID();
+const title = `FE11 browser ${id}`;
 const artifacts = resolve('../../test-results/fe11');
-await mkdir(artifacts, { recursive: true });
+let browser;
+let page;
 
 async function login(target, email) {
   await target.goto(`${base}/login`);
@@ -36,22 +37,64 @@ async function login(target, email) {
   await target.waitForURL((url) => url.pathname !== '/login');
 }
 try {
+  const day = 86_400_000;
+  const startsAt = new Date((Math.ceil(Date.now() / day) + 7) * day + 14 * 3_600_000);
+  const endsAt = new Date(startsAt.getTime() + 3_600_000);
+  const localTime = new Intl.DateTimeFormat('cs-CZ', {
+    timeZone: 'Europe/Prague',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const building = await prisma.building.create({
+    data: {
+      code: `FE11-${id}`,
+      name: 'FE-11 browser test',
+      source: 'LOCAL',
+      rooms: {
+        create: {
+          code: 'WIZARD',
+          type: 'Učebna',
+          source: 'LOCAL',
+          capacity: 30,
+          requiresApproval: false,
+          scheduleSource: 'FIXTURE',
+          scheduleSyncedAt: new Date(),
+          scheduleCoveredFrom: startsAt,
+          scheduleCoveredTo: endsAt,
+        },
+      },
+    },
+    include: { rooms: true },
+  });
+  const [room] = building.rooms;
+  await mkdir(artifacts, { recursive: true });
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 950 } });
+  page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await login(page, 'organizator@eventos.local');
   const token = await page.evaluate(() => globalThis.localStorage.getItem('eventos.token'));
   const headers = { Authorization: `Bearer ${token}` };
+  const buildings = await page.request.get(`${base}/api/buildings`, { headers });
+  assert.equal(buildings.status(), 200);
+  assert(
+    (await buildings.json()).some((item) => item.id === building.id),
+    'The API must use the isolated TEST_DATABASE_URL containing this run’s fixture.',
+  );
   await page.goto(`${base}/events/new`);
   await page.getByLabel('Název akce', { exact: true }).fill(title);
   await page.getByLabel('Popis', { exact: true }).fill('Ověření průvodce proti skutečnému API.');
   await page.getByLabel('Počet účastníků', { exact: true }).fill('10');
   await page.getByLabel('Limit přihlášek (volitelný)', { exact: true }).fill('12');
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
-  await page.getByLabel('Datum', { exact: true }).fill('2026-11-18');
-  await page.getByLabel('Od · Praha', { exact: true }).fill('21:00');
-  await page.getByLabel('Do · Praha', { exact: true }).fill('22:00');
+  await page.getByLabel('Datum', { exact: true }).fill(startsAt.toISOString().slice(0, 10));
+  await page.getByLabel('Od · Praha', { exact: true }).fill(localTime.format(startsAt));
+  await page.getByLabel('Do · Praha', { exact: true }).fill(localTime.format(endsAt));
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
-  const radio = page.getByRole('radio').first();
-  await radio.check();
-  const roomId = await radio.inputValue();
+  await page.getByLabel('Budova', { exact: true }).selectOption(building.code);
+  await page.locator(`input[type="radio"][value="${room.id}"]`).check();
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
   await page.getByText('Kontrola konfliktů prošla.', { exact: true }).waitFor();
   await page.screenshot({ path: resolve(artifacts, 'summary-desktop.png'), fullPage: true });
@@ -98,10 +141,10 @@ try {
   const reservation = ReservationSchema.parse(await reservedResponse.json());
   await page.getByRole('heading', { name: 'Akce a rezervace jsou uložené', exact: true }).waitFor();
   assert.equal(reservation.eventId, event.id);
-  assert.equal(reservation.roomId, roomId);
-  assert.equal(reservation.startsAt, '2026-11-18T20:00:00.000Z');
-  assert.equal(reservation.endsAt, '2026-11-18T21:00:00.000Z');
-  assert(['PENDING', 'CONFIRMED'].includes(reservation.status));
+  assert.equal(reservation.roomId, room.id);
+  assert.equal(reservation.startsAt, startsAt.toISOString());
+  assert.equal(reservation.endsAt, endsAt.toISOString());
+  assert.equal(reservation.status, 'CONFIRMED');
   assert.equal(eventWrites, 1);
   const detailResponse = await page.request.get(`${base}/api/events/${event.id}`, { headers });
   const detail = EventDetailSchema.parse(await detailResponse.json());
@@ -127,8 +170,9 @@ try {
     `FE-11 browser OK: four steps, Prague UTC conversion, persisted draft after 409, retry without duplicates, ${reservation.status}, MEMBER UI/API denial, desktop/mobile.`,
   );
 } catch (error) {
-  await page.screenshot({ path: resolve(artifacts, 'failure.png'), fullPage: true }).catch(() => undefined);
+  if (page)
+    await page.screenshot({ path: resolve(artifacts, 'failure.png'), fullPage: true }).catch(() => undefined);
   throw error;
 } finally {
-  await browser.close();
+  await Promise.all([browser?.close(), prisma.$disconnect()]);
 }
