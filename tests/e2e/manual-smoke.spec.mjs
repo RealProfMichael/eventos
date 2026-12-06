@@ -66,6 +66,8 @@ test('chybný login vrátí 401; správný obnoví původní stránku a přežij
 test('organizátor vyhledá ověřený FIXTURE termín a předá ho po skutečné kontrole konfliktů', async ({
   page,
 }) => {
+  // The fixture stays fixed while the wizard requires a future term.
+  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00.000Z'));
   await login(page);
   const result = await search(page);
   const room = result.items.find((item) => item.room.code === 'J1');
@@ -75,26 +77,39 @@ test('organizátor vyhledá ověřený FIXTURE termín a předá ho po skutečn�
   await expect(
     page.getByText('Dostupnost ověřena v uloženém testovacím rozvrhu', { exact: true }),
   ).toBeVisible();
-  const checkResponse = page.waitForResponse((r) => r.url().endsWith('/api/availability/check'));
-  await page.getByRole('button', { name: 'Vybrat a pokračovat', exact: true }).click();
-  const checked = await checkResponse;
-  expect(checked.status()).toBe(200);
-  expect(checked.request().postDataJSON()).toMatchObject({
+  const selection = {
     roomId: room.room.id,
     startsAt: '2026-11-19T17:00:00.000Z',
     endsAt: '2026-11-19T20:00:00.000Z',
     expectedAttendees: 80,
-  });
+  };
+  const waitForConflictCheck = () => page.waitForResponse((r) => r.url().endsWith('/api/availability/check'));
+  const searchCheck = waitForConflictCheck();
+  await page.getByRole('button', { name: 'Vybrat a pokračovat', exact: true }).click();
+  const checked = await searchCheck;
+  expect(checked.status()).toBe(200);
+  expect(checked.request().postDataJSON()).toMatchObject(selection);
   expect(await checked.json()).toMatchObject({ ok: true, conflicts: [] });
+
   await expect(page).toHaveURL(/\/events\/new$/);
-  await expect(page.getByRole('heading', { name: 'Vybraný termín', exact: true })).toBeVisible();
-  await expect(page.getByText(/80 účastníků/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Zobrazit vybranou místnost' })).toHaveAttribute(
-    'href',
-    `/rooms/${room.room.id}`,
-  );
-  // FE-11 is still a placeholder: this is a handoff, not a successful event/reservation write.
-  await expect(page.getByText(/Akce ani rezervace zatím nevznikla/)).toBeVisible();
+  await expect(page.getByLabel('Počet účastníků', { exact: true })).toHaveValue('80');
+  await page.getByLabel('Název akce', { exact: true }).fill('Ověření předání termínu');
+  const next = page.getByRole('button', { name: 'Pokračovat', exact: true });
+  await next.click();
+  await expect(page.getByLabel('Datum', { exact: true })).toHaveValue('2026-11-19');
+  await expect(page.getByLabel('Od · Praha', { exact: true })).toHaveValue(/^18:00(?::00(?:\.0{1,3})?)?$/);
+  await expect(page.getByLabel('Do · Praha', { exact: true })).toHaveValue(/^21:00(?::00(?:\.0{1,3})?)?$/);
+  await next.click();
+  const selectedRoom = page.getByRole('radio', { name: /^J \/ J1 / });
+  await expect(selectedRoom).toHaveValue(room.room.id);
+  await expect(selectedRoom).toBeChecked();
+
+  const wizardCheck = waitForConflictCheck();
+  await next.click();
+  const confirmed = await wizardCheck;
+  expect(confirmed.status()).toBe(200);
+  expect(confirmed.request().postDataJSON()).toMatchObject(selection);
+  await expect(page.getByText('Kontrola konfliktů prošla.', { exact: true })).toBeVisible();
 });
 
 test('obsazený termín a neověřený rozvrh se nenabídnou jako volné', async ({ page }) => {
