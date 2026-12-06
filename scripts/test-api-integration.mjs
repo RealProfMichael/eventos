@@ -18,6 +18,7 @@ import { verifyReservations } from './reservations-integration.mjs';
 import { verifyRegistrations } from './registrations-integration.mjs';
 import { verifyEvents } from './events-integration.mjs';
 import { verifyCalendar } from './calendar-integration.mjs';
+import { verifyUsers } from './users-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -122,6 +123,7 @@ try {
     await new Promise((r) => setTimeout(r, 200));
   }
   const shared = requireApi('@eventos/shared');
+  await verifyUsers({ prisma, request, shared });
   const login = await request('/auth/login', {
     method: 'POST',
     body: { email: 'organizator@eventos.local', password: 'eventos123' },
@@ -163,7 +165,7 @@ try {
     assert.equal(shared.UserSchema.parse(me.data).role, role);
     assert.equal(
       (await request('/users', { token: session.data.accessToken })).status,
-      role === 'ADMIN' ? 501 : 403,
+      role === 'ADMIN' ? 200 : 403,
     );
     // Event writes are implemented; approval/block endpoints still exercise their guarded 501 stubs.
     for (const [path, method, body, expected] of [

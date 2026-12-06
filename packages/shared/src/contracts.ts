@@ -220,13 +220,12 @@ export const ApiContracts: readonly Contract[] = [
     response: z.object({ updatedCount: z.number().int() }),
     workPackage: 'B-23',
   },
-  { method: 'get', path: '/users', response: z.array(UserSchema), workPackage: 'B-25' },
+  { method: 'get', path: '/users', response: z.array(UserSchema) },
   {
     method: 'patch',
     path: '/users/{id}',
     request: UpdateUserRoleSchema,
     response: UserSchema,
-    workPackage: 'B-25',
   },
   {
     method: 'post',

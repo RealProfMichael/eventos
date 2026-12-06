@@ -15,6 +15,7 @@ export const UserSchema = z.object({
 });
 export type User = z.infer<typeof UserSchema>;
 export const UpdateUserRoleSchema = z.object({ role: z.enum(Roles) });
+export type UpdateUserRole = z.infer<typeof UpdateUserRoleSchema>;
 
 export const LoginResponseSchema = z.object({
   accessToken: z.string(),
