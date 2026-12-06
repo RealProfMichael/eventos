@@ -11,6 +11,10 @@ const readTools = [
   'get_room_schedule',
   'find_available_rooms',
   'check_conflicts',
+  'get_history',
+  'find_alternatives',
+  'change_reservation',
+  'notify_attendees',
 ];
 
 function jsonResponse(status: number, body: unknown) {
