@@ -76,6 +76,8 @@ services:
     restart: unless-stopped
     ports:
       - '127.0.0.1:8088:80'
+    environment:
+      API_UPSTREAM: http://api:3000
     depends_on:
       api:
         condition: service_healthy
@@ -96,6 +98,7 @@ services:
       EVENTOS_API_URL: http://api:3000/api
       MCP_PORT: 3001
       MCP_HOST: 0.0.0.0
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-http://localhost:8088}
     ports:
       - '127.0.0.1:3001:3001'
     depends_on:

@@ -33,7 +33,10 @@ CMD ["sh", "apps/api/docker-entrypoint.sh"]
 
 FROM nginx:1.27-alpine AS web
 RUN apk add --no-cache curl
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# Jen tato proměnná se doplní do šablony. $host a $uri zůstanou direktivy nginx.
+ENV API_UPSTREAM=http://api:3000
+ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM
+COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=base /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
 

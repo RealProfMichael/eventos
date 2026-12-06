@@ -27,7 +27,7 @@ flowchart LR
   A -->|synchronizace| T["UHK STAG"]
 ```
 
-- **Web** je statický build s `VITE_USE_MOCKS=false`. V profilu `full` nginx servíruje soubory a stejný původ proxyuje `/api` na API, takže prohlížeč nepotřebuje absolutní adresu backendu.
+- **Web** je statický build s `VITE_USE_MOCKS=false`. V profilu `full` nginx servíruje soubory a stejný původ proxyuje `/api` na `API_UPSTREAM` (výchozí kontejner `api`), takže prohlížeč nepotřebuje absolutní adresu backendu. Limit těla je 2 MiB, nad aplikační hranicí souboru 1 MiB.
 - **API** drží i plánovanou synchronizaci (`STAG_SYNC_CRON`) a paměťový event bus. Dokud B-23 nezavede perzistentní doručení, doporučuje se **jediná instance API** (jinak by se cron spouštěl vícekrát a události by nebyly sdílené mezi instancemi).
 - **MCP** používá v HTTP režimu Bearer token každého uživatele (A-22). Nikdy se neprovozuje s demo přihlášením.
 - **Mailpit a Adminer se v produkci nenasazují.** Místo Mailpitu je nutná skutečná poštovní služba.
@@ -76,8 +76,10 @@ Tajné hodnoty patří do správce tajemství hostingu, ne do gitu a ne do image
 Render nebo Railway mohou nasadit tři služby ze stejného `Dockerfile` (`target` `api`, `web`, `mcp`) a spravovanou PostgreSQL 17. Účet, region a tarif zůstávají na tom, kdo nasazuje; tento balíček je nezakládá.
 
 1. Sestav `api` a nastav `DATABASE_URL`, vlastní `JWT_SECRET`, `WEB_ORIGIN` na veřejnou adresu webu a `MCP_URL` na interní adresu MCP. Startovní příkaz obrazu už aplikuje migrace.
-2. Sestav `web`. Veřejná adresa musí proxyovat `/api` na API, stejně jako `apps/web/nginx.conf`, nebo stejný původ jinak zařiď reverzní proxy hostingu.
-3. Sestav `mcp` s `EVENTOS_API_URL` na interní API a `MCP_HOST=0.0.0.0`. Veřejný přístup k MCP nech jen přes HTTPS a Bearer token uživatele.
+2. Sestav `web`. Obraz bere upstream z `API_UPSTREAM` (výchozí `http://api:3000`, v Compose služba `api`). Při samostatném nasazení nastav `API_UPSTREAM` na interní adresu API, bez cesty. Nginx v obrazu má `client_max_body_size 2m`, tedy nad aplikační hranicí souboru 1 MiB, aby obálka multipart požadavku prošla a velikost souboru dál odmítlo API. Když web nenasazuješ tímto obrazem, reverzní proxy musí posílat `/api` na API beze změny cesty, vypnout bufferování kvůli SSE a nastavit limit těla nad 1 MiB.
+3. Sestav `mcp` s `EVENTOS_API_URL` na interní API a `MCP_HOST=0.0.0.0`. Veřejný přístup k MCP nech jen přes HTTPS a Bearer token uživatele. Prohlížeč posílá hlavičku `Origin`. HTTP MCP ji přijme jen když přesně odpovídá loopbacku vázaného portu nebo položce v `MCP_ALLOWED_ORIGINS` (více původů odděl čárkou, například `https://eventos.example`). V lokálním profilu je výchozí `http://localhost:8088`. Klient, který `Origin` neposílá, tuto proměnnou nepotřebuje. Bez uvedeného veřejného původu prohlížeč dostane 403.
 4. Mailpit, Adminer, demo `JWT_SECRET` a `pnpm db:seed` do tohoto nasazení nepatří.
 
 Cena, limity a zálohy databáze u poskytovatele se doplní, až bude poskytovatel vybraný.
+
+Ověření společného profilu po spojení s integrační větví spusť pod vlastním názvem projektu a vlastním svazkem, například `docker compose -p eventos-o01 --profile full up --build -d`, aby nesdílel data s jiným během. Kromě `/api/health`, úvodní stránky a `/health` MCP tehdy ověř nahrání obrázku těsně pod 1 MiB, start chatu s nastaveným `MCP_URL` a obnovu hesla přes lokální SMTP. Na revizi proti současnému masteru tyto tři scénáře v obraze ještě nejsou.
