@@ -12,6 +12,7 @@ import {
 import { mockUser, rooms } from './data';
 import { unauthorized } from './auth';
 import { mockOccupancy } from './occupancy';
+import { mockEvents } from './event-data';
 const invalid = () =>
   HttpResponse.json(
     { statusCode: 400, message: 'Neplatné zadání vyhledávání nebo intervalu.' },
@@ -47,10 +48,20 @@ export const availabilityHandlers = [
     );
   }),
   http.post('*/api/availability/check', async ({ request }) => {
-    if (!mockUser(request)) return unauthorized();
+    const actor = mockUser(request);
+    if (!actor) return unauthorized();
     const parsed = ConflictCheckSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return invalid();
-    if (parsed.data.ignoreReservationId)
+    const ignored = parsed.data.ignoreReservationId;
+    const owner = ignored
+      ? mockEvents.find((event) => event.reservations.some((item) => item.id === ignored))
+      : undefined;
+    if (
+      ignored &&
+      (!owner ||
+        (actor.role !== 'ADMIN' &&
+          !(actor.id === owner.organizerId && ['ORGANIZER', 'SPACE_MANAGER'].includes(actor.role))))
+    )
       return HttpResponse.json(
         { statusCode: 404, message: 'Rezervace pro změnu nenalezena.' },
         { status: 404 },
@@ -61,7 +72,12 @@ export const availabilityHandlers = [
     const occupancy = mockOccupancy(room.id, parsed.data.startsAt, parsed.data.endsAt);
     return HttpResponse.json(
       ConflictCheckResultSchema.parse(
-        evaluateConflicts(room, occupancy.coverage, occupancy.items, parsed.data),
+        evaluateConflicts(
+          room,
+          occupancy.coverage,
+          occupancy.items.filter((item) => item.refId !== ignored),
+          parsed.data,
+        ),
       ),
       { status: 200 },
     );

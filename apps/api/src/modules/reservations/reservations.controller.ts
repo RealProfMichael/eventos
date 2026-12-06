@@ -10,22 +10,32 @@ import {
   type CreateReservation,
   type CreateRoomBlock,
 } from '@eventos/shared';
-import { Roles } from '../../common/auth/decorators';
+import { CurrentUser, Roles, type AuthUser } from '../../common/auth/decorators';
 import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import type { z } from 'zod';
+import { ReservationsService } from './reservations.service';
 
 @ApiTags('reservations')
 @ApiBearerAuth()
 @Controller()
 export class ReservationsController {
+  constructor(private readonly reservations: ReservationsService) {}
+
   @Get('reservations')
-  list(@Query(new ZodValidationPipe(ReservationQuerySchema)) _query: unknown) {
-    return notImplemented('WP-B-13');
+  list(
+    @Query(new ZodValidationPipe(ReservationQuerySchema)) query: z.infer<typeof ReservationQuerySchema>,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.list(query, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')
   @Post('reservations')
-  create(@Body(new ZodValidationPipe(CreateReservationSchema)) _body: CreateReservation) {
-    return notImplemented('WP-B-13');
+  create(
+    @Body(new ZodValidationPipe(CreateReservationSchema)) body: CreateReservation,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reservations.create(body, user);
   }
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')
@@ -39,8 +49,8 @@ export class ReservationsController {
 
   @Roles('ORGANIZER', 'SPACE_MANAGER')
   @Post('reservations/:id/cancel')
-  cancel(@Param('id') _id: string) {
-    return notImplemented('WP-B-13');
+  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.reservations.cancel(id, user);
   }
 
   @Get('reservations/:id/alternatives')

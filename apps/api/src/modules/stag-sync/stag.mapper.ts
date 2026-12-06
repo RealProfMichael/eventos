@@ -3,8 +3,8 @@
  * Čisté funkce bez závislostí => snadno testovatelné (stag.mapper.spec.ts)
  * a použitelné i v prisma/seed.ts.
  *
- * TODO(WP-I-02): doladit parsování vybavení a typů místností, filtr neveřejných místností.
- * TODO(WP-I-03): mapStagScheduleAction + materializace výskytů (sudý/lichý týden, jednorázové akce, nekonaSe).
+ * Živé omezení typů/platnosti/veřejných prostor řeší stag.catalog-plan.ts; seed zůstává ukázkovým snapshotem.
+ * Rozvrh mapuje stag.schedule-plan.ts, materializace a výjimky jsou společné pro fixture i LIVE.
  */
 
 /** Položka z /mistnost/getMistnostiInfo (jen pole, která používáme). */

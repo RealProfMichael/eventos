@@ -37,6 +37,12 @@ import {
 } from './schemas/events';
 import { NotificationSchema, AuditLogSchema, AuditQuerySchema } from './schemas/system';
 import {
+  StagSyncRequestSchema,
+  StagSyncAcceptedSchema,
+  StagSyncRunsQuerySchema,
+  StagSyncRunSchema,
+} from './schemas/stag';
+import {
   AiActionSchema,
   AiChatRequestSchema,
   AiStreamEventSchema,
@@ -119,36 +125,33 @@ export const ApiContracts: readonly Contract[] = [
     path: '/events',
     query: EventQuerySchema,
     response: paginated(EventSchema),
-    workPackage: 'B-12',
   },
-  { method: 'get', path: '/events/{id}', response: EventDetailSchema, workPackage: 'B-12' },
-  { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema, workPackage: 'B-12' },
+  { method: 'get', path: '/events/{id}', response: EventDetailSchema },
+  { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema },
   {
     method: 'patch',
     path: '/events/{id}',
     request: UpdateEventSchema,
     response: EventSchema,
-    workPackage: 'B-12',
   },
   ...['publish', 'cancel'].map((action) => ({
     method: 'post' as const,
     path: `/events/{id}/${action}`,
     response: EventSchema,
-    workPackage: 'B-12',
   })),
   {
     method: 'get',
     path: '/reservations',
     query: ReservationQuerySchema,
     response: z.array(ReservationSchema),
-    workPackage: 'B-13',
+    status: 200,
   },
   {
     method: 'post',
     path: '/reservations',
     request: CreateReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-13',
+    status: 201,
   },
   {
     method: 'patch',
@@ -157,7 +160,7 @@ export const ApiContracts: readonly Contract[] = [
     response: ReservationSchema,
     workPackage: 'B-21',
   },
-  { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, workPackage: 'B-13' },
+  { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
   ...['approve', 'reject'].map((action) => ({
     method: 'post' as const,
     path: `/reservations/{id}/${action}`,
@@ -190,20 +193,17 @@ export const ApiContracts: readonly Contract[] = [
     method: 'get',
     path: '/events/{eventId}/registrations',
     response: z.array(RegistrationSchema),
-    workPackage: 'B-14',
   },
   {
     method: 'post',
     path: '/events/{eventId}/registrations',
     response: RegistrationSchema,
-    workPackage: 'B-14',
   },
   {
     method: 'delete',
     path: '/events/{eventId}/registrations/me',
     response: RegistrationSchema,
     status: 200,
-    workPackage: 'B-14',
   },
   {
     method: 'get',
@@ -231,24 +231,15 @@ export const ApiContracts: readonly Contract[] = [
   {
     method: 'post',
     path: '/admin/stag/sync',
-    response: z.object({ runId: z.string() }),
-    workPackage: 'I-04',
+    request: StagSyncRequestSchema,
+    response: StagSyncAcceptedSchema,
+    status: 202,
   },
   {
     method: 'get',
     path: '/admin/stag/runs',
-    response: z.array(
-      z.object({
-        id: z.string(),
-        kind: z.string(),
-        status: z.enum(['running', 'success', 'failed']),
-        startedAt: z.string().datetime(),
-        finishedAt: z.string().datetime().nullable(),
-        stats: z.unknown().nullable(),
-        error: z.string().nullable(),
-      }),
-    ),
-    workPackage: 'I-04',
+    query: StagSyncRunsQuerySchema,
+    response: z.array(StagSyncRunSchema),
   },
   {
     method: 'get',
@@ -263,7 +254,7 @@ export const ApiContracts: readonly Contract[] = [
     request: AiChatRequestSchema,
     response: AiStreamEventSchema,
     streaming: true,
-    workPackage: 'A-11',
+    status: 200,
   },
   { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, workPackage: 'A-21' },
   { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, workPackage: 'A-21' },
@@ -274,6 +265,6 @@ export const ApiContracts: readonly Contract[] = [
     response: z.object({ recipientCount: z.number().int() }),
     workPackage: 'B-23',
   },
-  { method: 'get', path: '/me/dashboard', response: DashboardSchema, workPackage: 'FE-14' },
+  { method: 'get', path: '/me/dashboard', response: DashboardSchema },
 ];
 export { ApiErrorSchema };

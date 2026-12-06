@@ -111,6 +111,25 @@ test('obsazený termín a neověřený rozvrh se nenabídnou jako volné', async
   await expect(page.getByRole('button', { name: 'Vybrat a pokračovat' })).toHaveCount(0);
 });
 
+test('člen otevře veřejnou akci z kalendáře napojeného na skutečné API', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00.000Z'));
+  await login(page, 'student@eventos.local');
+  const calendarResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/calendar' && response.request().method() === 'GET',
+  );
+  await page.goto('/calendar');
+  const result = await calendarResponse;
+  expect(result.status()).toBe(200);
+  const event = (await result.json()).find((item) => item.title === 'Hackathon FIM 2026');
+  expect(event).toMatchObject({ roomCode: 'J1', status: 'CONFIRMED' });
+  const calendarEntry = page.getByText('Hackathon FIM 2026 · J1', { exact: true });
+  await expect(calendarEntry).toBeVisible();
+  await calendarEntry.click();
+  await expect(page).toHaveURL(new RegExp(`/events/${event.eventId}$`));
+  await expect(page.getByRole('heading', { name: 'Detail akce', exact: true })).toBeVisible();
+});
+
 test('člen nesmí otevřít průvodce ani vytvořit akci přes skutečné API', async ({ page, request }) => {
   const token = await login(page, 'student@eventos.local');
   await expect(page.getByRole('heading', { name: 'Přístup není povolen' })).toBeVisible();

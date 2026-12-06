@@ -14,7 +14,7 @@ pnpm build
 pnpm test:e2e
 ```
 
-V Linux CI instalace prohlížeče používá `pnpm exec playwright install --with-deps chromium`. `pnpm test:e2e` nejprve spustí celé `pnpm test:integration`: migrace, dvojí seed a API/DB/MCP kontroly. Pak na témže API a DB spustí Playwright. Web se spouští na `127.0.0.1:4173` s `VITE_USE_MOCKS=false` a proxy na dynamický port API. Obsazený port je chyba, existující web se nepřebírá. API, web i prohlížeč se po běhu ukončí, včetně neúspěšných testů. DB zůstane pro diagnostiku.
+V Linux CI instalace prohlížeče používá `pnpm exec playwright install --with-deps chromium`. `pnpm test:e2e` spustí migrace, dvojí seed a API/DB/MCP kontroly, pak přidá Playwright proti témuž API a DB. Scénáře AI běží po prohlížeči. Web se spouští na `127.0.0.1:4173` s `VITE_USE_MOCKS=false` a proxy na dynamický port API. Obsazený port je chyba, existující web se nepřebírá. API, web i prohlížeč se po běhu ukončí, včetně neúspěšných testů. DB zůstane pro diagnostiku.
 
 `pnpm check` zachovává rychlé kontroly bez databáze a prohlížeče. CI navíc spouští `pnpm test:e2e`, tedy i původní integrační sadu. HTML report najdeš v `playwright-report/`; při selhání se uloží trace a screenshot do `test-results/`. CI oba adresáře publikuje jako artifact na sedm dní. Reporty mohou obsahovat testovací tokeny a data, používej pouze testovací účty. Pro zobrazení reportu: `pnpm exec playwright show-report`.
 
@@ -23,13 +23,14 @@ V Linux CI instalace prohlížeče používá `pnpm exec playwright install --wi
 - Anonymní API přístup vrací 401, chybný login zůstane na přihlášení a zobrazí chybu. Správný login obnoví původní `/search`, session přežije reload a odhlášení znovu chrání stránku.
 - Organizátor zadá 19. 11. 2026, 18:00–21:00 Praha, 80 účastníků a budovu J. Skutečné API nabídne J1 s ověřeným zdrojem FIXTURE. Výběr znovu zkontroluje konflikty a předá přesný UTC interval a místnost do `/events/new`.
 - Původní demo rezervace 18. 11. 2026, 18:00–21:00 zabrání nabídce J1. Termín 2. 2. 2027 mimo fixture pokrytí se nenabídne jako volný ani při prázdném rozvrhu.
+- MEMBER vidí veřejnou demo akci v kalendáři načteném z `GET /api/calendar` a kliknutím otevře správnou adresu detailu podle ID akce. Měsíc se určí z času fixovaného jen v prohlížeči.
 - MEMBER neotevře vyhledávání/průvodce a skutečné `POST /api/events` vrátí 403.
 
 Termíny jsou pevné uvnitř uloženého fixture pokrytí; test se neřídí dnešním datem a netvrdí živou dostupnost univerzity. Každý test má čistý browser context, role se získává loginem přes UI.
 
 ## Co zbývá k přijetí celého Q-03
 
-Na současném masteru jsou FE-11 a detail/přihláška stále placeholdery a zápisové endpointy B-12/B-13/B-14 vracejí 501. Tento přírůstek končí předáním výběru; neoznačuje 501, seed ani DB zápis za úspěšné vytvoření nebo přihlášku. Q-03 zůstává `planned`, závislost FE-11 se neodstraňuje. PR je mezikrok, používá `Refs`, nikoli `Closes`.
+Backend akcí, rezervací a přihlášek (B-12/B-13/B-14) je v `master`. Průvodce FE-11 a detail s přihláškou FE-13 zatím čekají na přijetí. Scénáře proto končí předáním termínu do průvodce a otevřením adresy detailu z kalendáře. PR je mezikrok a úplné přijetí Q-03 zůstává otevřené.
 
 Po přijetí příslušných funkcí rozšiř běžící scénář:
 

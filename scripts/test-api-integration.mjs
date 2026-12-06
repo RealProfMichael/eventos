@@ -6,8 +6,18 @@ import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
+import { verifyAiPoc } from './ai-poc-integration.mjs';
+import { verifyAiHttp } from './ai-http-integration.mjs';
+import { verifyCatalog } from './catalog-integration.mjs';
+import { verifySchedules } from './schedule-integration.mjs';
+import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
 import { verifyDemo } from './demo-integration.mjs';
+import { verifyReservations } from './reservations-integration.mjs';
+import { verifyRegistrations } from './registrations-integration.mjs';
+import { verifyEvents } from './events-integration.mjs';
+import { verifyCalendar } from './calendar-integration.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const apiDir = resolve(root, 'apps/api');
@@ -19,11 +29,18 @@ assert(
   ['postgres:', 'postgresql:'].includes(parsed.protocol) && /^\/[^/]+_test$/.test(parsed.pathname),
   'Integrační test smí použít pouze PostgreSQL DB s názvem končícím _test.',
 );
+const syncSource = await createSyncSource();
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
+  // The base API tests missing configuration; the controlled AI child supplies its own fake key.
+  GOOGLE_GENERATIVE_AI_API_KEY: '',
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
+  STAG_BASE_URL: syncSource.url,
+  STAG_CACHE_TTL_MS: '0',
+  STAG_HTTP_MAX_ATTEMPTS: '1',
+  STAG_SYNC_ENABLED: 'false',
 };
 const cli = requireApi.resolve('prisma/build/index.js');
 execFileSync(process.execPath, [cli, 'migrate', 'deploy'], { cwd: apiDir, env, stdio: 'inherit' });
@@ -77,9 +94,11 @@ const base = `http://127.0.0.1:${port}/api`;
 let organizer;
 let originalRole;
 let eventId;
+let apiEventId;
 let roomId;
 let registeredUserId;
 const extraUserIds = [];
+const guardEventIds = [];
 let mcp;
 const request = async (path, { token, body, ...options } = {}) => {
   const response = await fetch(base + path, {
@@ -110,6 +129,9 @@ try {
   assert.equal(login.status, 201);
   shared.LoginResponseSchema.parse(login.data);
   const token = login.data.accessToken;
+  await verifyCatalogSearch({ prisma, request, token, shared });
+  await verifyReservations({ prisma, request, shared, requireApi });
+  await verifyRegistrations({ prisma, request, shared });
   await verifyDemo({
     prisma,
     request,
@@ -143,20 +165,22 @@ try {
       (await request('/users', { token: session.data.accessToken })).status,
       role === 'ADMIN' ? 501 : 403,
     );
-    // Authorized requests still return 501 until the corresponding business package is implemented.
-    // This checks the real guard chain, not a claim that events/approvals already work.
-    for (const [path, method, body, allowed] of [
-      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER'],
-      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER'],
-      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
-      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER'],
-      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER'],
+    // Event writes are implemented; approval/block endpoints still exercise their guarded 501 stubs.
+    for (const [path, method, body, expected] of [
+      ['/events', 'POST', { title: 'RBAC test event', expectedAttendees: 10 }, role !== 'MEMBER' ? 201 : 403],
+      ['/events/missing', 'PATCH', { title: 'RBAC test change' }, role !== 'MEMBER' ? 404 : 403],
+      ['/reservations/missing/approve', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/reservations/missing/reject', 'POST', {}, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
+      ['/room-blocks/missing', 'DELETE', undefined, role === 'ADMIN' || role === 'SPACE_MANAGER' ? 501 : 403],
     ]) {
-      assert.equal(
-        (await request(path, { method, body, token: session.data.accessToken })).status,
-        allowed ? 501 : 403,
-        `${role}: ${method} ${path}`,
-      );
+      const response = await request(path, { method, body, token: session.data.accessToken });
+      if (path === '/events' && response.status === 201) guardEventIds.push(response.data.id);
+      assert.equal(response.status, expected, `${role}: ${method} ${path}`);
+      if (path === '/events' && expected === 201) {
+        const created = shared.EventSchema.parse(response.data);
+        assert.equal(created.organizerId, session.data.user.id);
+        assert.equal(created.status, 'DRAFT');
+      }
     }
   }
   assert.equal((await request('/reservations/missing/approve', { method: 'POST', body: {} })).status, 401);
@@ -331,7 +355,10 @@ try {
       .status,
     400,
   );
-  assert.equal((await request('/events', { token })).status, 501);
+  const listed = await request('/events', { token });
+  assert.equal(listed.status, 200);
+  assert(listed.data.items.some((event) => event.title === 'Hackathon FIM 2026'));
+  listed.data.items.forEach((event) => shared.EventSchema.parse(event));
   assert.equal((await request('/users', { token })).status, 403);
   organizer = await prisma.user.findUniqueOrThrow({ where: { email: 'organizator@eventos.local' } });
   originalRole = organizer.role;
@@ -420,6 +447,68 @@ try {
   });
   const dayPath = `/rooms/${roomId}/occupancy?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`;
   assert.equal((await request(dayPath, { token })).data.coverage.verified, true);
+  const createdEvent = await request('/events', {
+    method: 'POST',
+    token,
+    body: { title: `API akce ${suffix}`, expectedAttendees: 10, visibility: 'INTERNAL' },
+  });
+  assert.equal(createdEvent.status, 201, JSON.stringify(createdEvent.data));
+  apiEventId = createdEvent.data.id;
+  assert.equal(createdEvent.data.status, 'DRAFT');
+  assert.equal(createdEvent.data.organizerId, organizer.id);
+  const studentLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'student@eventos.local', password: 'eventos123' },
+  });
+  const studentToken = studentLogin.data.accessToken;
+  assert.equal((await request(`/events/${apiEventId}`, { token: studentToken })).status, 404);
+  const managerLogin = await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'spravce@eventos.local', password: 'eventos123' },
+  });
+  assert.equal((await request(`/events/${apiEventId}/publish`, { method: 'POST', token })).status, 409);
+  await prisma.reservation.create({
+    data: {
+      eventId: apiEventId,
+      roomId,
+      startsAt: new Date('2026-12-01T15:00:00.000Z'),
+      endsAt: new Date('2026-12-01T16:00:00.000Z'),
+      status: 'CONFIRMED',
+      requestedById: organizer.id,
+    },
+  });
+  const publishedEvent = await request(`/events/${apiEventId}/publish`, { method: 'POST', token });
+  assert.equal(publishedEvent.status, 201, JSON.stringify(publishedEvent.data));
+  assert.equal(publishedEvent.data.status, 'PUBLISHED');
+  assert.equal((await request(`/events/${apiEventId}`, { token: studentToken })).status, 404);
+  assert.equal(
+    (await request(`/events/${apiEventId}`, { token: managerLogin.data.accessToken })).status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(`/events/${apiEventId}`, {
+        method: 'PATCH',
+        token: managerLogin.data.accessToken,
+        body: { title: 'Cizí úprava' },
+      })
+    ).status,
+    403,
+  );
+  const cancelledEvent = await request(`/events/${apiEventId}/cancel`, { method: 'POST', token });
+  assert.equal(cancelledEvent.status, 201);
+  assert.equal(cancelledEvent.data.status, 'CANCELLED');
+  assert.equal((await prisma.reservation.findFirst({ where: { eventId: apiEventId } })).status, 'CANCELLED');
+  assert(
+    (await prisma.auditLog.count({
+      where: { entityType: 'Event', entityId: apiEventId, actorType: 'USER' },
+    })) >= 3,
+  );
+  const dashboard = await request('/me/dashboard', { token });
+  assert.equal(dashboard.status, 200);
+  shared.DashboardSchema.parse(dashboard.data);
+  await verifyEvents({ prisma, request, token, shared, organizer, roomId });
+  await verifyCalendar({ prisma, request, token, shared, roomId });
   await prisma.room.update({
     where: { id: roomId },
     data: { scheduleSyncedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
@@ -465,6 +554,9 @@ try {
     'Společný transakční zámek musí serializovat kontrolu a zápis.',
   );
   await verifyAvailability({ prisma, request, token, organizer, shared, requireApi });
+  await verifyCatalog({ prisma, request, token, shared, requireApi });
+  await verifySchedules({ prisma, request, token, organizer, requireApi });
+  await verifySyncRuns({ prisma, request, requireApi, shared, source: syncSource });
   const requireMcp = createRequire(resolve(root, 'apps/mcp/package.json'));
   const { Client } = await import(
     pathToFileURL(requireMcp.resolve('@modelcontextprotocol/sdk/client/index.js')).href
@@ -476,12 +568,12 @@ try {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [resolve(root, 'apps/mcp/dist/server.js')],
-    env: { ...env, EVENTOS_API_URL: base, EVENTOS_TOKEN: token },
+    env: { EVENTOS_API_URL: base, EVENTOS_TOKEN: token },
     stderr: 'pipe',
   });
   await mcp.connect(transport);
   const tools = await mcp.listTools();
-  assert.equal(tools.tools.length, 4);
+  assert.equal(tools.tools.length, 6);
   const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
   assert(!buildings.isError);
   const schedule = await mcp.callTool({
@@ -491,11 +583,8 @@ try {
   assert(!schedule.isError);
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
-  console.log(
-    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 4 MCP tools.`,
-  );
   if (process.argv.includes('--browser-smoke')) {
-    // Reuse this isolated DB and the actual API, after mutations/role checks have finished.
+    // Reuse the isolated DB once role and write checks have finished, before running AI scenarios.
     const beforeSmoke = await count();
     execFileSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'], {
       cwd: root,
@@ -505,7 +594,13 @@ try {
     });
     assert.deepEqual(await count(), beforeSmoke, 'Současný UI smoke nesmí vytvářet akce ani rezervace.');
   }
+  await verifyAiPoc({ root, base, token, prisma, request });
+  await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
+  console.log(
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
+  );
 } finally {
+  await syncSource.close();
   if (mcp) await mcp.close();
   child.kill();
   await new Promise((done) => {
@@ -517,6 +612,8 @@ try {
   });
   if (organizer && originalRole)
     await prisma.user.update({ where: { id: organizer.id }, data: { role: originalRole } });
+  if (apiEventId) await prisma.event.delete({ where: { id: apiEventId } });
+  await prisma.event.deleteMany({ where: { id: { in: guardEventIds } } });
   if (registeredUserId) await prisma.user.delete({ where: { id: registeredUserId } }).catch(() => undefined);
   for (const id of extraUserIds) await prisma.user.delete({ where: { id } }).catch(() => undefined);
   if (eventId) await prisma.event.delete({ where: { id: eventId } });
