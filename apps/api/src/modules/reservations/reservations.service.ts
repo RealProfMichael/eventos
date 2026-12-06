@@ -18,6 +18,7 @@ import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
 import { reservationWriteError } from './reservation-errors';
+import { persistDomainNotifications } from '../notifications/notification-writer';
 
 /**
  * Rezervace místností a blokace (výpadky).
@@ -191,7 +192,7 @@ export class ReservationsService {
         changes,
       },
     });
-    return {
+    const message: DomainEvent<'reservation.created' | 'reservation.cancelled'> = {
       id: audit.id,
       name: action === 'created' ? 'reservation.created' : 'reservation.cancelled',
       occurredAt: audit.createdAt.toISOString(),
@@ -205,11 +206,13 @@ export class ReservationsService {
         changes,
       },
     };
+    await persistDomainNotifications(tx, message);
+    return message;
   }
 
   private publish(event: DomainEvent) {
     // The business transaction has committed. A listener failure must not undo it or return HTTP 500.
-    // Durable notification delivery/retry remains B-23; this bus alone is not an outbox.
+    // Notifications are already durable in the source transaction; the bus only wakes delivery.
     try {
       void this.events.emitAsync(event.name, event).catch(() => {
         this.logger.warn('Odběratel rezervační události selhal po commitu.');

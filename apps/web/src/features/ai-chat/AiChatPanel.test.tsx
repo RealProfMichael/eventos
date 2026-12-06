@@ -8,6 +8,7 @@ import { AiChatPanel } from './AiChatPanel';
 import { AppLayout } from '@/app/AppLayout';
 
 const session = vi.hoisted(() => ({ user: { id: 'A' } as { id: string } | null }));
+vi.mock('@/features/notifications/NotificationBell', () => ({ NotificationBell: () => null }));
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({
     user: session.user ? { ...session.user, name: 'Tester', role: 'ORGANIZER' } : null,
