@@ -10,7 +10,13 @@ Kontrakt v `packages/shared/src/contracts.ts` zůstává zachovaný:
 - Neplatné tělo změny vrací 400, neexistující uživatel 404. Mění se pouze role;
   další klíče se podle existujícího Zod kontraktu ignorují.
 - Změna role platí při dalším požadavku i pro již vydaný JWT, protože guard
-  čte aktuálního uživatele z databáze. Platí to také pro změnu vlastní role.
+  čte aktuálního uživatele z databáze.
+- Odebrání vlastní role ADMIN vrací 403. Souběžné změny rolí jsou serializované
+  a oprávnění k zápisu se ověřuje uvnitř transakce, aby se dva admini nemohli
+  navzájem odebrat.
+- Skutečná změna role vytvoří v téže transakci záznam auditu s původní a
+  novou rolí a ID přihlášeného administrátora. Opětovné nastavení stejné role
+  nový záznam nevytváří.
 
 Frontend má typovaný klient `apps/web/src/lib/users.ts` a odpovídající MSW
 handlery v `apps/web/src/mocks/users.ts`. Administrační obrazovka je samostatná práce.

@@ -35,9 +35,8 @@ Doménová pravidla tyto situace výslovně neurčují. UC proto uvádějí navr
 
 1. **UC6:** co se stane, když schválení selže na konfliktu. Navrženo: schválení se neprovede, žádost zůstane PENDING a správce ji může zamítnout.
 2. **UC6:** zda správce rozhoduje o všech prostorech, nebo jen o přiřazených, a zda smí schvalovat rezervaci vlastní akce.
-3. **UC10:** zda lze odebrat roli sobě nebo poslednímu adminovi. Navrženo: odmítnout.
-4. **UC5:** jak přesně organizátor po odstranění blokace obnoví přihlašování (viz B-12).
-5. **UC9:** příjemci automatických upozornění u jednotlivých událostí (např. zda změna rezervace upozorní i účastníky) a zda notifikaci vytváří i posun z čekací listiny; určí B-23.
+3. **UC5:** jak přesně organizátor po odstranění blokace obnoví přihlašování (viz B-12).
+4. **UC9:** příjemci automatických upozornění u jednotlivých událostí (např. zda změna rezervace upozorní i účastníky) a zda notifikaci vytváří i posun z čekací listiny; určí B-23.
 
 ---
 

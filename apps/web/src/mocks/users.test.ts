@@ -58,4 +58,9 @@ describe('users mock contract', () => {
     expect((await patch({ role: 'MEMBER' }, 'missing')).status).toBe(404);
     expect(users).toEqual(initial);
   });
+
+  it('rejects removal of the current administrator role', async () => {
+    expect((await patch({ role: 'MEMBER' }, 'admin')).status).toBe(403);
+    expect((await fetch(base, { headers: headers('admin') })).status).toBe(200);
+  });
 });

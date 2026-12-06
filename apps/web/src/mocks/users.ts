@@ -26,6 +26,13 @@ export const userHandlers = [
     const body = UpdateUserRoleSchema.safeParse(await request.json().catch(() => null));
     if (!body.success)
       return HttpResponse.json({ statusCode: 400, message: 'Neplatný vstup' }, { status: 400 });
+    const currentError = authorize(request);
+    if (currentError) return currentError;
+    if (mockUser(request)?.id === params.id && body.data.role !== 'ADMIN')
+      return HttpResponse.json(
+        { statusCode: 403, message: 'Vlastní roli ADMIN nelze odebrat' },
+        { status: 403 },
+      );
     const user = users.find((item) => item.id === params.id);
     if (!user) return HttpResponse.json({ statusCode: 404, message: 'Uživatel nenalezen' }, { status: 404 });
     user.role = body.data.role;

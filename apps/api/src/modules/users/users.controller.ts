@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import { UpdateUserRoleSchema, type UpdateUserRole } from '@eventos/shared';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/auth/decorators';
+import { CurrentUser, Roles, type AuthUser } from '../../common/auth/decorators';
 import { ZodValidationPipe } from '../../common/zod';
 import { UsersService } from './users.service';
 
@@ -18,7 +18,11 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body(new ZodValidationPipe(UpdateUserRoleSchema)) body: UpdateUserRole) {
-    return this.users.updateRole(id, body);
+  update(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(UpdateUserRoleSchema)) body: UpdateUserRole,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.users.updateRole(actor.id, id, body);
   }
 }
