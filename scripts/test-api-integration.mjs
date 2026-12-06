@@ -614,8 +614,8 @@ try {
     data: {
       eventId: foreignEvent.id,
       roomId,
-      startsAt: new Date('2026-12-01T11:00:00.000Z'),
-      endsAt: new Date('2026-12-01T12:00:00.000Z'),
+      startsAt: new Date('2026-12-01T20:00:00.000Z'),
+      endsAt: new Date('2026-12-01T21:00:00.000Z'),
       status: 'CONFIRMED',
       requestedById: organizer.id,
       note: 'Poznámka žadatele na cizí akci',
