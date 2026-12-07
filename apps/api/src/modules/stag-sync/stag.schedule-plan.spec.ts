@@ -122,6 +122,11 @@ describe('room replacement plan', () => {
       semester: null,
     });
   });
+  it('counts STAG consultation K as occupied time', () => {
+    const [plan] = planRoomSchedule([{ ...fixture, druhAkce: 'K' }], location, from, to);
+    expect(plan.data.sourceKind).toBe('K');
+    expect(plan.occurrences).toHaveLength(1);
+  });
   it('accepts explicit dates without redundant bounds', () => {
     expect(
       planRoomSchedule([{ ...fixture, datumOd: null, datumDo: null }], location, from, to)[0].occurrences,

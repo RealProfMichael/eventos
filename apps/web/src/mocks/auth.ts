@@ -6,21 +6,33 @@ import {
   UserSchema,
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
-import { mockUser, users } from './data';
+import { expireMockSessions, mockToken, mockUser, users } from './data';
 
-const passwords = new Map(users.map((user) => [user.email, 'eventos123']));
+export const mockPasswords = new Map(users.map((user) => [user.email, 'eventos123']));
 const invalidInput = () => HttpResponse.json({ statusCode: 400, message: 'Neplatný vstup' }, { status: 400 });
 
 export const unauthorized = () =>
   HttpResponse.json({ statusCode: 401, message: 'Nesprávný účet nebo přihlašovací token' }, { status: 401 });
 export const authHandlers = [
+  http.post('*/api/auth/password/forgot', () =>
+    HttpResponse.json(
+      { statusCode: 503, message: 'Obnova hesla e-mailem je dostupná po připojení k API.' },
+      { status: 503 },
+    ),
+  ),
+  http.post('*/api/auth/password/reset', () =>
+    HttpResponse.json(
+      { statusCode: 503, message: 'Obnova hesla e-mailem je dostupná po připojení k API.' },
+      { status: 503 },
+    ),
+  ),
   http.post('*/api/auth/login', async ({ request }) => {
     const body = LoginRequestSchema.safeParse(await request.json());
     if (!body.success) return invalidInput();
     const email = body.data.email.toLowerCase();
     const user = users.find((item) => item.email === email);
-    if (!user || body.data.password !== passwords.get(email)) return unauthorized();
-    return HttpResponse.json(LoginResponseSchema.parse({ accessToken: `mock.${user.id}`, user }), {
+    if (!user || user.disabledAt || body.data.password !== mockPasswords.get(email)) return unauthorized();
+    return HttpResponse.json(LoginResponseSchema.parse({ accessToken: mockToken(user.id), user }), {
       status: 201,
     });
   }),
@@ -36,8 +48,8 @@ export const authHandlers = [
     }
     const user = { id: `reg-${users.length + 1}`, email, name: body.data.name, role: 'MEMBER' as const };
     users.push(user);
-    passwords.set(email, body.data.password);
-    return HttpResponse.json(LoginResponseSchema.parse({ accessToken: `mock.${user.id}`, user }), {
+    mockPasswords.set(email, body.data.password);
+    return HttpResponse.json(LoginResponseSchema.parse({ accessToken: mockToken(user.id), user }), {
       status: 201,
     });
   }),
@@ -50,10 +62,11 @@ export const authHandlers = [
     if (!user) return unauthorized();
     const body = ChangePasswordSchema.safeParse(await request.json());
     if (!body.success) return invalidInput();
-    if (body.data.currentPassword !== passwords.get(user.email)) {
+    if (body.data.currentPassword !== mockPasswords.get(user.email)) {
       return HttpResponse.json({ statusCode: 400, message: 'Současné heslo není správné' }, { status: 400 });
     }
-    passwords.set(user.email, body.data.newPassword);
+    mockPasswords.set(user.email, body.data.newPassword);
+    expireMockSessions(user.id);
     return HttpResponse.json(UserSchema.parse(user), { status: 200 });
   }),
 ];

@@ -10,6 +10,8 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
+      autoComplete="off"
+      spellCheck={false}
       className={cn(
         'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100',
         className,

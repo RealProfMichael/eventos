@@ -78,7 +78,7 @@ export const StagScheduleSchema = z.object({
       .object({
         roakIdno: id,
         referencedIdno: id,
-        druhAkce: z.enum(['R', 'J', 'Z', 'G', 'B']),
+        druhAkce: z.enum(['R', 'J', 'Z', 'G', 'B', 'K']),
         nazev: z.string(),
         predmet: text,
         katedra: text,

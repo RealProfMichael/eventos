@@ -1,8 +1,11 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   ChangePasswordSchema,
   LoginRequestSchema,
+  PasswordResetRequestSchema,
+  PasswordResetSchema,
+  type PasswordReset,
   RegisterRequestSchema,
   type ChangePassword,
   type LoginRequest,
@@ -11,11 +14,15 @@ import {
 import { AuthUser, CurrentUser, Public } from '../../common/auth/decorators';
 import { ZodValidationPipe } from '../../common/zod';
 import { AuthService } from './auth.service';
+import { PasswordResetService } from './password-reset.service';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) {}
 
   @Public()
   @Post('login')
@@ -27,6 +34,28 @@ export class AuthController {
   @Post('register')
   register(@Body(new ZodValidationPipe(RegisterRequestSchema)) body: RegisterRequest) {
     return this.auth.register(body);
+  }
+
+  @Public()
+  @Post('password/forgot')
+  @HttpCode(202)
+  async requestReset(
+    @Body(new ZodValidationPipe(PasswordResetRequestSchema)) body: { email: string },
+    @Ip() ip: string,
+  ) {
+    await this.passwordReset.request(body.email, ip);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('password/reset')
+  @HttpCode(200)
+  async confirmReset(
+    @Body(new ZodValidationPipe(PasswordResetSchema)) body: PasswordReset,
+    @Ip() ip: string,
+  ) {
+    await this.passwordReset.confirm(body, ip);
+    return { ok: true };
   }
 
   @ApiBearerAuth()

@@ -40,6 +40,8 @@ export async function runReadAssistant(input: {
   now?: Date;
   history?: readonly HistoryMessage[];
   systemSuffix?: string;
+  allowDraftProposal?: boolean;
+  additionalTools?: ReadonlySet<string>;
   onEvent?: (
     event: { type: 'text'; delta: string } | { type: 'tool'; name: string; result: unknown },
   ) => Promise<void>;
@@ -53,7 +55,12 @@ export async function runReadAssistant(input: {
     ...(input.signal ? [input.signal] : []),
   ]);
   signal.throwIfAborted();
-  const tools = (await input.tools.list(signal)).filter((tool) => READ_TOOL_NAMES.has(tool.name));
+  const tools = (await input.tools.list(signal)).filter(
+    (tool) =>
+      READ_TOOL_NAMES.has(tool.name) ||
+      input.additionalTools?.has(tool.name) ||
+      (input.allowDraftProposal && tool.name === 'propose_event_draft'),
+  );
   if (!tools.length) throw new AssistantError('NO_READ_TOOLS');
   const allowed = new Set(tools.map((tool) => tool.name));
   const session = input.provider.createSession({

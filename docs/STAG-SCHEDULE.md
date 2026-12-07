@@ -28,9 +28,9 @@ Importer vyžaduje čerstvý STAG katalog (nejvýše 24 hodin), aktivní místno
 
 Pod stejným `room:<id>` zámkem jako další zápisové služby znovu načte katalog. Pokud se mezitím změnil, vrátí `CATALOG_CHANGED`; nový katalog nelze spojit se starým HTTP dotazem. Starší LIVE snapshot nesmí přepsat novější (`STALE_SNAPSHOT`).
 
-Jedna transakce aktualizuje zdrojové položky podle `sourceKey`, nahradí jejich výskyty, odstraní zmizelé položky a teprve nakonec uloží `scheduleSource=LIVE`, hranice a skutečný čas stažení. Pád uprostřed zápisu vše vrátí. Stejný vstup zachová ID zdrojových položek; ID odvozených výskytů mohou být nová. Chyba neobnovuje čerstvost posledních dat.
+Jedna transakce nahradí výskyty v požadovaném okně, aktualizuje zdrojové položky podle `sourceKey` a uloží hranice a skutečný čas stažení do `RoomScheduleCoverage`. LIVE úseky mimo okno zůstanou uložené. Při změně identity místnosti se její pokrytí zneplatní společně s katalogem. Chyba transakci vrátí a neobnoví čerstvost.
 
-**Pokrytí je přesně požadovaný UTC interval, nikoli celý semestr.** Nový kratší nebo jiný interval původní nahrazuje, neslučuje se s ním. Mimo něj je dostupnost neověřená. Úspěšná prázdná odpověď/204 může pro tento interval potvrdit prázdný rozvrh; dostupnost stále kontroluje rezervace, lokální blokace, kapacitu, aktivitu a platnost místnosti. Po 24 hodinách LIVE zastará. Není to oficiální rezervace univerzity ani zápis do STAG.
+Každý úspěšně načtený rozsah má vlastní UTC hranice a čerstvost 24 hodin. Delší období lze načíst po částech. Dostupnost lze ověřit přes několik navazujících čerstvých úseků, pokud společně pokrývají celý požadovaný čas. Mezery a zastaralé úseky zůstávají neověřené. Úspěšná prázdná odpověď/204 může potvrdit prázdný rozvrh. Dostupnost zohledňuje také rezervace EventOS, provozní blokace, kapacitu, aktivitu a platnost místnosti. Rezervace se ukládají do EventOS.
 
 ## Proč datumový dotaz
 
@@ -40,7 +40,7 @@ Dosavadní roční `stag:probe` zůstává diagnostický. **Jeho výsledek sám 
 
 ## Společná materializace
 
-Fixture i LIVE používají `planRoomSchedule` a `replaceRoomSchedule`. Podporují R/J/Z/G/B, nullable externí ID/semestr, explicitní `datum`, jednorázové J s `datumOd=datumDo`, K/S/L, pražský čas a DST. Neznámý druh, opakování, výjimka, neplatný čas nebo duplicita identity zastaví import.
+Fixture i LIVE používají `planRoomSchedule` a `replaceRoomSchedule`. Podporují druhy akcí R/J/Z/G/B/K, chybějící externí ID nebo semestr, explicitní `datum`, jednorázové J s `datumOd=datumDo`, týdenní pravidla K/S/L a změny pražského času. Neznámý druh, opakování, výjimka, neplatný čas nebo duplicita identity zastaví import.
 
 `nekonaSe` není jen boolean. Hodnota ano/true/1 ruší celou položku; datované `Nekoná se`/`Odpadá` ruší pouze konkrétní datum. `Koná se` výslovně ponechá nebo doplní konání. Text důvodu může obsahovat čárky a závorky; parser kontroluje celou hodnotu. U již konkrétního `datum` se další týdny znovu nerozbalují. Neexistující nebo dvojznačný pražský čas nelze bez další informace bezpečně převést a import se odmítne.
 

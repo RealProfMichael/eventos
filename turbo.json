@@ -4,7 +4,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "env": ["VITE_USE_MOCKS", "VITE_LOCAL_LOGIN"]
     },
     "dev": {
       "dependsOn": ["^build"],

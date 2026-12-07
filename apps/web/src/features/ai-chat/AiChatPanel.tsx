@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { useAiChat } from './useAiChat';
 import { ChatToolResultView } from './ChatToolResult';
+import { DraftProposalCard } from './DraftProposalCard';
 
 /** Keyed by the authenticated owner: switching accounts cannot retain another user's transcript. */
 export function AiChatPanel({ onClose }: { onClose: () => void }) {
@@ -92,9 +93,9 @@ function ChatSession({ onClose }: { onClose: () => void }) {
       >
         {chat.messages.length === 0 && (
           <div className="rounded-lg bg-slate-100 p-3">
-            <p>Pomohu najít místnost a ověřit dostupnost. Rezervace zde nevytvářím.</p>
+            <p>Pomohu vyhledat akce, najít volný prostor a připravit rezervaci k potvrzení.</p>
             <p className="mt-2 text-slate-600">
-              Zkus třeba: „Jaké máme budovy?“ nebo uveď datum, čas a počet lidí.
+              Napište mi, co plánujete. Místnost, termín a počet lidí můžete upřesnit v další zprávě.
             </p>
           </div>
         )}
@@ -113,11 +114,7 @@ function ChatSession({ onClose }: { onClose: () => void }) {
             {message.tools.map((tool, i) => (
               <ChatToolResultView key={`${tool.name}/${i}`} tool={tool} />
             ))}
-            {message.hasAction && (
-              <p className="rounded bg-amber-50 p-2 text-amber-900">
-                Potvrzení navržené akce zatím není v tomto panelu dostupné.
-              </p>
-            )}
+            {message.action && <DraftProposalCard key={message.action.id} proposal={message.action} />}
             {message.error && (
               <p role="alert" className="break-words text-red-700">
                 {message.error}
@@ -147,6 +144,8 @@ function ChatSession({ onClose }: { onClose: () => void }) {
           Zpráva asistentovi
         </label>
         <textarea
+          autoComplete="off"
+          spellCheck={false}
           ref={input}
           id="ai-chat-message"
           rows={3}

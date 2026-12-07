@@ -1,6 +1,8 @@
 # Prezentace EventOS
 
-[Prezentace](eventos-business.pptx) má deset slidů pro první představení 4. 11. 2026. Stavový snímek vychází z [readiness podkladu](2026-11-04-readiness.md) a je aktualizovaný k 3. 11. podle přijatého masteru. Rozlišuje integrované čtecí AI cesty od nedokončených zápisů a dalších otevřených částí.
+Pro hlavní přednes 4. 11. 2026 použijte [business verzi v3](eventos-business-sales-v3.pptx) s jedenácti slidy. [Kratší v2](eventos-business-sales-v2.pptx) má osm slidů; [původní business podklad](EventOS-prezentace-4-11-2026.pptx) má deset slidů. Všechny obsahují poznámky pro řečníka.
+
+[Starší stavová prezentace](eventos-business.pptx) slouží pro porovnání, nikoli jako aktuální seznam přijatých PR. Její řádky o čekajícím #94 zachycují stav před večerním přijetím #78 a #94 dne 3. 11. Stejně je potřeba číst historický [readiness podklad](2026-11-04-readiness.md). Aktuální souhrn je níže.
 
 ## Alternativní business verze
 
@@ -26,6 +28,6 @@ Vedle řízené prohlížečové přejímky proběhlo 3. 11. také úspěšné �
 
 ## Stav a důkazy
 
-Stav masteru k 3. 11. 2026: #77, #79, #80, #85 a #86 jsou přijaté. #79 je lokální Gemini CLI přes MCP stdio; #85/#86 přidávají autentizovaný backend a webový SSE panel. Obě AI cesty jsou pouze čtecí a A-10 zůstává částečné. #94 není v masteru a čeká na review. FE-11 prošel lokální Chromium ukázkou; #96 zůstává draftem čtecího mezikroku FE-13, nikoli celým B-14. B-14 a potvrzený AI zápis jsou nedokončené. Přijetí prezentace samo nedokládá nácvik ani celé dokončení D-07. Před prezentací ověřte aktuální master a CI. Přínosy jsou měřitelné cíle, ne výsledky.
+Stav přijatý do masteru k večeru 3. 11. 2026: #77, #78, #79, #80, #85, #86, #94 a #98. #78 přidává admin synchronizaci, cron a evidenci běhů; automatika je výchozí vypnutá. #94 poskytuje skutečné API vytvoření a rušení rezervací nad API akcí. #79 je lokální Gemini CLI přes MCP stdio; #85/#86 přidávají autentizovaný backend a webový SSE panel. Obě AI cesty jsou pouze čtecí a A-10 zůstává částečné. FE-11 prošel dřívější lokální Chromium ukázkou, dosud ale nemá vlastní přijaté PR; #96 zůstává draftem čtecího mezikroku FE-13, nikoli celým B-14. B-14 a potvrzený AI zápis jsou nedokončené. Přijetí prezentace samo nedokládá nácvik ani celé dokončení D-07. Před prezentací ověřte aktuální master a CI. Číselná úspora času ani chybovosti zatím není změřená.
 
 Zdroje: [DEMO](../DEMO.md), [REQUIREMENTS](../REQUIREMENTS.md), [business popis](../01-business/README.md), [architektura MCP](../03-architecture/mcp.md), [důkaz živého běhu webového chatu – review #86 z 3. 11.](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771).

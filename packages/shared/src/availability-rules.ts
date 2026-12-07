@@ -6,6 +6,7 @@ import type {
 } from './schemas/availability';
 import type { Room, OccupancyItem, ScheduleCoverage } from './schemas/catalog';
 import { freeGaps, intervalsOverlap } from './time';
+import { parsePragueInput, toPragueInput } from './prague-time';
 
 export interface ScheduleMetadata {
   validFrom?: Date | null;
@@ -154,4 +155,28 @@ export function compareAvailability(a: AvailabilityResult, b: AvailabilityResult
     a.room.code.localeCompare(b.room.code) ||
     a.room.id.localeCompare(b.room.id)
   );
+}
+
+/** Offer the same local start over the next week, even across daylight-saving changes. */
+export function alternateReservationTimes(current: { startsAt: string; endsAt: string }, now = Date.now()) {
+  const start = Date.parse(current.startsAt);
+  const duration = Date.parse(current.endsAt) - start;
+  const local = toPragueInput(current.startsAt, true);
+  const day = new Date(`${local.slice(0, 10)}T12:00:00Z`);
+  const windows = [];
+  for (let offset = 1; offset <= 7; offset++) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    let nextStart: number;
+    try {
+      nextStart = Date.parse(parsePragueInput(`${day.toISOString().slice(0, 10)}${local.slice(10)}`));
+    } catch {
+      continue; // A nonexistent or ambiguous wall-clock time must never be proposed.
+    }
+    if (nextStart > now)
+      windows.push({
+        startsAt: new Date(nextStart).toISOString(),
+        endsAt: new Date(nextStart + duration).toISOString(),
+      });
+  }
+  return windows;
 }

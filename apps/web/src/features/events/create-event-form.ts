@@ -16,8 +16,8 @@ export type WizardValues = Omit<CreateEvent, 'registrationOpen'> & {
 
 export function wizardDefaults(selection?: RoomSelection): WizardValues {
   const window = defaultSearchWindow();
-  const from = selection ? toPragueInput(selection.startsAt, true) : window.from;
-  const to = selection ? toPragueInput(selection.endsAt, true) : window.to;
+  const from = selection ? toPragueInput(selection.startsAt) : window.from;
+  const to = selection ? toPragueInput(selection.endsAt) : window.to;
   return {
     title: '',
     description: '',

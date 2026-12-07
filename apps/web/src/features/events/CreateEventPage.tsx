@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   AvailabilityResponseSchema,
   AvailabilitySearchSchema,
   BuildingSchema,
   ConflictCheckResultSchema,
   CreateEventSchema,
+  EventDetailSchema,
   RoomSelectionSchema,
   RoomSchema,
   OccupancyResponseSchema,
@@ -22,29 +23,74 @@ import {
   type Reservation,
 } from '@eventos/shared';
 import { Button } from '@/components/ui/button';
+import { ErrorState, LoadingState } from '@/components/states';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api, tokenStorage } from '@/lib/api';
+import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { useAuth } from '@/lib/auth';
 import { CoverageNotice } from '@/features/search/CoverageNotice';
 import { OccupancyTimeline } from '@/features/search/OccupancyTimeline';
 import { wizardDefaults, wizardTime, type WizardValues } from './create-event-form';
 import { completeEvent, conflictDetails, UncertainEventError } from './create-event-submit';
+import { visibilityLabels } from './event-view';
 
 const steps = ['Detaily', 'Čas', 'Místnost', 'Souhrn'];
 
 export function CreateEventPage() {
   const { user, hasRole } = useAuth();
-  if (!user || !hasRole('ORGANIZER', 'SPACE_MANAGER'))
-    return <p role="alert">Pro vytvoření akce nemáte oprávnění.</p>;
+  const [parameters] = useSearchParams();
+  const draftId = parameters.get('draft');
+  const allowed = !!user && hasRole('ORGANIZER', 'SPACE_MANAGER');
+  const draft = useQuery({
+    queryKey: ['draft-for-reservation', user?.id, user?.role, draftId],
+    queryFn: async () => EventDetailSchema.parse(await api.get(`/events/${encodeURIComponent(draftId!)}`)),
+    enabled: allowed && !!draftId,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  if (!user || !allowed) return <p role="alert">Pro vytvoření akce nemáte oprávnění.</p>;
+  if (draftId) {
+    if (draft.isPending) return <LoadingState label="Načítám uložený koncept…" />;
+    if (draft.isError) return <ErrorState error={draft.error} onRetry={() => void draft.refetch()} />;
+    if (
+      draft.data.status !== 'DRAFT' ||
+      (user.role !== 'ADMIN' && draft.data.organizerId !== user.id) ||
+      draft.data.reservations.some((item) => item.status === 'PENDING' || item.status === 'CONFIRMED')
+    )
+      return (
+        <div className="space-y-2">
+          <p role="alert">Tímto průvodcem lze naplánovat pouze vlastní koncept bez aktivní rezervace.</p>
+          <Link className="text-brand-700 underline" to={`/events/${encodeURIComponent(draftId)}`}>
+            Otevřít detail akce
+          </Link>
+        </div>
+      );
+    return <CreateEventWizard key={`${user.id}:${user.role}:${draftId}`} existing={draft.data} />;
+  }
   return <CreateEventWizard key={`${user.id}:${user.role}`} />;
 }
 
-function CreateEventWizard() {
+function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
   const { state } = useLocation();
   const queryClient = useQueryClient();
+  const [selection] = useState(() => {
+    const parsed = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
+    return parsed.success ? parsed.data : undefined;
+  });
+  const [useSelection, setUseSelection] = useState(!!selection);
   const [defaults] = useState(() => {
-    const handoff = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
-    return wizardDefaults(handoff.success ? handoff.data : undefined);
+    const defaults = wizardDefaults(selection);
+    return existing
+      ? {
+          ...defaults,
+          title: existing.title,
+          description: existing.description ?? '',
+          visibility: existing.visibility,
+          expectedAttendees: existing.expectedAttendees,
+          capacityLimit: existing.capacityLimit ?? undefined,
+        }
+      : defaults;
   });
   const {
     register,
@@ -62,13 +108,13 @@ function CreateEventWizard() {
   const [check, setCheck] = useState<ConflictCheckResult | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
-  const [savedEvent, setSavedEvent] = useState<CatalogEvent | null>(null);
+  const [savedEvent, setSavedEvent] = useState<CatalogEvent | null>(existing ?? null);
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [reviewRoom, setReviewRoom] = useState<AvailabilityResult | null>(null);
   const [uncertainCreate, setUncertainCreate] = useState(false);
   const mounted = useRef(true),
     inFlight = useRef(false);
-  const savedRef = useRef<CatalogEvent | null>(null);
+  const savedRef = useRef<CatalogEvent | null>(existing ?? null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     mounted.current = true;
@@ -150,17 +196,20 @@ function CreateEventWizard() {
     }
   }
 
-  async function recheck(assertActive: () => void) {
+  async function recheck(
+    assertActive: () => void,
+    target = selected ? { room: selected.room.id, query: searchInput } : undefined,
+  ) {
     assertActive();
-    if (!selected || !eventInput || !searchInput) throw new Error('Vyberte dostupnou místnost.');
+    if (!target?.query) throw new Error('Vyberte dostupnou místnost.');
     setCheck(null);
     setProgress('Ověřuji aktuální konflikty…');
     const result = ConflictCheckResultSchema.parse(
       await api.post('/availability/check', {
-        roomId,
-        startsAt: searchInput.windowStart,
-        endsAt: searchInput.windowEnd,
-        expectedAttendees: Math.max(eventInput.expectedAttendees, eventInput.capacityLimit ?? 0),
+        roomId: target.room,
+        startsAt: target.query.windowStart,
+        endsAt: target.query.windowEnd,
+        expectedAttendees: target.query.minCapacity,
       }),
     );
     assertActive();
@@ -194,6 +243,33 @@ function CreateEventWizard() {
       }
       setEventInput(details.data);
       setCheck(null);
+      if (useSelection && selection) {
+        await run(async (assertActive) => {
+          setProgress('Ověřuji vybraný termín…');
+          if (Date.parse(selection.startsAt) <= Date.now())
+            throw new Error('Vybraný termín už začal. Zvolte jiný.');
+          const query = AvailabilitySearchSchema.parse({
+            windowStart: selection.startsAt,
+            windowEnd: selection.endsAt,
+            minCapacity: Math.max(details.data.expectedAttendees, details.data.capacityLimit ?? 0),
+          });
+          const path = `/rooms/${encodeURIComponent(selection.roomId)}`;
+          const [room, occupancy] = await Promise.all([
+            api.get(path).then((value) => RoomSchema.parse(value)),
+            api
+              .get(`${path}/occupancy`, { from: selection.startsAt, to: selection.endsAt })
+              .then((value) => OccupancyResponseSchema.parse(value)),
+          ]);
+          const result = await recheck(assertActive, { room: room.id, query });
+          const available = rankAvailability(room, occupancy.coverage, occupancy.items, query);
+          if (!result || !available)
+            throw new Error('Vybraný čas už nelze potvrdit. Zvolte jiný termín nebo místnost.');
+          setSearchInput(query);
+          setReviewRoom(available);
+          setStep(3);
+        });
+        return;
+      }
       setStep(1);
     } else if (step === 1) {
       try {
@@ -226,7 +302,11 @@ function CreateEventWizard() {
         if (uncertainCreate || !eventInput || !searchInput || !selected) return;
         const result = await completeEvent({
           details: eventInput,
-          selection: { roomId, startsAt: searchInput.windowStart, endsAt: searchInput.windowEnd },
+          selection: {
+            roomId: selected.room.id,
+            startsAt: searchInput.windowStart,
+            endsAt: searchInput.windowEnd,
+          },
           saved: savedRef.current,
           assertActive,
           recheck: () => recheck(assertActive),
@@ -276,8 +356,8 @@ function CreateEventWizard() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-12">
       <PageHeader
-        title="Nová akce"
-        description="Připravte koncept akce a rezervujte jednu místnost. Časy zadávejte v časovém pásmu Praha."
+        title={existing ? 'Naplánovat uložený koncept' : 'Nová akce'}
+        description="Připravte koncept akce a rezervujte místnost."
       />
       {import.meta.env.VITE_USE_MOCKS === 'true' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -323,6 +403,14 @@ function CreateEventWizard() {
             </h2>
             {step === 0 && (
               <div className="space-y-4">
+                {useSelection && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 p-3 text-sm">
+                    <span>Použije se termín a místnost z vyhledávání.</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setUseSelection(false)}>
+                      Změnit termín nebo místnost
+                    </Button>
+                  </div>
+                )}
                 <Field label="Název akce" id="event-title" error={errors.title?.message}>
                   <Input
                     id="event-title"
@@ -336,6 +424,8 @@ function CreateEventWizard() {
                   <textarea
                     id="event-description"
                     {...register('description')}
+                    autoComplete="off"
+                    spellCheck={false}
                     rows={4}
                     maxLength={5000}
                     className="w-full rounded-lg border border-slate-300 p-3 text-sm"
@@ -347,13 +437,16 @@ function CreateEventWizard() {
                     {...register('visibility')}
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   >
-                    <option value="PUBLIC">Veřejná pro přihlášené členy</option>
-                    <option value="INTERNAL">Interní</option>
+                    <option value="PUBLIC">{visibilityLabels.PUBLIC}</option>
+                    <option value="INTERNAL">{visibilityLabels.INTERNAL}</option>
                   </select>
                 </Field>
+                <p className="text-sm text-slate-500">
+                  Omezenou akci uvidí pořadatel, správce prostor, administrátor a její účastníci.
+                </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Počet účastníků"
+                    label="Očekávaný počet účastníků"
                     id="event-attendees"
                     error={errors.expectedAttendees?.message}
                   >
@@ -386,7 +479,8 @@ function CreateEventWizard() {
                   </Field>
                 </div>
                 <p className="text-sm text-slate-500">
-                  Bez limitu platí počet účastníků. Přihlašování zůstane při vytvoření konceptu zavřené.
+                  Očekávaný počet pomáhá vybrat místnost. Limit použijte, když chcete přijmout jiný počet
+                  přihlášek. Po jeho naplnění se další zájemci řadí na čekací listinu.
                 </p>
                 {savedEvent?.capacityLimit != null && (
                   <p className="text-sm text-slate-500">
@@ -401,14 +495,13 @@ function CreateEventWizard() {
                   <Input id="event-date" type="date" {...register('date')} />
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Od · Praha" id="event-from">
-                    <Input id="event-from" type="time" step="0.001" {...register('from')} />
+                  <Field label="Od" id="event-from">
+                    <Input id="event-from" type="time" {...register('from')} />
                   </Field>
-                  <Field label="Do · Praha" id="event-to" error={errors.to?.message}>
+                  <Field label="Do" id="event-to" error={errors.to?.message}>
                     <Input
                       id="event-to"
                       type="time"
-                      step="0.001"
                       {...register('to')}
                       aria-invalid={!!errors.to}
                       aria-describedby={errors.to ? 'event-to-error' : undefined}
@@ -434,9 +527,9 @@ function CreateEventWizard() {
                     className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   >
                     <option value="">Všechny budovy</option>
-                    {buildings.data?.map((item) => (
+                    {orderBuildings(buildings.data ?? []).map((item) => (
                       <option key={item.id} value={item.code}>
-                        {item.code} – {item.name}
+                        {buildingLabel(item)}
                       </option>
                     ))}
                   </select>
@@ -516,8 +609,8 @@ function CreateEventWizard() {
                   <dt className="text-slate-500">Popis</dt>
                   <dd className="whitespace-pre-wrap">{eventInput.description || 'Bez popisu'}</dd>
                   <dt className="text-slate-500">Viditelnost</dt>
-                  <dd>{eventInput.visibility === 'PUBLIC' ? 'Veřejná pro přihlášené členy' : 'Interní'}</dd>
-                  <dt className="text-slate-500">Termín · Praha</dt>
+                  <dd>{visibilityLabels[eventInput.visibility]}</dd>
+                  <dt className="text-slate-500">Termín</dt>
                   <dd>
                     {formatPrague(searchInput.windowStart)} až {formatPrague(searchInput.windowEnd)}
                   </dd>
@@ -542,6 +635,7 @@ function CreateEventWizard() {
                   items={selected.occupancy}
                   from={searchInput.windowStart}
                   to={searchInput.windowEnd}
+                  verified={selected.coverage.verified}
                 />
                 <p className="text-sm text-slate-600">
                   Vznikne koncept akce. Dostupnost se znovu ověří při rezervaci; tento souhrn místnost
@@ -587,7 +681,7 @@ function CreateEventWizard() {
               variant="outline"
               disabled={step === 0}
               onClick={() => {
-                setStep(step - 1);
+                setStep(useSelection && step === 3 ? 0 : step - 1);
                 setCheck(null);
                 setMessage(null);
               }}

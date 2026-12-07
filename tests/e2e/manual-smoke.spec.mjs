@@ -32,8 +32,8 @@ async function login(page, email = 'organizator@eventos.local') {
 }
 
 async function search(page, { from = '2026-11-19T18:00', to = '2026-11-19T21:00', capacity = '80' } = {}) {
-  await page.getByLabel('Začátek okna · Praha', { exact: true }).fill(from);
-  await page.getByLabel('Konec okna · Praha', { exact: true }).fill(to);
+  await page.getByLabel('Začátek okna', { exact: true }).fill(from);
+  await page.getByLabel('Konec okna', { exact: true }).fill(to);
   await page.getByLabel('Délka akce v minutách', { exact: true }).fill('180');
   await page.getByLabel('Počet účastníků', { exact: true }).fill(capacity);
   await expect(page.getByLabel('Budova', { exact: true }).locator('option[value="J"]')).toHaveCount(1);
@@ -48,6 +48,7 @@ async function search(page, { from = '2026-11-19T18:00', to = '2026-11-19T21:00'
 test('chybný login vrátí 401; správný obnoví původní stránku a přežije reload', async ({ page, request }) => {
   expect((await request.get('/api/rooms')).status()).toBe(401);
   await page.goto('/search');
+  await page.locator('input[type="email"]').fill('organizator@eventos.local');
   await page.locator('input[type="password"]').fill('incorrect-password');
   const failedLogin = page.waitForResponse((r) => r.url().endsWith('/api/auth/login'));
   await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click();
@@ -66,6 +67,8 @@ test('chybný login vrátí 401; správný obnoví původní stránku a přežij
 test('organizátor vyhledá ověřený FIXTURE termín a předá ho po skutečné kontrole konfliktů', async ({
   page,
 }) => {
+  // The fixture stays fixed while the wizard requires a future term.
+  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00.000Z'));
   await login(page);
   const result = await search(page);
   const room = result.items.find((item) => item.room.code === 'J1');
@@ -75,26 +78,33 @@ test('organizátor vyhledá ověřený FIXTURE termín a předá ho po skutečn�
   await expect(
     page.getByText('Dostupnost ověřena v uloženém testovacím rozvrhu', { exact: true }),
   ).toBeVisible();
-  const checkResponse = page.waitForResponse((r) => r.url().endsWith('/api/availability/check'));
-  await page.getByRole('button', { name: 'Vybrat a pokračovat', exact: true }).click();
-  const checked = await checkResponse;
-  expect(checked.status()).toBe(200);
-  expect(checked.request().postDataJSON()).toMatchObject({
+  const selection = {
     roomId: room.room.id,
     startsAt: '2026-11-19T17:00:00.000Z',
     endsAt: '2026-11-19T20:00:00.000Z',
     expectedAttendees: 80,
-  });
+  };
+  const waitForConflictCheck = () => page.waitForResponse((r) => r.url().endsWith('/api/availability/check'));
+  const searchCheck = waitForConflictCheck();
+  await page.getByRole('button', { name: 'Vybrat a pokračovat', exact: true }).click();
+  const checked = await searchCheck;
+  expect(checked.status()).toBe(200);
+  expect(checked.request().postDataJSON()).toMatchObject(selection);
   expect(await checked.json()).toMatchObject({ ok: true, conflicts: [] });
+
   await expect(page).toHaveURL(/\/events\/new$/);
-  await expect(page.getByRole('heading', { name: 'Vybraný termín', exact: true })).toBeVisible();
-  await expect(page.getByText(/80 účastníků/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Zobrazit vybranou místnost' })).toHaveAttribute(
-    'href',
-    `/rooms/${room.room.id}`,
-  );
-  // FE-11 is still a placeholder: this is a handoff, not a successful event/reservation write.
-  await expect(page.getByText(/Akce ani rezervace zatím nevznikla/)).toBeVisible();
+  await expect(page.getByLabel('Očekávaný počet účastníků', { exact: true })).toHaveValue('80');
+  await page.getByLabel('Název akce', { exact: true }).fill('Ověření předání termínu');
+  const wizardCheck = waitForConflictCheck();
+  await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
+  const confirmed = await wizardCheck;
+  expect(confirmed.status()).toBe(200);
+  expect(confirmed.request().postDataJSON()).toMatchObject(selection);
+  await expect(page.getByRole('heading', { name: 'Souhrn', exact: true })).toBeVisible();
+  await expect(page.getByText('19. 11. 2026 18:00 až 19. 11. 2026 21:00', { exact: true })).toBeVisible();
+  await expect(page.getByText('J / J1 · 150 míst', { exact: true })).toBeVisible();
+  await expect(page.getByText('80 / 80', { exact: true })).toBeVisible();
+  await expect(page.getByText('Kontrola konfliktů prošla.', { exact: true })).toBeVisible();
 });
 
 test('obsazený termín a neověřený rozvrh se nenabídnou jako volné', async ({ page }) => {
@@ -127,7 +137,7 @@ test('člen otevře veřejnou akci z kalendáře napojeného na skutečné API',
   await expect(calendarEntry).toBeVisible();
   await calendarEntry.click();
   await expect(page).toHaveURL(new RegExp(`/events/${event.eventId}$`));
-  await expect(page.getByRole('heading', { name: 'Detail akce', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: event.title, exact: true })).toBeVisible();
 });
 
 test('člen nesmí otevřít průvodce ani vytvořit akci přes skutečné API', async ({ page, request }) => {

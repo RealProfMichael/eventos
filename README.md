@@ -6,7 +6,9 @@ Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STA
 
 Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
 
-Tato větev B-13 / #94 přidává [skutečný zápis a rušení rezervací](docs/RESERVATIONS.md) nad přijatým API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
+Přijaté [rezervace B-13](docs/RESERVATIONS.md) z #94 umožňují skutečný zápis a rušení nad API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
+
+Tato větev FE-13 / #96 přidává [seznam a detail akcí a čtení vlastní účasti](docs/FE-13.md) nad skutečným API. Přihlašování a odhlašování čeká na B-14.
 
 [Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
 

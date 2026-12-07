@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { buildingLabel, facultyBuildings, orderBuildings } from '@/lib/buildings';
 import { cn } from '@/lib/utils';
 
 /** Select nemůže mít prázdnou hodnotu, "žádný filtr" proto značí tento zástupce. */
@@ -22,6 +23,7 @@ function FilterSelect({
   allLabel,
   disabled = false,
   hint,
+  optionLabel = (option) => option,
 }: {
   id: string;
   label: string;
@@ -32,6 +34,7 @@ function FilterSelect({
   /** Nabídka není k dispozici (např. nenačtený katalog), výběr je zakázaný. */
   disabled?: boolean;
   hint?: string;
+  optionLabel?: (value: string) => string;
 }) {
   // Už vybraná hodnota musí zůstat v nabídce, i když se katalog nenačetl.
   const shown = value && !options.includes(value) ? [value, ...options] : options;
@@ -48,7 +51,7 @@ function FilterSelect({
           <SelectItem value={ALL}>{allLabel}</SelectItem>
           {shown.map((o) => (
             <SelectItem key={o} value={o}>
-              {o}
+              {optionLabel(o)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -98,7 +101,9 @@ export function RoomsPage() {
   const catalogHint = allRooms.isError ? 'Nabídka není dostupná, přehled místností se nenačetl.' : undefined;
   const roomCountLabel = (code: string) =>
     catalogReady
-      ? `${countByBuilding.get(code) ?? 0} místností`
+      ? countByBuilding.has(code)
+        ? `Místnosti v nabídce: ${countByBuilding.get(code)}`
+        : 'Aktuálně bez místností v nabídce'
       : allRooms.isError
         ? 'počet nedostupný'
         : 'počet se načítá…';
@@ -140,14 +145,15 @@ export function RoomsPage() {
 
       {buildings.data && buildings.data.length > 0 && (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {buildings.data.map((b) => {
-            const active = buildingCode === b.code;
+          {facultyBuildings.map(({ code, label }) => {
+            const b = buildings.data.find((item) => item.code === code);
+            const active = buildingCode === code;
             return (
               <button
-                key={b.id}
+                key={code}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setBuildingCode(active ? '' : b.code)}
+                onClick={() => setBuildingCode(active ? '' : code)}
                 className={cn(
                   'flex items-start gap-3 rounded-xl border bg-white p-4 text-left shadow-sm hover:border-brand-300',
                   active ? 'border-brand-500 ring-2 ring-brand-100' : 'border-slate-200',
@@ -155,11 +161,12 @@ export function RoomsPage() {
               >
                 <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
                 <span className="min-w-0">
-                  <span className="block font-medium">
-                    {b.code} <span className="font-normal text-slate-500">{b.name}</span>
+                  <span className="block font-medium">{label}</span>
+                  <span className="block truncate text-sm text-slate-500">
+                    Budova {code}
+                    {b?.address ? ` · ${b.address}` : ''}
                   </span>
-                  {b.address && <span className="block truncate text-sm text-slate-500">{b.address}</span>}
-                  <span className="mt-1 block text-xs text-slate-500">{roomCountLabel(b.code)}</span>
+                  <span className="mt-1 block text-xs text-slate-500">{roomCountLabel(code)}</span>
                 </span>
               </button>
             );
@@ -173,8 +180,12 @@ export function RoomsPage() {
           label="Budova"
           value={buildingCode}
           onChange={setBuildingCode}
-          options={buildings.data?.map((b) => b.code) ?? []}
-          allLabel="Všechny"
+          options={orderBuildings(buildings.data ?? []).map(({ code }) => code)}
+          optionLabel={(code) => {
+            const building = buildings.data?.find((item) => item.code === code);
+            return building ? buildingLabel(building) : code;
+          }}
+          allLabel="Všechny dostupné"
         />
         <FilterSelect
           id="room-type"

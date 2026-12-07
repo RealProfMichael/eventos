@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../common/prisma/prisma.service';
 import type { AvailabilityService } from '../availability/availability.service';
 import { ReservationsService } from './reservations.service';
+import { AuditService } from '../audit/audit.service';
 
 const actor = { id: 'owner', name: 'Owner', email: 'owner@example.test', role: 'ORGANIZER' as const };
 function fixture(failAudit = false) {
@@ -21,11 +22,20 @@ function fixture(failAudit = false) {
     decidedAt: null,
     note: null,
   };
+  const pending = {
+    ...row,
+    status: 'PENDING',
+    note: 'Poznámka vlastníka',
+    event: { organizerId: actor.id, status: 'DRAFT' },
+  };
   const tx = {
+    notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     event: {
       findUnique: vi.fn().mockResolvedValue({
         id: 'event',
+        title: 'Test event',
+        registrations: [],
         organizerId: actor.id,
         status: 'DRAFT',
         expectedAttendees: 10,
@@ -33,7 +43,12 @@ function fixture(failAudit = false) {
         registrationOpen: false,
       }),
     },
-    reservation: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue(row) },
+    reservation: {
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn().mockResolvedValue(row),
+      findUnique: vi.fn().mockResolvedValue(pending),
+      update: vi.fn().mockImplementation(({ data }) => ({ ...pending, ...data })),
+    },
     registration: { count: vi.fn().mockResolvedValue(0) },
     room: { findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 'room', requiresApproval: false }) },
     auditLog: {
@@ -43,6 +58,7 @@ function fixture(failAudit = false) {
     },
   };
   const prisma = {
+    reservation: tx.reservation,
     $transaction: async (run: (value: typeof tx) => Promise<unknown>) => {
       const result = await run(tx);
       committed = true;
@@ -53,7 +69,7 @@ function fixture(failAudit = false) {
     check: vi.fn().mockResolvedValue({ ok: true, conflicts: [] }),
   } as unknown as AvailabilityService;
   const bus = new EventEmitter2();
-  const service = new ReservationsService(prisma, availability, bus);
+  const service = new ReservationsService(prisma, availability, bus, new AuditService(prisma));
   return {
     service,
     bus,
@@ -93,5 +109,24 @@ describe('reservation event commit boundary', () => {
     await expect(f.service.create(f.input, actor)).rejects.toThrow('audit unavailable');
     expect(f.committed()).toBe(false);
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('publishes a rejection after commit with status and without private text', async () => {
+    const f = fixture();
+    const listener = vi.fn((event) => ({ committed: f.committed(), event }));
+    f.bus.on('reservation.rejected', listener);
+    const manager = { ...actor, id: 'manager', role: 'SPACE_MANAGER' as const };
+    const result = await f.service.decide('reservation', 'rejected', { reason: 'Interní důvod' }, manager);
+    expect(result).toMatchObject({ status: 'REJECTED', note: null, decidedById: manager.id });
+    expect(listener).toHaveBeenCalledOnce();
+    const observation = listener.mock.results[0].value;
+    expect(observation).toMatchObject({
+      committed: true,
+      event: {
+        id: 'audit-id',
+        payload: { changes: { status: { before: 'PENDING', after: 'REJECTED' } } },
+      },
+    });
+    expect(JSON.stringify(observation)).not.toMatch(/Poznámka vlastníka|Interní důvod/);
   });
 });

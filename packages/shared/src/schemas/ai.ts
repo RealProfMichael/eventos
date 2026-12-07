@@ -1,13 +1,30 @@
 import { z } from 'zod';
 import { isoDateTime } from './common';
+import { RoomSelectionSchema } from './availability';
 import { CreateEventSchema, CreateReservationSchema, ChangeReservationSchema } from './events';
 
 export const NotifyAttendeesSchema = z.object({
   eventId: z.string().min(1),
   message: z.string().min(1).max(2000),
 });
+export const NotifyAttendeesResponseSchema = z.object({ recipientCount: z.number().int().nonnegative() });
+export const AiReservationTargetSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('existing'), eventId: z.string().min(1) }),
+  z.object({ type: z.literal('new'), event: CreateEventSchema }),
+]);
+export type AiReservationTarget = z.infer<typeof AiReservationTargetSchema>;
+export const AiReservationProposalSchema = z.object({
+  kind: z.literal('PLAN_RESERVATION'),
+  target: AiReservationTargetSchema,
+  slot: RoomSelectionSchema,
+  roomLabel: z.string(),
+  requiresApproval: z.boolean(),
+  eventLabel: z.string(),
+});
+export type AiReservationProposal = z.infer<typeof AiReservationProposalSchema>;
 export const AiOperationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }),
+  AiReservationProposalSchema,
   z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }),
   z.object({
     kind: z.literal('CHANGE_RESERVATION'),

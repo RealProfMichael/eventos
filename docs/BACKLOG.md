@@ -204,7 +204,7 @@ Fixture import a materializace všech 382 zdrojových položek jsou hotové. Imp
 
 ## WP-I-04
 
-**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · review
+**Plánovaná synchronizace (cron), ruční spuštění, SyncRun log** · int · S · done
 
 Fáze 1, uzávěrka 2026-10-28.
 
@@ -440,7 +440,7 @@ GET/POST/PATCH /events, publish, cancel a /me/dashboard. Koncept vidí vlastník
 
 ## WP-B-13
 
-**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · review
+**Rezervace – vytvoření a zrušení s kontrolou konfliktů** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
@@ -458,7 +458,7 @@ Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ov�
 
 ## WP-B-14
 
-**Přihlášky na akce (kapacita, čekací listina)** · be · M · planned
+**Přihlášky na akce (kapacita, čekací listina)** · be · M · done
 
 Fáze 2, uzávěrka 2026-11-04.
 
@@ -554,13 +554,13 @@ FullCalendar měsíc/týden, filtry budova/místnost/moje, klik → detail akce.
 
 ## WP-FE-13
 
-**Seznam a detail akce + přihlášení (UC4)** · fe · M · planned
+**Seznam a detail akce + přihlášení (UC4)** · fe · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.
+Seznam a detail nad přijatými B-12 a B-14: URL filtry, serverové stránkování, rezervace s pražskými časy, přihlášení a odhlášení, čekací listina a chybové stavy. Zápisy ověřené proti skutečnému API. Čeká na nezávislé review.
 
-**Rozsah:** `apps/web/src/features/events`.
+**Rozsah:** `apps/web/src/features/events/EventsPage.tsx`, `apps/web/src/features/events/EventDetailPage.tsx`, `apps/web/src/features/events/EventRegistration.tsx`, `apps/web/src/features/events/event-view.ts`, `docs/FE-13.md`.
 
 **Dokončit po:** [WP-FE-01](BACKLOG.md#wp-fe-01).
 
@@ -666,7 +666,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 ## WP-B-20
 
-**Schvalovací workflow rezervací (UC6)** · be · S · planned
+**Schvalovací workflow rezervací (UC6)** · be · S · review
 
 Fáze 3, uzávěrka 2026-11-25.
 
@@ -774,7 +774,7 @@ GET /users, PATCH /users/:id (role).
 
 ## WP-FE-20
 
-**Fronta schvalování (UC6)** · fe · M · planned
+**Fronta schvalování (UC6)** · fe · M · review
 
 Fáze 3, uzávěrka 2026-11-25.
 

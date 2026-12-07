@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { EventSchema } from '@eventos/shared';
 import { handlers } from '@/mocks/handlers';
 import { rooms, users } from '@/mocks/data';
 import { mockEvents } from '@/mocks/event-data';
@@ -46,11 +47,15 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function mount() {
+function mount(draftId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: '/events/new', state: { selection } }]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/events/new', search: draftId ? `?draft=${draftId}` : '', state: { selection } },
+        ]}
+      >
         <CreateEventPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -58,6 +63,7 @@ function mount() {
 }
 async function summary(capacityLimit?: number) {
   const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Změnit termín nebo místnost' }));
   await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
   if (capacityLimit !== undefined)
     await user.type(screen.getByLabelText('Limit přihlášek (volitelný)'), String(capacityLimit));
@@ -73,20 +79,47 @@ async function summary(capacityLimit?: number) {
 }
 
 describe('create event wizard through real HTTP mocks', () => {
-  it('revalidates a handed-off room even when it is outside the search result page', async () => {
-    server.use(
-      http.post('*/api/availability/search', () =>
-        HttpResponse.json({
-          items: [],
-          summary: { matchingRooms: 60, verifiedRooms: 60, unverifiedRooms: 0, availableRooms: 60 },
-        }),
-      ),
+  it('books a room for an existing draft without creating a duplicate event', async () => {
+    const draft = EventSchema.parse(
+      await api.post('/events', {
+        title: 'Koncept od asistenta',
+        expectedAttendees: 10,
+      }),
     );
+    mount(draft.id);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Změnit termín nebo místnost' }));
+    const name = (await screen.findByLabelText('Název akce')) as HTMLInputElement;
+    expect(name.value).toBe(draft.title);
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByRole('radio', { name: /J3/ });
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Pokračovat' }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByText('Kontrola konfliktů prošla.');
+    await user.click(screen.getByRole('button', { name: 'Dokončit rezervaci konceptu' }));
+    await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
+    expect(mockEvents).toHaveLength(1);
+    expect(reservations()[0].eventId).toBe(draft.id);
+  });
+  it('uses the exact handoff and goes directly to the summary without running another search', async () => {
+    const search = vi.fn(() => HttpResponse.json({}, { status: 500 }));
+    server.use(http.post('*/api/availability/search', search));
     mount();
-    const user = await summary();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
+    await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
+    await screen.findByRole('heading', { name: 'Souhrn' });
     await user.click(screen.getByRole('button', { name: 'Vytvořit akci a rezervaci' }));
     await screen.findByRole('heading', { name: 'Akce a rezervace jsou uložené' });
-    expect(reservations()[0].roomId).toBe(selection.roomId);
+    expect(search).not.toHaveBeenCalled();
+    expect(reservations()[0]).toMatchObject({
+      roomId: selection.roomId,
+      startsAt: selection.startsAt,
+      endsAt: selection.endsAt,
+    });
   });
   it('shows a search error and allows retry without losing the form', async () => {
     server.use(
@@ -98,6 +131,7 @@ describe('create event wizard through real HTTP mocks', () => {
     );
     mount();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Změnit termín nebo místnost' }));
     await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
@@ -108,6 +142,7 @@ describe('create event wizard through real HTTP mocks', () => {
   it('does not offer a room when schedule coverage is missing', async () => {
     mount();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Změnit termín nebo místnost' }));
     await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '2027-11-18' } });
@@ -164,15 +199,16 @@ describe('create event wizard through real HTTP mocks', () => {
   it('validates details and time, keeps values when going back and searches for the larger capacity limit', async () => {
     mount();
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Změnit termín nebo místnost' }));
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     await user.type(screen.getByLabelText('Název akce'), 'Workshop Gitu');
     await user.type(screen.getByLabelText('Limit přihlášek (volitelný)'), '50');
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
-    fireEvent.change(screen.getByLabelText('Do · Praha'), { target: { value: '17:00' } });
+    fireEvent.change(screen.getByLabelText('Do'), { target: { value: '17:00' } });
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     expect(await screen.findByText('Konec musí být po začátku ve stejném dni.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Do · Praha'), { target: { value: '19:00' } });
+    fireEvent.change(screen.getByLabelText('Do'), { target: { value: '19:00' } });
     await user.click(screen.getByRole('button', { name: 'Pokračovat' }));
     await screen.findByRole('radio', { name: /J3/ });
     expect(screen.queryByRole('radio', { name: /J8/ })).toBeNull();

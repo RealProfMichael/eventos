@@ -221,7 +221,7 @@
       "title": "Plánovaná synchronizace (cron), ruční spuštění, SyncRun log",
       "depends": ["I-02", "I-03"],
       "desc": "@Cron(STAG_SYNC_CRON), POST /admin/stag/sync, GET /admin/stag/runs, emit stag.sync.finished.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/src/modules/stag-sync/",
         "apps/api/src/common/prisma/prisma.service.ts",
@@ -447,7 +447,7 @@
       "title": "Rezervace – vytvoření a zrušení s kontrolou konfliktů",
       "depends": ["B-11", "B-12"],
       "desc": "Vytvoření/zrušení rezervace: objektové oprávnění, platný interval a ověřené pokrytí. Pod event:<id> + room:<id> zámky znovu načíst data a ověřit konflikty; PENDING i CONFIRMED blokují. DB vylučovací constraint chrání souběžné rezervace. Audit ve stejné transakci, událost po commitu. Mapovat závod na srozumitelnou 409.",
-      "state": "review",
+      "state": "done",
       "paths": [
         "apps/api/src/modules/reservations/",
         "apps/web/src/mocks/reservations.ts",
@@ -471,7 +471,7 @@
       "title": "Přihlášky na akce (kapacita, čekací listina)",
       "depends": ["B-12", "B-13"],
       "desc": "Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.",
-      "state": "planned",
+      "state": "done",
       "paths": ["apps/api/src/modules/registrations/"],
       "acceptance": [
         "Přihlásit/odhlásit publikovanou akci: kapacita a FIFO WAITLISTED pod event:<id> zámkem, jedinečnost (eventId,userId), opětovné přihlášení zrušené přihlášky. Posun čekací listiny a audit v téže transakci. Seznam účastníků jen vlastník/admin.",
@@ -553,9 +553,15 @@
       "size": "M",
       "title": "Seznam a detail akce + přihlášení (UC4)",
       "depends": ["FE-01"],
-      "desc": "EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.",
-      "state": "planned",
-      "paths": ["apps/web/src/features/events"],
+      "desc": "Seznam a detail nad přijatými B-12 a B-14: URL filtry, serverové stránkování, rezervace s pražskými časy, přihlášení a odhlášení, čekací listina a chybové stavy. Zápisy ověřené proti skutečnému API. Čeká na nezávislé review.",
+      "state": "review",
+      "paths": [
+        "apps/web/src/features/events/EventsPage.tsx",
+        "apps/web/src/features/events/EventDetailPage.tsx",
+        "apps/web/src/features/events/EventRegistration.tsx",
+        "apps/web/src/features/events/event-view.ts",
+        "docs/FE-13.md"
+      ],
       "acceptance": [
         "EventsPage + EventDetailPage, přihlásit/odhlásit, stav čekací listiny.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
@@ -652,7 +658,7 @@
       "title": "Schvalovací workflow rezervací (UC6)",
       "depends": ["B-13"],
       "desc": "approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/api/src/modules/reservations/"],
       "acceptance": [
         "approve/reject s důvodem, jen SPACE_MANAGER, emit reservation.approved/rejected.",
@@ -748,7 +754,7 @@
       "title": "Fronta schvalování (UC6)",
       "depends": ["B-20"],
       "desc": "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",
-      "state": "planned",
+      "state": "review",
       "paths": ["apps/web/src/features/approvals"],
       "acceptance": [
         "ApprovalsPage: seznam PENDING, detail konfliktů, schválit/zamítnout s důvodem.",

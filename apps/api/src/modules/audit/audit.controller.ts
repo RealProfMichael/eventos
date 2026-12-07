@@ -1,14 +1,18 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuditQuerySchema, type AuditQuery } from '@eventos/shared';
-import { notImplemented, ZodValidationPipe } from '../../common/zod';
+import { ZodValidationPipe } from '../../common/zod';
+import { CurrentUser, type AuthUser } from '../../common/auth/decorators';
+import { AuditService } from './audit.service';
 
 @ApiTags('audit')
 @ApiBearerAuth()
 @Controller('audit')
 export class AuditController {
+  constructor(private readonly audit: AuditService) {}
+
   @Get()
-  list(@Query(new ZodValidationPipe(AuditQuerySchema)) _q: AuditQuery) {
-    return notImplemented('WP-B-24');
+  list(@Query(new ZodValidationPipe(AuditQuerySchema)) query: AuditQuery, @CurrentUser() actor: AuthUser) {
+    return this.audit.list(query, actor);
   }
 }

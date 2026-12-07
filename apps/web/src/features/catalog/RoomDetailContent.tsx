@@ -17,10 +17,11 @@ import { CoverageNotice } from '../search/CoverageNotice';
 import { OccupancyTimeline } from '../search/OccupancyTimeline';
 import { addCalendarDays, defaultSearchWindow, weekOf, weekRange } from '../search/search-time';
 import { useRoomSelection } from '../search/useRoomSelection';
+import { RoomBlocks } from './RoomBlocks';
 
 export function RoomDetailContent() {
   const { id = '' } = useParams();
-  const { hasRole } = useAuth();
+  const { hasRole, user } = useAuth();
   const [initial] = useState(defaultSearchWindow);
   const [week, setWeek] = useState(() => weekOf(initial.from.slice(0, 10)));
   const [bookingDate, setBookingDate] = useState(initial.from.slice(0, 10));
@@ -118,9 +119,30 @@ export function RoomDetailContent() {
             </Button>
           </div>
         </div>
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium">
+            Přejít na týden podle data
+            <Input
+              type="date"
+              value={week}
+              onChange={(event) => {
+                const date = event.currentTarget.value;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(date)) changeWeek(weekOf(date));
+              }}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={occupancy.isFetching}
+            onClick={() => void occupancy.refetch()}
+          >
+            Obnovit přehled obsazenosti
+          </Button>
+        </div>
         <p className="mb-3 text-sm text-slate-600">
           {formatPrague(range.from, { dateStyle: 'long' })} až{' '}
-          {formatPrague(new Date(Date.parse(range.to) - 1), { dateStyle: 'long' })} · čas Praha
+          {formatPrague(new Date(Date.parse(range.to) - 1), { dateStyle: 'long' })}
         </p>
         {occupancy.isPending && <p role="status">Načítám obsazenost…</p>}
         {occupancy.error && (
@@ -149,7 +171,12 @@ export function RoomDetailContent() {
                     <h3 className="mb-2 text-sm font-semibold">
                       {formatPrague(dayFrom, { weekday: 'long', day: 'numeric', month: 'numeric' })}
                     </h3>
-                    <OccupancyTimeline items={items} from={dayFrom} to={dayTo} />
+                    <OccupancyTimeline
+                      items={items}
+                      from={dayFrom}
+                      to={dayTo}
+                      verified={occupancy.data.coverage.verified}
+                    />
                   </div>
                 );
               })}
@@ -157,6 +184,9 @@ export function RoomDetailContent() {
           </>
         )}
       </Card>
+      {user && hasRole('SPACE_MANAGER') && (
+        <RoomBlocks key={`${user.id}:${user.role}:${details.id}`} room={details} date={bookingDate} />
+      )}
       {hasRole('ORGANIZER', 'SPACE_MANAGER') && (
         <Card>
           <h2 className="text-lg font-semibold">Vybrat termín pro akci</h2>
@@ -167,7 +197,7 @@ export function RoomDetailContent() {
           <form key={bookingDate} onSubmit={reserve} className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="reserve-from" className="mb-1 block text-sm font-medium">
-                Začátek · Praha
+                Začátek
               </label>
               <Input
                 id="reserve-from"
@@ -180,7 +210,7 @@ export function RoomDetailContent() {
             </div>
             <div>
               <label htmlFor="reserve-to" className="mb-1 block text-sm font-medium">
-                Konec · Praha
+                Konec
               </label>
               <Input
                 id="reserve-to"

@@ -53,10 +53,12 @@ describe('AI conversation isolation', () => {
     expect(() => createAiRuntime({ AI_PROVIDER: 'unknown' })).toThrow('Neplatná konfigurace');
   });
 
-  it('limits idle conversations per owner without exhausting other users', () => {
+  it('replaces the oldest idle conversation of the same owner without refusing a new chat', () => {
     const store = new AiConversations();
+    const first = store.acquire('A', undefined, 4);
+    first.release();
     for (let n = 0; n < 10; n++) store.acquire('A', undefined, 4).release();
-    expect(() => store.acquire('A', undefined, 4)).toThrow('Kapacita');
+    expect(() => store.acquire('A', first.conversationId, 4)).toThrow('Konverzace není dostupná');
     expect(store.acquire('B', undefined, 4).history).toEqual([]);
   });
 });

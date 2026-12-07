@@ -46,28 +46,21 @@ try {
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  const building = await prisma.building.create({
+  const building = await prisma.building.findUniqueOrThrow({ where: { code: 'J' } });
+  const room = await prisma.room.create({
     data: {
-      code: `FE11-${id}`,
-      name: 'FE-11 browser test',
+      buildingId: building.id,
+      code: `WIZARD-${id}`,
+      type: 'Učebna',
       source: 'LOCAL',
-      rooms: {
-        create: {
-          code: 'WIZARD',
-          type: 'Učebna',
-          source: 'LOCAL',
-          capacity: 30,
-          requiresApproval: false,
-          scheduleSource: 'FIXTURE',
-          scheduleSyncedAt: new Date(),
-          scheduleCoveredFrom: startsAt,
-          scheduleCoveredTo: endsAt,
-        },
-      },
+      capacity: 30,
+      requiresApproval: false,
+      scheduleSource: 'FIXTURE',
+      scheduleSyncedAt: new Date(),
+      scheduleCoveredFrom: startsAt,
+      scheduleCoveredTo: endsAt,
     },
-    include: { rooms: true },
   });
-  const [room] = building.rooms;
   await mkdir(artifacts, { recursive: true });
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 950 } });
@@ -75,23 +68,23 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await login(page, 'organizator@eventos.local');
-  const token = await page.evaluate(() => globalThis.localStorage.getItem('eventos.token'));
+  const token = await page.evaluate(() => globalThis.sessionStorage.getItem('eventos.token'));
   const headers = { Authorization: `Bearer ${token}` };
-  const buildings = await page.request.get(`${base}/api/buildings`, { headers });
-  assert.equal(buildings.status(), 200);
-  assert(
-    (await buildings.json()).some((item) => item.id === building.id),
+  const fixture = await page.request.get(`${base}/api/rooms/${room.id}`, { headers });
+  assert.equal(
+    fixture.status(),
+    200,
     'The API must use the isolated TEST_DATABASE_URL containing this run’s fixture.',
   );
   await page.goto(`${base}/events/new`);
   await page.getByLabel('Název akce', { exact: true }).fill(title);
   await page.getByLabel('Popis', { exact: true }).fill('Ověření průvodce proti skutečnému API.');
-  await page.getByLabel('Počet účastníků', { exact: true }).fill('10');
+  await page.getByLabel('Očekávaný počet účastníků', { exact: true }).fill('10');
   await page.getByLabel('Limit přihlášek (volitelný)', { exact: true }).fill('12');
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
   await page.getByLabel('Datum', { exact: true }).fill(startsAt.toISOString().slice(0, 10));
-  await page.getByLabel('Od · Praha', { exact: true }).fill(localTime.format(startsAt));
-  await page.getByLabel('Do · Praha', { exact: true }).fill(localTime.format(endsAt));
+  await page.getByLabel('Od', { exact: true }).fill(localTime.format(startsAt));
+  await page.getByLabel('Do', { exact: true }).fill(localTime.format(endsAt));
   await page.getByRole('button', { name: 'Pokračovat', exact: true }).click();
   await page.getByLabel('Budova', { exact: true }).selectOption(building.code);
   await page.locator(`input[type="radio"][value="${room.id}"]`).check();
@@ -158,7 +151,7 @@ try {
   await memberPage.goto(`${base}/events/new`);
   await memberPage.getByRole('heading', { name: 'Přístup není povolen' }).waitFor();
   assert.equal(await memberPage.getByRole('button', { name: 'Vytvořit akci a rezervaci' }).count(), 0);
-  const memberToken = await memberPage.evaluate(() => globalThis.localStorage.getItem('eventos.token'));
+  const memberToken = await memberPage.evaluate(() => globalThis.sessionStorage.getItem('eventos.token'));
   const denied = await memberPage.request.post(`${base}/api/events`, {
     headers: { Authorization: `Bearer ${memberToken}` },
     data: CreateEventSchema.parse({ title: 'Zakázaný zápis', expectedAttendees: 10 }),

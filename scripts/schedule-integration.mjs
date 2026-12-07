@@ -79,6 +79,10 @@ export async function verifySchedules({ prisma, request, token, organizer, requi
         where: { roomId: room.id },
         orderBy: { startsAt: 'asc' },
       }),
+      coverage: await prisma.roomScheduleCoverage.findMany({
+        where: { roomId: room.id },
+        orderBy: { coveredFrom: 'asc' },
+      }),
     });
     const check = async (startsAt, endsAt) => {
       const response = await request('/availability/check', {
@@ -205,7 +209,7 @@ export async function verifySchedules({ prisma, request, token, organizer, requi
     assert.equal(await prisma.scheduleSlot.count({ where: { roomId: room.id } }), 1);
     assert.equal(await prisma.scheduleOccurrence.count({ where: { roomId: room.id } }), 1);
 
-    // A newer empty response must delete disappeared actions, with coverage only for its exact window.
+    // An empty refresh preserves both coverage and occupancy outside its checked interval.
     rows = [];
     const empty = await importer.sync({
       ...input,
@@ -214,14 +218,27 @@ export async function verifySchedules({ prisma, request, token, organizer, requi
     });
     assert.equal(empty.slots, 0);
     assert.equal(empty.occurrences, 0);
-    assert.equal(await prisma.scheduleSlot.count({ where: { roomId: room.id } }), 0);
-    assert.equal(await prisma.scheduleOccurrence.count({ where: { roomId: room.id } }), 0);
+    assert.equal(await prisma.scheduleSlot.count({ where: { roomId: room.id } }), 1);
+    assert.equal(await prisma.scheduleOccurrence.count({ where: { roomId: room.id } }), 1);
     assert.equal((await check('2026-12-22T09:00:00Z', '2026-12-22T10:00:00Z')).ok, true);
+    const preserved = await check('2026-12-21T08:00:00Z', '2026-12-21T09:00:00Z');
+    assert.deepEqual(
+      preserved.conflicts.map((item) => item.kind),
+      ['SCHEDULE'],
+    );
+    await importer.sync({
+      ...input,
+      from: new Date('2027-01-02T23:00:00Z'),
+      to: new Date('2027-01-09T23:00:00Z'),
+    });
+    assert.equal((await check('2027-01-03T09:00:00Z', '2027-01-03T10:00:00Z')).ok, true);
     assert(
-      (await check('2026-12-21T08:00:00Z', '2026-12-21T09:00:00Z')).conflicts.some(
+      (await check('2026-12-29T09:00:00Z', '2026-12-29T10:00:00Z')).conflicts.some(
         (item) => item.kind === 'UNVERIFIED_SCHEDULE',
       ),
     );
+    await importer.sync({ ...input, from: to, to: new Date('2027-01-02T23:00:00Z') });
+    assert.equal((await check('2027-01-02T22:00:00Z', '2027-01-03T00:00:00Z')).ok, true);
     assert(
       (await check('2026-12-22T12:00:00Z', '2026-12-22T13:00:00Z')).conflicts.some(
         (item) => item.kind === 'RESERVATION',
@@ -237,17 +254,20 @@ export async function verifySchedules({ prisma, request, token, organizer, requi
       event.reservations[0],
     );
     assert.deepEqual(await prisma.roomBlock.findUnique({ where: { id: block.id } }), block);
-    await prisma.room.update({
-      where: { id: room.id },
-      data: { scheduleSyncedAt: new Date(Date.now() - 25 * 3_600_000) },
+    await prisma.roomScheduleCoverage.updateMany({
+      where: { roomId: room.id, coveredFrom: { lt: to } },
+      data: { fetchedAt: new Date(Date.now() - 25 * 3_600_000) },
     });
     assert(
       (await check('2026-12-22T09:00:00Z', '2026-12-22T10:00:00Z')).conflicts.some(
         (item) => item.kind === 'UNVERIFIED_SCHEDULE',
       ),
     );
+    assert.equal((await check('2027-01-03T09:00:00Z', '2027-01-03T10:00:00Z')).ok, true);
+    await importer.sync(input);
+    assert.equal(await prisma.scheduleOccurrence.count({ where: { roomId: room.id } }), 0);
     console.log(
-      'Rozvrhy I-03 OK: HTTP→DB→API, B a předchozí rok, prázdné pokrytí, opakování, souběh, rollback, změna katalogu, aliasy, čerstvost a zachování rezervací/blokací.',
+      'Rozvrhy I-03 OK: HTTP→DB→API, B a předchozí rok, navazující i oddělená pokrytí, čerstvost po intervalech, souběh, rollback a zachování rezervací/blokací.',
     );
   } finally {
     if (guard) {

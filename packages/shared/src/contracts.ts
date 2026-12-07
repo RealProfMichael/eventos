@@ -3,6 +3,13 @@ import { EventQuerySchema, ReservationQuerySchema, RoomBlockSchema } from './sch
 import { ApiErrorSchema, paginated } from './schemas/common';
 import {
   ChangePasswordSchema,
+  AdminUserSchema,
+  AdminCreateUserSchema,
+  AdminResetPasswordSchema,
+  AdminUpdateUserStatusSchema,
+  AdminUpdateUserEmailSchema,
+  PasswordResetRequestSchema,
+  PasswordResetSchema,
   LoginRequestSchema,
   LoginResponseSchema,
   RegisterRequestSchema,
@@ -24,6 +31,8 @@ import {
 } from './schemas/availability';
 import {
   EventSchema,
+  EventImageSchema,
+  EventImagePositionSchema,
   ReservationSchema,
   RegistrationSchema,
   CalendarItemSchema,
@@ -33,9 +42,15 @@ import {
   CreateReservationSchema,
   ChangeReservationSchema,
   DecideReservationSchema,
+  ReservationApprovalItemSchema,
   CreateRoomBlockSchema,
 } from './schemas/events';
-import { NotificationSchema, AuditLogSchema, AuditQuerySchema } from './schemas/system';
+import {
+  NotificationSchema,
+  NotificationsReadAllResponseSchema,
+  AuditLogSchema,
+  AuditQuerySchema,
+} from './schemas/system';
 import {
   StagSyncRequestSchema,
   StagSyncAcceptedSchema,
@@ -47,6 +62,7 @@ import {
   AiChatRequestSchema,
   AiStreamEventSchema,
   NotifyAttendeesSchema,
+  NotifyAttendeesResponseSchema,
 } from './schemas/ai';
 
 export const EventDetailSchema = EventSchema.extend({
@@ -62,6 +78,12 @@ export const ReservationAlternativeSchema = z.object({
   endsAt: z.string().datetime(),
   reasons: z.array(z.string()),
 });
+export type ReservationAlternative = z.infer<typeof ReservationAlternativeSchema>;
+export const CreateRoomBlockResultSchema = z.object({
+  id: z.string(),
+  affectedReservationIds: z.array(z.string()),
+});
+export const RoomBlockQuerySchema = z.object({ roomId: z.string().min(1).optional() });
 export const DashboardSchema = z.object({
   events: z.array(EventSchema),
   reservations: z.array(ReservationSchema),
@@ -97,6 +119,20 @@ export const ApiContracts: readonly Contract[] = [
     request: ChangePasswordSchema,
     response: UserSchema,
   },
+  {
+    method: 'post',
+    path: '/auth/password/forgot',
+    status: 202,
+    request: PasswordResetRequestSchema,
+    response: z.object({ ok: z.literal(true) }),
+  },
+  {
+    method: 'post',
+    path: '/auth/password/reset',
+    status: 200,
+    request: PasswordResetSchema,
+    response: z.object({ ok: z.literal(true) }),
+  },
   { method: 'get', path: '/buildings', response: z.array(BuildingSchema) },
   { method: 'get', path: '/rooms', query: RoomQuerySchema, response: z.array(RoomSchema) },
   { method: 'get', path: '/rooms/{id}', response: RoomSchema },
@@ -128,6 +164,10 @@ export const ApiContracts: readonly Contract[] = [
   },
   { method: 'get', path: '/events/{id}', response: EventDetailSchema },
   { method: 'post', path: '/events', request: CreateEventSchema, response: EventSchema },
+  { method: 'get', path: '/events/{id}/image', response: EventImageSchema },
+  { method: 'post', path: '/events/{id}/image', response: EventSchema },
+  { method: 'patch', path: '/events/{id}/image', request: EventImagePositionSchema, response: EventSchema },
+  { method: 'delete', path: '/events/{id}/image', response: EventSchema },
   {
     method: 'patch',
     path: '/events/{id}',
@@ -158,36 +198,47 @@ export const ApiContracts: readonly Contract[] = [
     path: '/reservations/{id}',
     request: ChangeReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-21',
+    status: 200,
   },
   { method: 'post', path: '/reservations/{id}/cancel', response: ReservationSchema, status: 201 },
+  {
+    method: 'get',
+    path: '/reservations/approval-queue',
+    response: z.array(ReservationApprovalItemSchema),
+    status: 200,
+  },
   ...['approve', 'reject'].map((action) => ({
     method: 'post' as const,
     path: `/reservations/{id}/${action}`,
     request: DecideReservationSchema,
     response: ReservationSchema,
-    workPackage: 'B-20',
+    status: 201,
   })),
   {
     method: 'get',
     path: '/reservations/{id}/alternatives',
     response: z.array(ReservationAlternativeSchema),
-    workPackage: 'B-21',
+    status: 200,
   },
   {
     method: 'post',
     path: '/room-blocks',
     request: CreateRoomBlockSchema,
-    response: z.object({ id: z.string(), affectedReservationIds: z.array(z.string()) }),
-    workPackage: 'B-22',
+    response: CreateRoomBlockResultSchema,
+    status: 201,
   },
-  { method: 'get', path: '/room-blocks', response: z.array(RoomBlockSchema), workPackage: 'B-22' },
+  {
+    method: 'get',
+    path: '/room-blocks',
+    query: RoomBlockQuerySchema,
+    response: z.array(RoomBlockSchema),
+    status: 200,
+  },
   {
     method: 'delete',
     path: '/room-blocks/{id}',
     status: 200,
     response: z.object({ deleted: z.literal(true) }),
-    workPackage: 'B-22',
   },
   {
     method: 'get',
@@ -212,21 +263,40 @@ export const ApiContracts: readonly Contract[] = [
     response: z.array(CalendarItemSchema),
     workPackage: 'B-15',
   },
-  { method: 'get', path: '/notifications', response: z.array(NotificationSchema), workPackage: 'B-23' },
-  { method: 'post', path: '/notifications/{id}/read', response: NotificationSchema, workPackage: 'B-23' },
+  { method: 'get', path: '/notifications', response: z.array(NotificationSchema) },
+  { method: 'post', path: '/notifications/{id}/read', response: NotificationSchema },
   {
     method: 'post',
     path: '/notifications/read-all',
-    response: z.object({ updatedCount: z.number().int() }),
-    workPackage: 'B-23',
+    response: NotificationsReadAllResponseSchema,
   },
-  { method: 'get', path: '/users', response: z.array(UserSchema), workPackage: 'B-25' },
+  { method: 'get', path: '/users', response: z.array(AdminUserSchema), status: 200 },
+  { method: 'post', path: '/users', request: AdminCreateUserSchema, response: AdminUserSchema },
+  {
+    method: 'patch',
+    path: '/users/{id}/email',
+    request: AdminUpdateUserEmailSchema,
+    response: AdminUserSchema,
+  },
+  { method: 'delete', path: '/users/{id}', response: z.object({ removed: z.literal(true) }) },
+  {
+    method: 'patch',
+    path: '/users/{id}/status',
+    request: AdminUpdateUserStatusSchema,
+    response: AdminUserSchema,
+  },
+  {
+    method: 'patch',
+    path: '/users/{id}/password',
+    request: AdminResetPasswordSchema,
+    response: AdminUserSchema,
+  },
   {
     method: 'patch',
     path: '/users/{id}',
     request: UpdateUserRoleSchema,
-    response: UserSchema,
-    workPackage: 'B-25',
+    response: AdminUserSchema,
+    status: 200,
   },
   {
     method: 'post',
@@ -246,7 +316,7 @@ export const ApiContracts: readonly Contract[] = [
     path: '/audit',
     query: AuditQuerySchema,
     response: z.array(AuditLogSchema),
-    workPackage: 'B-24',
+    status: 200,
   },
   {
     method: 'post',
@@ -256,14 +326,13 @@ export const ApiContracts: readonly Contract[] = [
     streaming: true,
     status: 200,
   },
-  { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, workPackage: 'A-21' },
-  { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, workPackage: 'A-21' },
+  { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, status: 200 },
+  { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, status: 200 },
   {
     method: 'post',
     path: '/events/{id}/notify',
     request: NotifyAttendeesSchema.omit({ eventId: true }),
-    response: z.object({ recipientCount: z.number().int() }),
-    workPackage: 'B-23',
+    response: NotifyAttendeesResponseSchema,
   },
   { method: 'get', path: '/me/dashboard', response: DashboardSchema },
 ];

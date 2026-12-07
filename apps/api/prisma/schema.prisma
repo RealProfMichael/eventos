@@ -74,6 +74,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  disabledAt            DateTime?
+  removedAt             DateTime?
+  sessionVersion        Int       @default(0)
+  passwordResetHash     String?   @unique
+  passwordResetExpiresAt DateTime?
+
   organizedEvents       Event[]        @relation("EventOrganizer")
   requestedReservations Reservation[]  @relation("ReservationRequester")
   decidedReservations   Reservation[]  @relation("ReservationDecider")
@@ -126,11 +132,24 @@ model Room {
   building     Building             @relation(fields: [buildingId], references: [id])
   slots        ScheduleSlot[]
   occurrences  ScheduleOccurrence[]
+  liveCoverage RoomScheduleCoverage[]
   reservations Reservation[]
   blocks       RoomBlock[]
 
   @@unique([buildingId, code])
   @@index([capacity])
+}
+
+/// Successful public STAG reads, each with its own scope and freshness.
+model RoomScheduleCoverage {
+  roomId      String
+  coveredFrom DateTime
+  coveredTo   DateTime
+  fetchedAt   DateTime
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, coveredFrom, coveredTo])
 }
 
 /// Zdrojová položka STAG. R používá roakIdno; J/Z/G používají referencedIdno + konkrétní datum.
@@ -139,7 +158,7 @@ model ScheduleSlot {
   sourceKey   String     @unique // kind:externalId:building:room:date/time
   stagId      Int? // roakIdno je u rezervací, zkoušek a blokací null
   referencedId Int?
-  sourceKind String // druhAkce R/J/Z/G
+  sourceKind String // druhAkce R/J/Z/G/B/K
   roomId      String
   title       String
   subjectCode String?
@@ -211,8 +230,18 @@ model Event {
   organizer     User           @relation("EventOrganizer", fields: [organizerId], references: [id])
   reservations  Reservation[]
   registrations Registration[]
+  image         EventImage?
 
   @@index([status])
+}
+
+model EventImage {
+  eventId     String @id
+  contentType String
+  content     Bytes
+  positionX   Int @default(50)
+  positionY   Int @default(50)
+  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
 model Reservation {
@@ -264,11 +293,28 @@ model Notification {
   link        String?
   readAt      DateTime?
   emailSentAt DateTime?
+  dedupeKey   String?
+  emailAttempts Int @default(0)
+  nextEmailAttemptAt DateTime @default(now())
+  emailClaimUntil DateTime?
+  emailClaimToken String?
+  lastEmailError String?
   createdAt   DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@unique([userId, dedupeKey])
+  @@index([emailSentAt, nextEmailAttemptAt])
+}
+
+model NotificationRequest {
+  sourceKey String @id
+  eventId String
+  actorId String
+  message String
+  recipientCount Int
+  createdAt DateTime @default(now())
 }
 
 model AuditLog {

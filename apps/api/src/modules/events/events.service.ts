@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import {
   DomainEvents,
+  type DomainEvent,
   type ActorContext,
   type CalendarItem,
   type CalendarQuery,
@@ -18,6 +19,9 @@ import {
   type DomainEventPayloads,
   type Event,
   type EventDetail,
+  type EventImageType,
+  type EventImagePosition,
+  DEFAULT_IMAGE_POSITION,
   type EventQuery,
   type Registration,
   type Reservation,
@@ -27,16 +31,25 @@ import { randomUUID } from 'node:crypto';
 import { canManageEvent, canOrganize, canReadEvent } from '../../common/auth/policies';
 import type { AuthUser } from '../../common/auth/decorators';
 import { lockResources, withResourceLocks } from '../../common/prisma/resource-locks';
+import { campusBuildingScope } from '../../common/campus-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, type AuditActor } from '../audit/audit.service';
 import { AvailabilityService } from '../availability/availability.service';
+import { persistDomainNotifications } from '../notifications/notification-writer';
+
+const eventPresentation = {
+  organizer: { select: { name: true } },
+  image: { select: { eventId: true } },
+} satisfies Prisma.EventInclude;
 
 const eventInclude = {
+  ...eventPresentation,
   reservations: true,
   registrations: true,
 } satisfies Prisma.EventInclude;
 
-type LoadedEvent = EventRow & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
+type PresentedEvent = EventRow & Partial<Prisma.EventGetPayload<{ include: typeof eventPresentation }>>;
+type LoadedEvent = PresentedEvent & { reservations: ReservationRow[]; registrations: RegistrationRow[] };
 
 type PendingDomainEvent = {
   [Name in DomainEventName]: { name: Name; payload: DomainEventPayloads[Name] };
@@ -92,6 +105,7 @@ export class EventsService {
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
+        include: eventPresentation,
       }),
       this.prisma.event.count({ where }),
     ]);
@@ -99,23 +113,49 @@ export class EventsService {
   }
 
   /** Reservations overlapping [from, to) of events the user may read; same visibility and `mine` rules as list(). */
-  async calendar(query: CalendarQuery, user: AuthUser): Promise<CalendarItem[]> {
+  async calendar(query: CalendarQuery, user: AuthUser, forAssistant = false): Promise<CalendarItem[]> {
+    const campus = forAssistant ? campusBuildingScope() : undefined;
     const rows = await this.prisma.reservation.findMany({
       where: {
-        status: { in: ['PENDING', 'CONFIRMED'] },
+        // A cancelled event keeps its (cancelled) reservations visible to whoever may still read it (UC3 6b).
+        OR: [
+          { status: { in: ['PENDING', 'CONFIRMED'] } },
+          { status: 'CANCELLED', event: { status: 'CANCELLED' } },
+        ],
         startsAt: { lt: new Date(query.to) },
         endsAt: { gt: new Date(query.from) },
         roomId: query.roomId,
-        room: query.buildingId ? { buildingId: query.buildingId } : undefined,
-        event: { AND: [eventVisibilityWhere(user), query.mine ? { organizerId: user.id } : {}] },
+        room:
+          query.buildingId || campus
+            ? {
+                buildingId: query.buildingId,
+                ...(campus ? { building: { code: { in: campus } } } : {}),
+              }
+            : undefined,
+        event: {
+          AND: [
+            eventVisibilityWhere(user),
+            query.mine ? { organizerId: user.id } : {},
+            forAssistant && !query.mine
+              ? { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'COMPLETED'] } }
+              : {},
+          ],
+        },
       },
-      include: { event: { select: { title: true } }, room: { select: { code: true } } },
+      include: {
+        event: { select: { title: true, visibility: true, status: true } },
+        room: { select: { code: true } },
+      },
+      take: forAssistant ? 31 : undefined,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map((r) => ({
       id: r.id,
       eventId: r.eventId,
-      title: r.event.title,
+      title:
+        forAssistant && (r.event.visibility !== 'PUBLIC' || r.event.status === 'DRAFT')
+          ? 'Vlastní neveřejná akce'
+          : r.event.title,
       roomCode: r.room.code,
       startsAt: r.startsAt.toISOString(),
       endsAt: r.endsAt.toISOString(),
@@ -128,32 +168,115 @@ export class EventsService {
     return toEventDetail(event, user);
   }
 
-  async create(input: CreateEvent, user: AuthUser): Promise<Event> {
-    if (!canOrganize(user)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
-    return this.prisma.$transaction(async (tx) => {
-      const event = await tx.event.create({
-        data: {
-          title: input.title,
-          description: input.description ?? null,
-          organizerId: user.id,
-          status: 'DRAFT',
-          visibility: input.visibility,
-          expectedAttendees: input.expectedAttendees,
-          capacityLimit: input.capacityLimit ?? null,
-          registrationOpen: input.registrationOpen,
+  async getImage(id: string, user: AuthUser) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        this.ensureReadable(await this.load(tx, id), user);
+        const image = await tx.eventImage.findUnique({ where: { eventId: id } });
+        if (!image) throw new NotFoundException('Náhledový obrázek nenalezen.');
+        return {
+          contentType: image.contentType,
+          base64: Buffer.from(image.content).toString('base64'),
+          position: { x: image.positionX, y: image.positionY },
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  async positionImage(id: string, user: AuthUser, { x, y }: EventImagePosition) {
+    return this.withEventLock(id, user, async (tx, event) => {
+      this.assertMutable(event);
+      const current = await tx.eventImage.findUnique({
+        where: { eventId: id },
+        select: { positionX: true, positionY: true },
+      });
+      if (!current) throw new NotFoundException('Náhledový obrázek nenalezen.');
+      if (current.positionX === x && current.positionY === y)
+        return { event: toEventDto(event), messages: [] };
+      await tx.eventImage.update({ where: { eventId: id }, data: { positionX: x, positionY: y } });
+      await this.audit.record(tx, user, {
+        entityType: 'Event',
+        entityId: id,
+        action: 'image_changed',
+        changes: {
+          imagePosition: { before: { x: current.positionX, y: current.positionY }, after: { x, y } },
         },
       });
-      const dto = toEventDto(event);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
-        entityType: 'Event',
-        entityId: event.id,
-        action: 'created',
-        changes: jsonChanges({ after: dto }),
-      });
-      return dto;
+      return { event: toEventDto(event), messages: [] };
     });
+  }
+
+  async setImage(
+    id: string,
+    user: AuthUser,
+    image?: { contentType: EventImageType; content: Buffer; position?: EventImagePosition },
+  ) {
+    return this.withEventLock(id, user, async (tx, event) => {
+      this.assertMutable(event);
+      if (image) {
+        const { x, y } = image.position ?? DEFAULT_IMAGE_POSITION;
+        const data = {
+          contentType: image.contentType,
+          content: Uint8Array.from(image.content),
+          positionX: x,
+          positionY: y,
+        };
+        await tx.eventImage.upsert({
+          where: { eventId: id },
+          create: { eventId: id, ...data },
+          update: data,
+        });
+      } else if (!(await tx.eventImage.deleteMany({ where: { eventId: id } })).count) {
+        return { event: toEventDto(event), messages: [] };
+      }
+      const updated = await tx.event.update({
+        where: { id },
+        data: { updatedAt: new Date() },
+        include: eventPresentation,
+      });
+      await this.audit.record(tx, user, {
+        entityType: 'Event',
+        entityId: id,
+        action: 'image_changed',
+        changes: { hasImage: { before: !!event.image, after: !!image } },
+      });
+      return { event: toEventDto(updated), messages: [] };
+    });
+  }
+
+  async create(input: CreateEvent, user: AuthUser): Promise<Event> {
+    return this.prisma.$transaction((tx) => this.createInTransaction(tx, input, user));
+  }
+
+  async createInTransaction(
+    tx: Prisma.TransactionClient,
+    input: CreateEvent,
+    user: AuthUser,
+    actor: AuditActor = user,
+  ): Promise<Event> {
+    if (!canOrganize(user)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+    const event = await tx.event.create({
+      data: {
+        title: input.title,
+        description: input.description ?? null,
+        organizerId: user.id,
+        status: 'DRAFT',
+        visibility: input.visibility,
+        expectedAttendees: input.expectedAttendees,
+        capacityLimit: input.capacityLimit ?? null,
+        registrationOpen: input.registrationOpen,
+      },
+      include: eventPresentation,
+    });
+    const dto = toEventDto(event);
+    await this.audit.record(tx, actor, {
+      entityType: 'Event',
+      entityId: event.id,
+      action: 'created',
+      changes: jsonChanges({ after: dto }),
+    });
+    return dto;
   }
 
   async update(id: string, input: UpdateEvent, user: AuthUser): Promise<Event> {
@@ -184,12 +307,10 @@ export class EventsService {
         data.registrationOpen = input.registrationOpen;
       }
       if (Object.keys(data).length === 0) return { event: toEventDto(event), messages: [] };
-      const saved = await tx.event.update({ where: { id: event.id }, data });
+      const saved = await tx.event.update({ where: { id: event.id }, data, include: eventPresentation });
       const before = toEventDto(event);
       const after = toEventDto(saved);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'updated',
@@ -208,13 +329,15 @@ export class EventsService {
       this.assertConfirmedReservation(event);
       this.assertRegistrationLimit(event, event.expectedAttendees, event.capacityLimit);
       await this.assertRoomsFit(tx, event, user, event.expectedAttendees, event.capacityLimit);
-      const saved = await tx.event.update({ where: { id: event.id }, data: { status: 'PUBLISHED' } });
+      const saved = await tx.event.update({
+        where: { id: event.id },
+        data: { status: 'PUBLISHED', registrationOpen: true },
+        include: eventPresentation,
+      });
       const before = toEventDto(event);
       const after = toEventDto(saved);
       const changes = fieldChanges(before, after);
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'published',
@@ -250,6 +373,7 @@ export class EventsService {
       const saved = await tx.event.update({
         where: { id: event.id },
         data: { status: 'CANCELLED', registrationOpen: false },
+        include: eventPresentation,
       });
       const actor = this.actor(user);
       const before = toEventDto(event);
@@ -259,18 +383,14 @@ export class EventsService {
         cancelledReservationIds: { before: [], after: reservations.map((reservation) => reservation.id) },
         cancelledRegistrationIds: { before: [], after: registrations.map((registration) => registration.id) },
       };
-      await this.audit.record(tx, {
-        actorId: user.id,
-        actorType: 'USER',
+      await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'cancelled',
         changes: jsonChanges(changes),
       });
       for (const reservation of reservations) {
-        await this.audit.record(tx, {
-          actorId: user.id,
-          actorType: 'USER',
+        await this.audit.record(tx, user, {
           entityType: 'Reservation',
           entityId: reservation.id,
           action: 'cancelled',
@@ -278,9 +398,7 @@ export class EventsService {
         });
       }
       for (const registration of registrations) {
-        await this.audit.record(tx, {
-          actorId: user.id,
-          actorType: 'USER',
+        await this.audit.record(tx, user, {
           entityType: 'Registration',
           entityId: registration.id,
           action: 'cancelled',
@@ -331,6 +449,7 @@ export class EventsService {
         },
         orderBy: { updatedAt: 'desc' },
         take: 50,
+        include: eventPresentation,
       }),
       this.prisma.reservation.findMany({
         where: { requestedById: user.id, status: { in: ['PENDING', 'CONFIRMED'] }, endsAt: { gt: now } },
@@ -343,6 +462,7 @@ export class EventsService {
           status: { in: ['REGISTERED', 'WAITLISTED'] },
           event: {
             status: 'PUBLISHED',
+            organizerId: { not: user.id },
             reservations: { some: { status: 'CONFIRMED', endsAt: { gt: now } } },
           },
         },
@@ -375,7 +495,17 @@ export class EventsService {
         activeReservations(locked).map((reservation) => `room:${reservation.roomId}`),
       );
       const event = this.ensureManageable(this.ensureReadable(await this.load(tx, id), user), user);
-      return run(tx, event);
+      const result = await run(tx, event);
+      const messages = result.messages.map(
+        (message) => ({ ...message, id: randomUUID(), occurredAt: new Date().toISOString() }) as DomainEvent,
+      );
+      for (const message of messages) {
+        // Event cancellation already covers its child changes once per recipient.
+        if (messages.some((item) => item.name === 'event.cancelled') && message.name !== 'event.cancelled')
+          continue;
+        await persistDomainNotifications(tx, message);
+      }
+      return { event: result.event, messages };
     });
     for (const message of outcome.messages) this.emit(message);
     return outcome.event;
@@ -406,13 +536,15 @@ export class EventsService {
 
   private assertConfirmedReservation(event: LoadedEvent) {
     const active = activeReservations(event);
-    if (active.length !== 1 || active[0].status !== 'CONFIRMED')
-      throw conflict('Publikace a otevření přihlašování vyžadují právě jednu potvrzenou rezervaci.');
+    if (active.length !== 1 || active[0].status !== 'CONFIRMED' || active[0].startsAt.getTime() <= Date.now())
+      throw conflict('Zveřejnění a otevření přihlášek vyžadují budoucí potvrzenou rezervaci.');
   }
 
   private assertRegistrationLimit(event: LoadedEvent, expected: number, limit: number | null) {
     const seats = event.registrations.filter(
-      (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
+      (registration) =>
+        registration.userId !== event.organizerId &&
+        (registration.status === 'REGISTERED' || registration.status === 'ATTENDED'),
     ).length;
     if (seats > (limit ?? expected)) throw conflict('Nový limit nepojme již přihlášené účastníky.');
   }
@@ -441,7 +573,7 @@ export class EventsService {
   }
 
   private actor(user: AuthUser): ActorContext {
-    return { userId: user.id, type: 'USER', correlationId: randomUUID() };
+    return { userId: user.id, name: user.name, type: 'USER', correlationId: randomUUID() };
   }
 
   private eventMessage(
@@ -453,16 +585,10 @@ export class EventsService {
     return { name, payload: { actor: this.actor(user), eventId, changes } };
   }
 
-  private emit(message: PendingDomainEvent) {
-    const event = {
-      id: randomUUID(),
-      name: message.name,
-      occurredAt: new Date().toISOString(),
-      payload: message.payload,
-    };
+  private emit(event: DomainEvent) {
     // The transaction is committed. Listener failures must not turn a successful write into HTTP 500.
     try {
-      void this.bus.emitAsync(message.name, event).catch(() => {
+      void this.bus.emitAsync(event.name, event).catch(() => {
         this.logger.warn('Odběratel události akce selhal po commitu.');
       });
     } catch {
@@ -505,12 +631,13 @@ function fieldChanges(before: Event, after: Event) {
   return changes;
 }
 
-function toEventDto(event: EventRow): Event {
+function toEventDto(event: PresentedEvent): Event {
   return {
     id: event.id,
     title: event.title,
     description: event.description,
     organizerId: event.organizerId,
+    ...(event.organizer ? { organizerName: event.organizer.name, hasImage: !!event.image } : {}),
     status: event.status,
     visibility: event.visibility,
     expectedAttendees: event.expectedAttendees,
@@ -548,17 +675,19 @@ function toRegistrationDto(registration: RegistrationRow): Registration {
 
 function toEventDetail(event: LoadedEvent, user: AuthUser): EventDetail {
   const hideNote = !canManageEvent(user, event.organizerId);
-  const mine = event.registrations.find((registration) => registration.userId === user.id) ?? null;
+  const participants = event.registrations.filter(
+    (registration) => registration.userId !== event.organizerId,
+  );
+  const mine = participants.find((registration) => registration.userId === user.id) ?? null;
   return {
     ...toEventDto(event),
     reservations: [...event.reservations]
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id))
       .map((reservation) => toReservationDto(reservation, hideNote)),
-    registeredCount: event.registrations.filter(
+    registeredCount: participants.filter(
       (registration) => registration.status === 'REGISTERED' || registration.status === 'ATTENDED',
     ).length,
-    waitlistedCount: event.registrations.filter((registration) => registration.status === 'WAITLISTED')
-      .length,
+    waitlistedCount: participants.filter((registration) => registration.status === 'WAITLISTED').length,
     myRegistration: mine ? toRegistrationDto(mine) : null,
   };
 }
