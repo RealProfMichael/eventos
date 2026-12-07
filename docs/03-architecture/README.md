@@ -1,6 +1,6 @@
 # 03 – Architektura (C4 a ADR)
 
-> Pracovní balíček: **WP-D-04**. Dokument popisuje **cílovou** architekturu EventOS. Stručný přehled a návod k MCP je v [ARCHITECTURE](../ARCHITECTURE.md); technologické rozhodnutí v [ADR-001](../adr/001-tech-stack.md). Pravidla, která architektura musí zajistit, jsou v [DOMAIN](../DOMAIN.md).
+> Pracovní balíček: **WP-D-04**. Dokument popisuje vrstvy běžící aplikace a její externí vazby. [Přehled a MCP](../ARCHITECTURE.md) · [Volba technologií](../adr/001-tech-stack.md) · [Pravidla systému](../DOMAIN.md)
 
 | Dokument                       | Obsah                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -16,7 +16,7 @@
 1. **Modulární monolit.** Jeden nasaditelný backend (NestJS) s jasnými hranicemi modulů a interním event busem. Mikroslužby jsme vědomě nezvolili ([ADR-001](../adr/001-tech-stack.md)).
 2. **Jedno místo pro pravidla.** Business pravidla, autorizace a transakce žijí v **service** vrstvě API. Controller překládá HTTP, UI a MCP nic nerozhodují.
 3. **Ruční UI a AI používají stejné služby.** MCP volá REST API s tokenem uživatele a nemá přímý přístup do DB ani zvýšená práva ([ADR-004](../adr/004-ai-actions-and-mcp.md)).
-4. **Pravda je v databázi.** Role se čte z DB při každém požadavku; schovaný prvek UI autorizaci nenahrazuje ([ADR-007](../adr/007-authorization.md)).
+4. **API ověřuje přístup pro každý požadavek.** Role a členství se načítají z databáze. [Autorizace](../adr/007-authorization.md)
 5. **Změna + audit v jedné transakci, události až po commitu.** Souběh chrání transakční zámky a exclusion constraint ([ADR-002](../adr/002-concurrency-and-consistency.md), [ADR-003](../adr/003-domain-events-and-notifications.md)).
 6. **Neověřená data nejsou volno.** Pokrytí rozvrhu se eviduje pro každou místnost; bez něj se dostupnost nepotvrdí ([ADR-005](../adr/005-stag-sync-and-coverage.md)).
 7. **Čas je UTC, zobrazení `Europe/Prague`, interval `[začátek, konec)`** ([ADR-006](../adr/006-time-and-intervals.md)).
@@ -35,7 +35,7 @@ flowchart LR
   EVT["EventOS<br/>plánování akcí a rezervací"]
 
   STAG["UHK STAG API<br/>budovy, místnosti, rozvrhy"]
-  LLM["Poskytovatel LLM<br/>výběr v A-01"]
+  LLM["Google Gemini<br/>konfigurovatelný model"]
   MAIL["SMTP<br/>lokálně Mailpit"]
 
   MEM --> EVT
@@ -50,7 +50,7 @@ flowchart LR
 
 - EventOS **nezapisuje do STAG**. Vlastní rezervace nejsou oficiální rezervací univerzity.
 - Všechny obrazovky prototypu vyžadují přihlášení (vlastní účty; UHK SSO je jen volitelné rozšíření, [ADR-001](../adr/001-tech-stack.md)).
-- Poskytovatel LLM je zatím kandidát (Gemini); výběr a limity zapíše A-01 do vlastního ADR.
+- Backend má adaptér Gemini. CI používá řízené odpovědi a ověřuje cestu přes reálné aplikační nástroje. Dostupnost poskytovatele a kvóta se kontrolují při nácviku živé ukázky.
 
 ## 3. C4 – úroveň 2: kontejnery
 

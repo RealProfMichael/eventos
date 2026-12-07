@@ -2,7 +2,21 @@
 
 > Pracovní balíček: **WP-D-03**. Každý UC = jeden soubor `ucXX-nazev.md` podle šablony níže.
 
-Výchozí detail ručního jádra je v [scénářích](core-scenarios.md). Podmínky, role, viditelnost a stavy jsou závazné v [DOMAIN](../DOMAIN.md). Tabulka uvádí hlavního aktéra; admin a správce mohou také organizovat vlastní akce podle pravidel. Wireframy jsou zatím textové návrhy rozložení obrazovek; po realizaci je nahradí screenshoty funkčních obrazovek, ne obrázky placeholderů.
+Výchozí detail ručního jádra je v [scénářích](core-scenarios.md). Podmínky, role, viditelnost a stavy jsou v [pravidlech systému](../DOMAIN.md). Tabulka uvádí hlavního aktéra. Admin a správce mohou také organizovat vlastní akce podle pravidel.
+
+## Obrazovky funkčního prototypu
+
+Ukázky zachycují skutečný web nad testovacím API a PostgreSQL. Listopadové termíny pocházejí z označených fixture dat a v prohlížeči byl pro zachycení nastaven listopadový den. Administrace obsahuje jen fiktivní účty.
+
+| Use case | Ověřitelný krok                                                                    | Obrazovka                                                            |
+| -------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| UC1      | Vyhledání J1 pro 80 lidí v ověřeném tříhodinovém okně                              | [Výsledek hledání](../images/consultation-room-search.png)           |
+| UC2      | Přesný termín a prostor z hledání jsou předvyplněné v souhrnu                      | [Průvodce před uložením](../images/consultation-wizard.png)          |
+| UC3      | Člen najde potvrzenou akci v kalendáři a přejde na její detail                     | [Kalendář](../images/consultation-calendar.png)                      |
+| UC4      | Člen vidí pořadatele, termín, kapacitu a stav vlastní účasti                       | [Detail přihlášeného člena](../images/consultation-event.png)        |
+| UC10     | Admin vyhledá jeden účet mezi stovkami a má přístup ke skupinám i správě místností | [Vyhledání fiktivního účtu](../images/consultation-admin-search.png) |
+
+## Přehled případů užití
 
 | #    | Use case                                                                         | Role               | Obrazovka (route)        |
 | ---- | -------------------------------------------------------------------------------- | ------------------ | ------------------------ |
@@ -27,17 +41,11 @@ Přihlášení, registrace a odhlášení (FE-02, B-01) nejsou samostatný UC. J
 - Priority jsou návrh k ověření při konzultaci.
 - **Hlavní aktér UC a nabídka v UI není autorizace.** Co vidí navigace, určuje UI; co smí uživatel, určuje API podle role z DB. Např. čtecí `POST /availability/search` a `/check` vyžadují jen přihlášení, zápis akce nebo rezervace vyžaduje organizující roli.
 - **Práva vlastníka akce:** čtení (akce, seznam účastníků, historie) nezávisí na aktuální roli, zápis vyžaduje organizující roli. Vlastník po snížení role na MEMBER dál čte, ale needituje.
-- **Automatická systémová upozornění** vznikají z doménových událostí po commitu; **vlastní zpráva účastníkům** je volitelná samostatná akce.
+- **Automatická systémová upozornění** se ukládají ve stejné transakci jako změna. Odeslání e-mailu se řeší po potvrzení transakce. **Vlastní zpráva účastníkům** je samostatná akce.
 
-## Otevřené body k ověření
+## Provozní pravidlo pro pilot
 
-Doménová pravidla tyto situace výslovně neurčují. UC proto uvádějí navržené chování:
-
-1. **UC6:** co se stane, když schválení selže na konfliktu. Navrženo: schválení se neprovede, žádost zůstane PENDING a správce ji může zamítnout.
-2. **UC6:** zda správce rozhoduje o všech prostorech, nebo jen o přiřazených, a zda smí schvalovat rezervaci vlastní akce.
-3. **UC10:** zda lze odebrat roli sobě nebo poslednímu adminovi. Navrženo: odmítnout.
-4. **UC5:** jak přesně organizátor po odstranění blokace obnoví přihlašování (viz B-12).
-5. **UC9:** příjemci automatických upozornění u jednotlivých událostí (např. zda změna rezervace upozorní i účastníky) a zda notifikaci vytváří i posun z čekací listiny; určí B-23.
+Správce nebo admin může rozhodovat žádosti v aktuálním rozsahu aplikace. Vlastní žádost musí schválit jiný správce. Případné rozdělení schvalovatelů podle budov nebo výjimku pro vyučující je potřeba domluvit s provozovatelem.
 
 ---
 

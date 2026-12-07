@@ -79,13 +79,15 @@ uživatelského výzkumu.
 
 - **PUBLIC** znamená, že je akce dostupná všem přihlášeným členům
   systému.
-- **INTERNAL** znamená, že je dostupná organizátorovi, správci či
-  administrátorovi a stávajícím účastníkům. Samotné zveřejnění ji
-  nezařadí do obecného seznamu akcí.
+- **INTERNAL bez skupiny** je omezená akce pro organizátora, správce,
+  administrátora a stávající účastníky.
+- **INTERNAL se skupinou** zpřístupní zveřejněnou akci členům vybrané
+  skupiny. Vlastník a administrátor si zachovají přístup. Členství určuje
+  administrátor a kontroluje se také v kalendáři a při přihlašování.
 - **DRAFT** vidí vlastník a administrátor. Správce prostor vidí pouze
   údaje nutné pro rozhodnutí o rezervaci.
 - Zrušená akce zůstává dostupná vlastníkovi, administrátorovi a
-  dosavadním účastníkům, aby si mohli přečíst výsledek a upozornění.
+  dosavadním účastníkům. U skupinové akce účastník stále potřebuje členství.
 
 Anonymní veřejný portál není součástí základního prototypu, jde o možné
 budoucí rozšíření.
