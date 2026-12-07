@@ -6,6 +6,8 @@ import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { verifyQ02Audit, verifyQ02Http } from '../tests/integration/q02-http.mjs';
+import { verifyQ02Storage } from '../tests/integration/q02-storage.mjs';
 import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
@@ -127,7 +129,7 @@ const request = async (path, { token, body, headers, ...options } = {}) => {
   });
   return { status: response.status, data: await response.json() };
 };
-try {
+async function waitForApi() {
   const deadline = Date.now() + 30_000;
   while (true) {
     try {
@@ -140,7 +142,9 @@ try {
     assert(Date.now() < deadline, `API se nespustilo: ${output}`);
     await new Promise((r) => setTimeout(r, 200));
   }
-  const shared = requireApi('@eventos/shared');
+}
+
+async function verifyExistingIntegration(shared) {
   await verifyNotifications({ prisma, request, shared, requireApi });
   await verifyAudit({ prisma, request, shared, requireApi });
   await verifyUsers({ prisma, request, shared });
@@ -609,11 +613,35 @@ try {
   assert(!schedule.isError);
   const result = JSON.parse(schedule.content[0].text);
   assert(result.coverage.verified);
+  if (process.argv.includes('--browser-smoke')) {
+    // Reuse the isolated DB once role and write checks have finished, before running AI scenarios.
+    const beforeSmoke = await count();
+    execFileSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test'], {
+      cwd: root,
+      env: { ...env, SMOKE_API_URL: base.replace(/\/api$/, '') },
+      stdio: 'inherit',
+      timeout: 240_000,
+    });
+    assert.deepEqual(await count(), beforeSmoke, 'Současný UI smoke nesmí vytvářet akce ani rezervace.');
+  }
   await verifyAiPoc({ root, base, token, prisma, request });
   await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
   );
+}
+
+try {
+  await waitForApi();
+  const shared = requireApi('@eventos/shared');
+  const context = { prisma, request, shared };
+  await verifyQ02Http(context);
+  if (process.argv.includes('--q02-http')) {
+    await verifyQ02Audit(context);
+  } else {
+    await verifyQ02Storage(context);
+    await verifyExistingIntegration(shared);
+  }
 } catch (error) {
   if (output) console.error(`Výstup testovacího API před selháním:\n${output}`);
   throw error;
