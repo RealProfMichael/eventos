@@ -19,7 +19,7 @@ včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13]
 navazují na přijaté vytvoření akce v B-12 a oddělují backend od dosud
 nedokončeného webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
 
-1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
+1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč. Postup pro člověka, který systém používá, je v [uživatelské příručce](docs/USER-GUIDE.md).
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
 3. Vyber [pracovní balíček](docs/BACKLOG.md) a jeho [GitHub Issue](https://github.com/RealProfMichael/eventos/issues).
 4. Pro backend nebo propojení funkcí rozběhni plný režim. Frontend začni proti smluvenému mocku.
@@ -105,6 +105,7 @@ Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt tes
 | `packages/shared/src/`       | Zod kontrakty, typy, časové funkce, doménové události     |
 | `scripts/work-packages.json` | jediný zdroj pracovních balíčků                           |
 | `docs/`                      | požadavky, pravidla, architektura a generovaný plán       |
+| `docs/USER-GUIDE.md`         | spuštění a použití společné verze v prohlížeči            |
 | `fixtures/stag/`             | uložené skutečné odpovědi STAG pro reprodukovatelné testy |
 
 [Požadavky předmětu](docs/REQUIREMENTS.md) · [Pravidla systému](docs/DOMAIN.md) · [API smlouvy](docs/API.md) · [STAG klient](docs/STAG-CLIENT.md) · [Živý katalog a import](docs/STAG-CATALOG.md) · [Živé rozvrhy](docs/STAG-SCHEDULE.md) · [Tým](docs/TEAM.md) · [Demo](docs/DEMO.md).

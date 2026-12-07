@@ -1054,11 +1054,11 @@ Slidy: problém, řešení, architektura, živé demo (ruční i AI), přínosy.
 
 ## WP-D-08
 
-**README, uživatelská příručka, finální dokumentace** · doc · S · planned
+**README, uživatelská příručka, finální dokumentace** · doc · S · review
 
 Fáze 4, uzávěrka 2026-12-09.
 
-Aktualizace všech docs, návod k instalaci a použití.
+docs/USER-GUIDE.md popisuje společnou verzi: mock i plný režim, založení účtu, MCP vedle API, akce, schvalování, notifikace, historii, administraci a potvrzení návrhu asistenta. Odkaz je v README. Čeká na review.
 
 **Rozsah:** `docs/USER-GUIDE.md`.
 
