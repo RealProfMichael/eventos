@@ -1,0 +1,12 @@
+.git
+.github
+.pnpm-store
+node_modules
+**/node_modules
+**/dist
+**/.env
+**/.env.local
+coverage
+.turbo
+playwright-report
+test-results

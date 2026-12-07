@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "db:up": "docker compose up -d",
+    "db:up": "docker compose --profile dev up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @eventos/api db:migrate",
     "db:deploy": "pnpm --filter @eventos/api db:deploy",

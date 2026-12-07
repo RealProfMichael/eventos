@@ -1024,7 +1024,7 @@ Fáze 4, uzávěrka 2026-12-09.
 
 Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).
 
-**Rozsah:** `.github/`, `scripts/`.
+**Rozsah:** `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `package.json`, `pnpm-lock.yaml`, `apps/api/package.json`, `apps/api/Dockerfile`, `apps/web/Dockerfile`, `apps/web/nginx.conf`, `apps/mcp/Dockerfile`, `apps/mcp/src/http.ts`, `scripts/`, `docs/05-infrastructure/`.
 
 **Dokončit po:** bez závislostí.
 
