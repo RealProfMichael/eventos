@@ -11,6 +11,7 @@ import {
 import type { AuthUser } from '../../common/auth/decorators';
 import { canOrganize } from '../../common/auth/policies';
 import { campusBuildingScope } from '../../common/campus-scope';
+import { isRoomAvailableInCatalog, requiresRoomApproval } from '../catalog/room-policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { lockResources, withResourceLocks } from '../../common/prisma/resource-locks';
 import { EventsService } from '../events/events.service';
@@ -64,13 +65,20 @@ export class AiDraftActions {
         : null,
       this.prisma.room.findUnique({
         where: { id: range.roomId },
-        select: { code: true, isActive: true, requiresApproval: true, building: { select: { code: true } } },
+        select: {
+          code: true,
+          isActive: true,
+          archivedAt: true,
+          requiresApproval: true,
+          approvalOverride: true,
+          building: { select: { code: true } },
+        },
       }),
     ]);
     if (target.type === 'existing' && !existing) return { error: 'OWN_EVENT_NOT_FOUND' as const };
     if (existing?.reservations.length) return { error: 'EVENT_ALREADY_RESERVED' as const };
     const campus = campusBuildingScope();
-    if (!room?.isActive || (campus && !campus.includes(room.building.code)))
+    if (!room || !isRoomAvailableInCatalog(room) || (campus && !campus.includes(room.building.code)))
       return { error: 'ROOM_NOT_FOUND' as const };
     const event = target.type === 'new' ? target.event : existing!;
     const slot = { ...range, expectedAttendees: Math.max(event.expectedAttendees, event.capacityLimit ?? 0) };
@@ -87,7 +95,7 @@ export class AiDraftActions {
         slot,
         eventLabel: event.title,
         roomLabel: `${room.building.code} / ${room.code}`,
-        requiresApproval: room.requiresApproval,
+        requiresApproval: requiresRoomApproval(room),
       }),
     };
   }

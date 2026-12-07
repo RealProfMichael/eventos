@@ -11,6 +11,7 @@ import { campusBuildingScope } from '../../common/campus-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { readOccupancy } from './occupancy-reader';
 import { coverageFor, readLiveCoverage } from './schedule-coverage-reader';
+import { isRoomAvailableInCatalog, requiresRoomApproval } from './room-policy';
 
 type RoomWithBuilding = Prisma.RoomGetPayload<{ include: { building: true } }>;
 
@@ -31,6 +32,7 @@ export class CatalogService {
     const rooms = await this.prisma.room.findMany({
       where: {
         isActive: true,
+        archivedAt: null,
         buildingId: query.buildingId,
         building: query.buildingCode
           ? { code: query.buildingCode }
@@ -93,8 +95,8 @@ export function toRoomDto(r: RoomWithBuilding): Room {
     department: r.department,
     note: r.note,
     features: r.features,
-    requiresApproval: r.requiresApproval,
-    isActive: r.isActive,
+    requiresApproval: requiresRoomApproval(r),
+    isActive: isRoomAvailableInCatalog(r),
     source: r.source,
   };
 }

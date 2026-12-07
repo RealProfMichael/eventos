@@ -1,5 +1,12 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { AdminCreateUser, AdminUser, UpdateUserRole } from '@eventos/shared';
+import type {
+  AdminCreateUser,
+  AdminUser,
+  AdminUserSearch,
+  CreateEventGroup,
+  UpdateEventGroupMembership,
+  UpdateUserRole,
+} from '@eventos/shared';
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
@@ -26,6 +33,88 @@ export class UsersService {
       orderBy: [{ email: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toAdminUser);
+  }
+
+  search({ q, page, pageSize }: AdminUserSearch) {
+    const where: Prisma.UserWhereInput = {
+      removedAt: null,
+      ...(q && {
+        OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }],
+      }),
+    };
+    return this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.user.count({ where });
+        const current = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
+        const rows = await tx.user.findMany({
+          where,
+          select: { ...userSelect, eventGroups: { select: { groupId: true } } },
+          orderBy: [{ email: 'asc' }, { id: 'asc' }],
+          skip: (current - 1) * pageSize,
+          take: pageSize,
+        });
+        return {
+          items: rows.map(({ eventGroups, ...row }) => ({
+            ...toAdminUser(row),
+            groupIds: eventGroups.map(({ groupId }) => groupId),
+          })),
+          total,
+          page: current,
+          pageSize,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  listEventGroups(actor: AuthUser) {
+    return this.prisma.eventGroup.findMany({
+      where: actor.role === 'ADMIN' ? {} : { members: { some: { userId: actor.id } } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async createEventGroup(input: CreateEventGroup, actor: AuthUser) {
+    try {
+      return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        await this.assertAdmin(tx, actor);
+        const group = await tx.eventGroup.create({ data: input });
+        await this.audit.record(tx, actor, {
+          entityType: 'EventGroup',
+          entityId: group.id,
+          action: 'event_group_created',
+          changes: { name: { after: group.name } },
+        });
+        return group;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Skupina s tímto názvem už existuje.');
+      throw error;
+    }
+  }
+
+  updateEventGroupMembership(id: string, { groupId, member }: UpdateEventGroupMembership, actor: AuthUser) {
+    return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+      await this.assertAdmin(tx, actor);
+      const user = await this.find(tx, id);
+      const group = await tx.eventGroup.findUnique({ where: { id: groupId } });
+      if (!group) throw new NotFoundException('Skupina nenalezena.');
+      const membership = { groupId, userId: id };
+      const changed = member
+        ? await tx.eventGroupMember.createMany({ data: [membership], skipDuplicates: true })
+        : await tx.eventGroupMember.deleteMany({ where: membership });
+      if (changed.count) {
+        await this.audit.record(tx, actor, {
+          entityType: 'User',
+          entityId: id,
+          action: 'event_group_membership_changed',
+          changes: { group: { before: member ? null : group.name, after: member ? group.name : null } },
+        });
+      }
+      const groups = await tx.eventGroupMember.findMany({ where: { userId: id }, select: { groupId: true } });
+      return { ...toAdminUser(user), groupIds: groups.map((row) => row.groupId) };
+    });
   }
 
   async create(input: AdminCreateUser, actor: AuthUser): Promise<AdminUser> {
@@ -106,6 +195,7 @@ export class UsersService {
         },
       });
       await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.eventGroupMember.deleteMany({ where: { userId: id } });
       await tx.aiAction.deleteMany({ where: { userId: id } });
       await this.audit.record(tx, actor, {
         entityType: 'User',

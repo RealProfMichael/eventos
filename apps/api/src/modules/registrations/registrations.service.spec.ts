@@ -17,6 +17,7 @@ function fixture() {
     organizerId: 'owner',
     status: 'PUBLISHED',
     visibility: 'PUBLIC',
+    audienceGroupId: null,
     expectedAttendees: 1,
     capacityLimit: null,
     registrationOpen: true,
@@ -46,6 +47,7 @@ function fixture() {
     return [];
   });
   const tx = {
+    notificationMessage: { createMany: vi.fn() },
     notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: query,
     event: { findUnique: vi.fn(async () => structuredClone(event)) },

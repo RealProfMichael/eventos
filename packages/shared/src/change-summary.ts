@@ -13,6 +13,10 @@ const labels: Record<string, string> = {
   roomId: 'Místnost',
   status: 'Stav',
   role: 'Role',
+  archived: 'Vyřazení z nabídky',
+  requiresApproval: 'Schvalování rezervací',
+  approvalOverride: 'Pravidlo schvalování',
+  group: 'Skupina',
 };
 const statuses: Record<string, string> = {
   DRAFT: 'Koncept',
@@ -41,6 +45,12 @@ export function summarizeChanges(
   const lines: ChangeLine[] = [];
   const value = (field: string, item: unknown) => {
     if (field === 'registrationOpen' && typeof item === 'boolean') return item ? 'Otevřeno' : 'Uzavřeno';
+    if (field === 'archived' && typeof item === 'boolean') return item ? 'Vyřazena' : 'Nevyřazena';
+    if (field === 'requiresApproval' && typeof item === 'boolean') return item ? 'Vyžadováno' : 'Automatické';
+    if (field === 'approvalOverride') {
+      if (item === null) return 'Výchozí podle kapacity';
+      if (typeof item === 'boolean') return item ? 'Vždy schválit správcem' : 'Automatické';
+    }
     if (item === null && field === 'capacityLimit') return 'Podle očekávaného počtu';
     if (item == null) return '—';
     if (field === 'roomId') return typeof item === 'string' ? roomNames.get(item) : undefined;

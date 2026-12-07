@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DataSources } from '../enums';
-import { isoDateTime, validQueryRange } from './common';
+import { isoDateTime, paginated, PaginationQuerySchema, validQueryRange } from './common';
 
 export const BuildingSchema = z.object({
   id: z.string(),
@@ -30,6 +30,24 @@ export const RoomSchema = z.object({
 });
 export type Room = z.infer<typeof RoomSchema>;
 
+export const AdminRoomSchema = RoomSchema.extend({
+  catalogActive: z.boolean(),
+  archivedAt: isoDateTime.nullable(),
+  approvalOverride: z.boolean().nullable(),
+});
+export const AdminRoomQuerySchema = PaginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'ALL']).default('ACTIVE'),
+});
+export const AdminRoomListSchema = paginated(AdminRoomSchema);
+export const AdminRoomUpdateSchema = z
+  .object({ archived: z.boolean().optional(), approvalOverride: z.boolean().nullable().optional() })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Zadejte alespoň jednu změnu.');
+export type AdminRoom = z.infer<typeof AdminRoomSchema>;
+export type AdminRoomQuery = z.infer<typeof AdminRoomQuerySchema>;
+export type AdminRoomUpdate = z.infer<typeof AdminRoomUpdateSchema>;
+
 export const RoomQuerySchema = z.object({
   buildingId: z.string().optional(),
   buildingCode: z.string().optional(),
@@ -43,6 +61,7 @@ export type RoomQuery = z.infer<typeof RoomQuerySchema>;
 /** Jedna položka obsazenosti místnosti (rozvrh STAG, rezervace nebo blokace). */
 export const OccupancyItemSchema = z.object({
   kind: z.enum(['SCHEDULE', 'RESERVATION', 'BLOCK']),
+  reservationStatus: z.enum(['PENDING', 'CONFIRMED']).optional(),
   title: z.string(),
   startsAt: isoDateTime,
   endsAt: isoDateTime,

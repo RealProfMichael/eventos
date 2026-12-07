@@ -29,6 +29,7 @@ import {
 } from '../../common/auth/policies';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
+import { isRoomAvailableInCatalog, requiresRoomApproval } from '../catalog/room-policy';
 import { ZodValidationPipe } from '../../common/zod';
 import { AvailabilityService } from '../availability/availability.service';
 import { evaluateRoomConflicts } from '../availability/availability.engine';
@@ -139,7 +140,7 @@ export class ReservationsService {
         endsAt: new Date(body.endsAt),
         note: body.note,
         requestedById: actor.id,
-        status: room.requiresApproval ? 'PENDING' : 'CONFIRMED',
+        status: requiresRoomApproval(room) ? 'PENDING' : 'CONFIRMED',
       },
     });
     const reservation = toReservationDto(saved);
@@ -235,7 +236,7 @@ export class ReservationsService {
             });
           }
           const room = await tx.room.findUniqueOrThrow({ where: { id: roomId } });
-          status = room.requiresApproval ? 'PENDING' : 'CONFIRMED';
+          status = requiresRoomApproval(room) ? 'PENDING' : 'CONFIRMED';
           if (status === 'PENDING') await this.closeRegistration(tx, current.event, actor);
         }
         const saved = await tx.reservation.update({
@@ -283,13 +284,14 @@ export class ReservationsService {
     this.requireDecider(actor);
     const rows = await this.prisma.reservation.findMany({
       where: { status: 'PENDING', event: { status: { in: ['DRAFT', 'PUBLISHED'] } } },
-      include: { event: { select: { expectedAttendees: true, capacityLimit: true } } },
+      include: { event: { select: { expectedAttendees: true, capacityLimit: true, organizerId: true } } },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map((row) =>
       ReservationApprovalItemSchema.parse({
         ...toReservationDto(row),
         requiredCapacity: Math.max(row.event.expectedAttendees, row.event.capacityLimit ?? 0),
+        canApprove: row.requestedById !== actor.id && row.event.organizerId !== actor.id,
       }),
     );
   }
@@ -321,7 +323,11 @@ export class ReservationsService {
         this.requireEditableEvent(current.event.status);
         if (current.status !== 'PENDING')
           throw new ConflictException('Rozhodnout lze pouze čekající rezervaci.');
-        if (action === 'approved') await this.verifyApproval(tx, current);
+        if (action === 'approved') {
+          if (current.requestedById === actor.id || current.event.organizerId === actor.id)
+            throw new ForbiddenException('Vlastní žádost musí schválit jiný správce.');
+          await this.verifyApproval(tx, current);
+        }
         const saved = await tx.reservation.update({
           where: { id },
           data: { status, decidedAt: new Date(), decidedById: actor.id },
@@ -405,7 +411,8 @@ export class ReservationsService {
         async (tx) => {
           const room = await tx.room.findUnique({ where: { id: body.roomId } });
           if (!room) throw new NotFoundException('Místnost nenalezena.');
-          if (!room.isActive) throw new ConflictException('Blokovat lze pouze aktivní místnost.');
+          if (!isRoomAvailableInCatalog(room))
+            throw new ConflictException('Blokovat lze pouze aktivní místnost.');
           const affected = await tx.reservation.findMany({
             where: overlap,
             select: { id: true, event: { select: { id: true, registrationOpen: true } } },

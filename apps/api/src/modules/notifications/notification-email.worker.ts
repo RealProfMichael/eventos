@@ -51,6 +51,7 @@ export class NotificationEmailWorker implements OnApplicationBootstrap, OnModule
         OR: [{ emailClaimUntil: null }, { emailClaimUntil: { lt: now } }],
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: { message: true },
       take: 50,
     });
     for (const row of pending) {
@@ -72,6 +73,7 @@ export class NotificationEmailWorker implements OnApplicationBootstrap, OnModule
       if (!claimed.count) continue;
       const where = { id: row.id, emailClaimToken: token };
       try {
+        const { title, body, link } = row.message;
         const recipient = await this.prisma.user.findUniqueOrThrow({
           where: { id: row.userId },
           select: { email: true },
@@ -79,8 +81,8 @@ export class NotificationEmailWorker implements OnApplicationBootstrap, OnModule
         await this.transport.sendMail({
           from: process.env.MAIL_FROM ?? 'EventOS <noreply@eventos.local>',
           to: recipient.email,
-          subject: row.title,
-          text: `${row.body}${row.link ? `\n\n${row.link}` : ''}`,
+          subject: title,
+          text: `${body}${link ? `\n\n${link}` : ''}`,
           messageId: `<notification-${row.id}@eventos.local>`,
         });
         await this.prisma.notification.updateMany({
