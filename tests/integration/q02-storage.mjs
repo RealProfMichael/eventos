@@ -137,6 +137,7 @@ export async function verifyQ02Storage(context) {
           {
             kind: 'RESERVATION',
             title: 'Rezervováno',
+            reservationStatus: 'CONFIRMED',
             startsAt: interval.startsAt,
             endsAt: interval.endsAt,
             refId: active.id,

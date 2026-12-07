@@ -151,3 +151,31 @@ test('člen nesmí otevřít průvodce ani vytvořit akci přes skutečné API',
   });
   expect(response.status()).toBe(403);
 });
+
+test('administrátor najde konkrétní účet a ověří pravidlo schvalování místnosti', async ({ page }) => {
+  await login(page, 'admin@eventos.local');
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Spravovat účty' }).click();
+  await page
+    .getByRole('searchbox', { name: 'Najít účet podle jména nebo e-mailu' })
+    .fill('student@eventos.local');
+  const searched = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/users/search' &&
+      new URL(response.url()).searchParams.get('q') === 'student@eventos.local',
+  );
+  await page.getByRole('button', { name: 'Vyhledat', exact: true }).click();
+  const result = await searched;
+  expect(result.status()).toBe(200);
+  expect((await result.json()).total).toBe(1);
+  await expect(page.getByText('student@eventos.local', { exact: true })).toBeVisible();
+  await expect(page.getByText('Nalezené účty: 1', { exact: true })).toBeVisible();
+
+  await page.getByText('Správa místností', { exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Kód místnosti nebo budovy' }).fill('J1');
+  await page.getByRole('button', { name: 'Vyhledat místnosti' }).click();
+  const room = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: 'J / J1', exact: true }) });
+  await expect(room.getByText('Aktivní · Vyžaduje schválení')).toBeVisible();
+});

@@ -28,6 +28,8 @@ Prisma neumí vyjádřit všechna omezení PostgreSQL. Proto je v druhé migraci
 | `ScheduleSlot(sourceKey)`              | identita zdrojové položky STAG                         |
 | `ScheduleOccurrence(slotId, startsAt)` | import nevytvoří duplicitní výskyt                     |
 | `Registration(eventId, userId)`        | jedna přihláška na uživatele a akci                    |
+| `EventGroupMember(groupId, userId)`    | jedno členství v dané skupině                          |
+| `Notification(userId, dedupeKey)`      | jedno uložení oznámení z téhož zdroje pro příjemce     |
 
 ## 3. Indexy
 
@@ -59,15 +61,12 @@ Tohle drží business služby v transakci pod zámky (`event:<id>`, `room:<id>`)
 
 Pozorování z revize schématu proti [DOMAIN](../DOMAIN.md) a ADR. Nejde o požadavek je zde opravovat; jsou to vstupy pro příslušné balíčky.
 
-| #   | Zjištění                                                                                                                                                                                                                                                                | Kde řešit                   |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 1   | **`Notification` nemá stav doručení, počet pokusů ani klíč pro idempotenci**, jen `emailSentAt`. [ADR-003](../adr/003-domain-events-and-notifications.md) vyžaduje perzistentní záznam v transakci s opakováním a idempotentním doručením. K tomu bude potřeba migrace. | B-23                        |
-| 2   | **Jedna aktivní rezervace na akci není omezení v DB.** Hlídá ji jen služba. Případně by ji šlo zajistit částečným unikátním indexem na `eventId` pro stavy PENDING a CONFIRMED.                                                                                         | B-13, případně nová migrace |
-| 3   | **Důvod zamítnutí nemá vlastní sloupec.** `DecideReservationSchema` má `reason`, ale `Reservation` má jen `note` (poznámku k žádosti). Důvod se musí ukládat do `note` nebo do `AuditLog.changes`.                                                                      | B-20                        |
-| 4   | **Čas vstupu do fronty je `Registration.createdAt`.** Znovupřihlášení ho přepisuje, původní čas zůstává jen v auditu. Samostatný sloupec model nemá.                                                                                                                    | B-14                        |
-| 5   | **Stav ATTENDED** je v enumu, ale DOMAIN ani UC proces jeho nastavení nepopisují.                                                                                                                                                                                       | po upřesnění zadání         |
-| 6   | **`Reservation → Event` je `CASCADE`.** Smazáním akce zmizí i historie rezervací. Akce se proto mají rušit stavem `CANCELLED`, nikoli mazat; API by hard delete nemělo nabízet.                                                                                         | B-12                        |
-| 7   | **`SyncRun.kind` a `status` jsou volné texty** bez `CHECK`, na rozdíl od `AiAction.status`.                                                                                                                                                                             | I-04                        |
-| 8   | **Dva kódy místností sdílejí `stagId`.** Import musí aliasy vyřešit, nebo zachovat jako neověřené pro rezervaci.                                                                                                                                                        | I-02                        |
-| 9   | **Čas akce není v `Event`.** Kalendář a seznamy musí čas brát z aktivní rezervace; akce bez aktivní rezervace nemá čas.                                                                                                                                                 | B-12, B-15                  |
-| 10  | **`AuditLog` odkazuje na entitu polymorfně**, bez cizího klíče. Konzistenci `entityType`/`entityId` musí hlídat `AuditService`.                                                                                                                                         | B-24                        |
+| #   | Zjištění                                                                                                                                                                        | Kde řešit                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 2   | **Jedna aktivní rezervace na akci není omezení v DB.** Hlídá ji jen služba. Případně by ji šlo zajistit částečným unikátním indexem na `eventId` pro stavy PENDING a CONFIRMED. | B-13, případně nová migrace |
+| 4   | **Čas vstupu do fronty je `Registration.createdAt`.** Znovupřihlášení ho přepisuje, původní čas zůstává jen v auditu. Samostatný sloupec model nemá.                            | B-14                        |
+| 5   | **Stav ATTENDED** je v enumu, ale DOMAIN ani UC proces jeho nastavení nepopisují.                                                                                               | po upřesnění zadání         |
+| 6   | **`Reservation → Event` je `CASCADE`.** Smazáním akce zmizí i historie rezervací. Akce se proto mají rušit stavem `CANCELLED`, nikoli mazat; API by hard delete nemělo nabízet. | B-12                        |
+| 7   | **`SyncRun.kind` a `status` jsou volné texty** bez `CHECK`, na rozdíl od `AiAction.status`.                                                                                     | I-04                        |
+| 9   | **Čas akce není v `Event`.** Kalendář a seznamy musí čas brát z aktivní rezervace; akce bez aktivní rezervace nemá čas.                                                         | B-12, B-15                  |
+| 10  | **`AuditLog` odkazuje na entitu polymorfně**, bez cizího klíče. Konzistenci `entityType`/`entityId` musí hlídat `AuditService`.                                                 | B-24                        |

@@ -63,11 +63,23 @@ export function eventVisibilityWhere(user: AuthUser): Prisma.EventWhereInput {
     { status: { in: ['PUBLISHED', 'COMPLETED'] }, visibility: 'PUBLIC' },
     {
       status: { in: ['PUBLISHED', 'COMPLETED', 'CANCELLED'] },
+      audienceGroupId: null,
       registrations: { some: { userId: user.id } },
     },
   ];
   if (user.role === 'SPACE_MANAGER') {
-    visible.push({ status: { in: ['PUBLISHED', 'COMPLETED'] }, visibility: 'INTERNAL' });
+    visible.push({
+      status: { in: ['PUBLISHED', 'COMPLETED'] },
+      visibility: 'INTERNAL',
+      audienceGroupId: null,
+    });
+  }
+  if (user.groupIds?.length) {
+    const audienceGroupId = { in: user.groupIds };
+    visible.push(
+      { audienceGroupId, status: { in: ['PUBLISHED', 'COMPLETED'] } },
+      { audienceGroupId, status: 'CANCELLED', registrations: { some: { userId: user.id } } },
+    );
   }
   return { OR: visible };
 }
@@ -256,6 +268,7 @@ export class EventsService {
     actor: AuditActor = user,
   ): Promise<Event> {
     if (!canOrganize(user)) throw new ForbiddenException('Na tuto akci nemáte oprávnění');
+    await this.assertAudience(tx, user, input.visibility, input.audienceGroupId);
     const event = await tx.event.create({
       data: {
         title: input.title,
@@ -263,6 +276,7 @@ export class EventsService {
         organizerId: user.id,
         status: 'DRAFT',
         visibility: input.visibility,
+        ...(input.audienceGroupId ? { audienceGroupId: input.audienceGroupId } : {}),
         expectedAttendees: input.expectedAttendees,
         capacityLimit: input.capacityLimit ?? null,
         registrationOpen: input.registrationOpen,
@@ -295,8 +309,16 @@ export class EventsService {
       if (input.title !== undefined && input.title !== event.title) data.title = input.title;
       if (input.description !== undefined && input.description !== event.description)
         data.description = input.description;
-      if (input.visibility !== undefined && input.visibility !== event.visibility)
-        data.visibility = input.visibility;
+      const visibility = input.visibility ?? event.visibility;
+      const group = input.audienceGroupId === undefined ? event.audienceGroupId : input.audienceGroupId;
+      if (visibility !== event.visibility || (group ?? null) !== (event.audienceGroupId ?? null)) {
+        if (event.status !== 'DRAFT' && (group || event.audienceGroupId))
+          throw new ConflictException('Skupinovou viditelnost lze změnit pouze u konceptu akce.');
+        await this.assertAudience(tx, user, visibility, group);
+        if (visibility !== event.visibility) data.visibility = visibility;
+        if ((group ?? null) !== (event.audienceGroupId ?? null))
+          data.audienceGroup = group ? { connect: { id: group } } : { disconnect: true };
+      }
       if (input.expectedAttendees !== undefined && input.expectedAttendees !== event.expectedAttendees) {
         data.expectedAttendees = input.expectedAttendees;
       }
@@ -326,6 +348,7 @@ export class EventsService {
   async publish(id: string, user: AuthUser): Promise<Event> {
     return this.withEventLock(id, user, async (tx, event) => {
       if (event.status !== 'DRAFT') throw conflict('Zveřejnit lze jen koncept.');
+      await this.assertAudience(tx, user, event.visibility, event.audienceGroupId);
       this.assertConfirmedReservation(event);
       this.assertRegistrationLimit(event, event.expectedAttendees, event.capacityLimit);
       await this.assertRoomsFit(tx, event, user, event.expectedAttendees, event.capacityLimit);
@@ -463,6 +486,7 @@ export class EventsService {
           event: {
             status: 'PUBLISHED',
             organizerId: { not: user.id },
+            AND: [eventVisibilityWhere(user)],
             reservations: { some: { status: 'CONFIRMED', endsAt: { gt: now } } },
           },
         },
@@ -477,6 +501,21 @@ export class EventsService {
       registrations: registrations.map(toRegistrationDto),
       unreadNotifications,
     };
+  }
+
+  private async assertAudience(
+    tx: Prisma.TransactionClient,
+    actor: AuthUser,
+    visibility: Event['visibility'],
+    groupId?: string | null,
+  ) {
+    if (!groupId) return;
+    if (visibility !== 'INTERNAL') throw new ConflictException('Skupinu lze vybrat jen u interní akce.');
+    const group = await tx.eventGroup.findFirst({
+      where: { id: groupId, ...(actor.role === 'ADMIN' ? {} : { members: { some: { userId: actor.id } } }) },
+      select: { id: true },
+    });
+    if (!group) throw new ForbiddenException('Pro tuto skupinu nemáte oprávnění pořádat akci.');
   }
 
   private async withEventLock(
@@ -640,6 +679,7 @@ function toEventDto(event: PresentedEvent): Event {
     ...(event.organizer ? { organizerName: event.organizer.name, hasImage: !!event.image } : {}),
     status: event.status,
     visibility: event.visibility,
+    ...(event.audienceGroupId ? { audienceGroupId: event.audienceGroupId } : {}),
     expectedAttendees: event.expectedAttendees,
     capacityLimit: event.capacityLimit,
     registrationOpen: event.registrationOpen,

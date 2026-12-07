@@ -34,12 +34,26 @@ export class JwtAuthGuard implements CanActivate {
     if (!payload.sub) throw new UnauthorizedException();
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, name: true, role: true, disabledAt: true, sessionVersion: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        disabledAt: true,
+        sessionVersion: true,
+        eventGroups: { select: { groupId: true } },
+      },
     });
     if (!user || user.disabledAt || user.sessionVersion !== (payload.ver ?? 0))
       throw new UnauthorizedException('Přihlášení už není platné.');
-    const { id, email, name, role } = user;
-    req.user = { id, email, name, role } satisfies AuthUser;
+    const { id, email, name, role, eventGroups } = user;
+    req.user = {
+      id,
+      email,
+      name,
+      role,
+      groupIds: eventGroups.map(({ groupId }) => groupId),
+    } satisfies AuthUser;
     return true;
   }
 }

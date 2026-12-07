@@ -30,11 +30,16 @@ export function canReadEventParticipants(user: AuthUser, organizerId: string): b
 
 export function canReadEvent(
   user: AuthUser,
-  event: Pick<Event, 'organizerId' | 'status' | 'visibility'>,
+  event: Pick<Event, 'organizerId' | 'status' | 'visibility' | 'audienceGroupId'>,
   isParticipant = false,
 ): boolean {
   // Losing the organizer role removes writes, but not access to one's own event/history.
   if (user.role === 'ADMIN' || user.id === event.organizerId) return true;
+  if (event.audienceGroupId)
+    return (
+      !!user.groupIds?.includes(event.audienceGroupId) &&
+      (['PUBLISHED', 'COMPLETED'].includes(event.status) || (event.status === 'CANCELLED' && isParticipant))
+    );
   if (event.status === 'CANCELLED') return isParticipant;
   if (!['PUBLISHED', 'COMPLETED'].includes(event.status)) return false;
   return event.visibility === 'PUBLIC' || user.role === 'SPACE_MANAGER' || isParticipant;

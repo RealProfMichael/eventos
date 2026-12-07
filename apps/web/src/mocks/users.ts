@@ -4,11 +4,16 @@ import {
   AdminUpdateUserStatusSchema,
   AdminUpdateUserEmailSchema,
   AdminUserSchema,
+  AdminUserSearchSchema,
+  AdminUserSearchResultSchema,
+  CreateEventGroupSchema,
+  EventGroupSchema,
+  UpdateEventGroupMembershipSchema,
   UpdateUserRoleSchema,
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
 import { mockPasswords, unauthorized } from './auth';
-import { expireMockSessions, mockUser, users } from './data';
+import { expireMockSessions, mockEventGroups, mockUser, users } from './data';
 import { recordMockAudit } from './audit-data';
 
 function authorize(request: Request) {
@@ -22,6 +27,60 @@ const message = (status: number, message: string) =>
   HttpResponse.json({ statusCode: status, message }, { status });
 
 export const userHandlers = [
+  http.get('*/api/event-groups', ({ request }) => {
+    const user = mockUser(request);
+    if (!user) return unauthorized();
+    return HttpResponse.json(
+      mockEventGroups.filter(({ id }) => user.role === 'ADMIN' || user.groupIds?.includes(id)),
+    );
+  }),
+  http.post('*/api/event-groups', async ({ request }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const parsed = CreateEventGroupSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return message(400, 'Neplatný název.');
+    if (mockEventGroups.some(({ name }) => name.toLowerCase() === parsed.data.name.toLowerCase()))
+      return message(409, 'Skupina s tímto názvem už existuje.');
+    const group = EventGroupSchema.parse({ ...parsed.data, id: crypto.randomUUID() });
+    mockEventGroups.push(group);
+    return HttpResponse.json(group, { status: 201 });
+  }),
+  http.patch('*/api/users/:id/groups', async ({ params, request }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const user = users.find(({ id }) => id === params.id);
+    if (!user) return message(404, 'Uživatel nenalezen.');
+    const parsed = UpdateEventGroupMembershipSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return message(400, 'Neplatný vstup.');
+    const { groupId, member } = parsed.data;
+    if (!mockEventGroups.some(({ id }) => id === groupId)) return message(404, 'Skupina nenalezena.');
+    const groups = new Set(user.groupIds);
+    if (member) groups.add(groupId);
+    else groups.delete(groupId);
+    user.groupIds = [...groups];
+    return HttpResponse.json(AdminUserSchema.parse(user));
+  }),
+  http.get('*/api/users/search', ({ request }) => {
+    const error = authorize(request);
+    if (error) return error;
+    const query = AdminUserSearchSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!query.success) return message(400, 'Neplatný vstup.');
+    const { q = '', page, pageSize } = query.data;
+    const term = q.toLowerCase();
+    const found = users
+      .filter((user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term))
+      .sort((a, b) => a.email.localeCompare(b.email));
+    const current = Math.min(page, Math.max(1, Math.ceil(found.length / pageSize)));
+    const start = (current - 1) * pageSize;
+    return HttpResponse.json(
+      AdminUserSearchResultSchema.parse({
+        items: found.slice(start, start + pageSize),
+        total: found.length,
+        page: current,
+        pageSize,
+      }),
+    );
+  }),
   http.get('*/api/users', ({ request }) => {
     const error = authorize(request);
     if (error) return error;

@@ -28,6 +28,7 @@ export async function readOccupancy(
     item: { id: string; roomId: string; startsAt: Date; endsAt: Date },
     kind: OccupancyItem['kind'],
     title: string,
+    reservationStatus?: OccupancyItem['reservationStatus'],
   ) =>
     grouped.get(item.roomId)!.push({
       kind,
@@ -35,6 +36,7 @@ export async function readOccupancy(
       startsAt: item.startsAt.toISOString(),
       endsAt: item.endsAt.toISOString(),
       refId: item.id,
+      ...(reservationStatus ? { reservationStatus } : {}),
     });
   for (const item of schedule) add(item, 'SCHEDULE', item.slot.title);
   for (const item of reservations)
@@ -44,6 +46,7 @@ export async function readOccupancy(
       item.event.status === 'PUBLISHED' && item.event.visibility === 'PUBLIC'
         ? item.event.title
         : 'Rezervováno',
+      item.status === 'PENDING' ? 'PENDING' : 'CONFIRMED',
     );
   for (const item of blocks) add(item, 'BLOCK', item.reason);
   for (const items of grouped.values())

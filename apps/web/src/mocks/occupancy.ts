@@ -29,6 +29,7 @@ export function mockOccupancy(
         )
         .map((item) => ({
           kind: 'RESERVATION' as const,
+          reservationStatus: item.status === 'PENDING' ? ('PENDING' as const) : ('CONFIRMED' as const),
           title: 'Obsazeno',
           startsAt: item.startsAt,
           endsAt: item.endsAt,

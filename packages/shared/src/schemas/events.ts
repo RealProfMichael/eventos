@@ -19,6 +19,7 @@ export const EventSchema = z.object({
   hasImage: z.boolean().optional(),
   status: z.enum(EventStatuses),
   visibility: z.enum(EventVisibilities),
+  audienceGroupId: z.string().nullable().optional(),
   expectedAttendees: z.number().int(),
   capacityLimit: z.number().int().nullable(),
   registrationOpen: z.boolean(),
@@ -50,6 +51,7 @@ export const CreateEventSchema = z.object({
     .max(200, 'Název akce může mít nejvýše 200 znaků.'),
   description: z.string().max(5000, 'Popis může mít nejvýše 5 000 znaků.').optional(),
   visibility: z.enum(EventVisibilities).default('PUBLIC'),
+  audienceGroupId: z.string().min(1).nullable().optional(),
   expectedAttendees: z
     .number({ invalid_type_error: 'Zadejte počet.' })
     .int('Zadejte celé číslo.')
@@ -163,7 +165,11 @@ export const ReservationApprovalItemSchema = ReservationSchema.pick({
   startsAt: true,
   endsAt: true,
   status: true,
-}).extend({ status: z.literal('PENDING'), requiredCapacity: z.number().int().positive() });
+}).extend({
+  status: z.literal('PENDING'),
+  requiredCapacity: z.number().int().positive(),
+  canApprove: z.boolean().optional(),
+});
 
 export const CreateRoomBlockSchema = z
   .object({

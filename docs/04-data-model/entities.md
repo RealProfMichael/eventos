@@ -157,24 +157,34 @@ erDiagram
 - **Event:** obsah a stav akce. **Nemá vlastní čas ani místnost**; ty nese aktivní rezervace. `registrationOpen` je explicitní přepínač přihlašování (zavírá se např. při PENDING nebo výpadku). `capacityLimit` je volitelný; pokud chybí, platí `expectedAttendees`.
 - **Reservation:** interval `[startsAt, endsAt)` v jedné místnosti. `requestedById` je žadatel, `decidedById`/`decidedAt` vyplňuje rozhodnutí správce. V základním workflow má akce nejvýše jednu aktivní rezervaci (PENDING nebo CONFIRMED); ostatní (REJECTED, CANCELLED) jsou historie. `note` je poznámka k žádosti.
 - **Registration:** jedna přihláška na dvojici `(eventId, userId)`. `createdAt` slouží zároveň jako **čas vstupu do fronty**; FIFO pořadí je `createdAt, id`. Při opětovném přihlášení se záznam znovu aktivuje a čas se nastaví znovu.
+- **EventGroup a EventGroupMember:** skupinu vytvoří admin. Vazba na uživatele má složený klíč `(groupId, userId)`. Akce může odkazovat na jednu skupinu, pokud používá viditelnost INTERNAL.
 
 ## 4. Systémové záznamy
 
 ```mermaid
 erDiagram
-  User ||--o{ Notification : "zprávy"
+  User ||--o{ Notification : "má doručení"
+  NotificationMessage ||--o{ Notification : "má příjemce"
   User |o--o{ AuditLog : "aktér"
   User ||--o{ AiAction : "návrhy"
 
-  Notification {
+  NotificationMessage {
     String id PK
-    String userId FK
     String type
     String title
     String body
     String link
+  }
+  Notification {
+    String id PK
+    String userId FK
+    String messageId FK
+    String dedupeKey
     DateTime readAt "null = nepřečteno"
     DateTime emailSentAt "null = e-mail neodeslán"
+    Int emailAttempts
+    DateTime nextEmailAttemptAt
+    DateTime emailClaimUntil
     DateTime createdAt
   }
   AuditLog {
@@ -208,29 +218,32 @@ erDiagram
   }
 ```
 
-- **Notification:** in-app zpráva uživatele s příznaky přečtení a odeslání e-mailu. Neobsahuje stav doručení, počet pokusů ani klíč pro idempotenci (viz mezery v [integrity.md](integrity.md)).
+- **NotificationMessage / Notification:** společný obsah a samostatný stav doručení pro každého uživatele. `(userId, dedupeKey)` chrání před opakováním. `NotificationRequest` drží u výslovné zprávy kontrolní otisk textu pro ověření opakované žádosti.
 - **AuditLog:** aktér a změna zapsané ve **stejné transakci** jako změna ([ADR-002](../adr/002-concurrency-and-consistency.md)). `actorType` je USER, AI nebo SYSTEM (nastavuje server). `actorId` je null pro SYSTEM nebo smazaného uživatele. `changes` nese původní a nové hodnoty. Odkaz na entitu je polymorfní, bez cizího klíče.
 - **AiAction:** persistovaný návrh AI. `operation` je JSON validovaný schématem `AiOperationSchema` (druhy `CREATE_EVENT`, `CREATE_RESERVATION`, `CHANGE_RESERVATION`, `CANCEL_RESERVATION`, `REGISTER_FOR_EVENT`, `NOTIFY_ATTENDEES`). Platnost 10 minut je v `expiresAt`. Stav je textový sloupec s `CHECK` omezením na povolené hodnoty.
 - **SyncRun:** diagnostika běhů importu (`kind`, `status`, `stats`, `error`). Nemá cizí klíč na místnosti; pokrytí je na `Room`.
 
 ## 5. Vazby a mazání (`onDelete`)
 
-| Vazba                               | Chování při smazání rodiče | Poznámka                                                      |
-| ----------------------------------- | -------------------------- | ------------------------------------------------------------- |
-| `Room → Building`                   | `RESTRICT`                 | budovu s místnostmi nelze smazat                              |
-| `ScheduleSlot → Room`               | `CASCADE`                  | smazání místnosti odstraní zdrojové položky                   |
-| `ScheduleOccurrence → ScheduleSlot` | `CASCADE`                  | výskyty zmizí se zdrojovou položkou (import je nahrazuje)     |
-| `ScheduleOccurrence → Room`         | `CASCADE`                  |                                                               |
-| `RoomBlock → Room`                  | `CASCADE`                  |                                                               |
-| `RoomBlock → User` (autor)          | `RESTRICT`                 | autora blokace nelze smazat                                   |
-| `Event → User` (organizátor)        | `RESTRICT`                 | organizátora s akcemi nelze smazat                            |
-| `Reservation → Event`               | `CASCADE`                  | rezervace zmizí s akcí; akce se proto **ruší stavem**, nemaže |
-| `Reservation → Room`                | `RESTRICT`                 | místnost s rezervacemi nelze smazat                           |
-| `Reservation → User` (žadatel)      | `RESTRICT`                 |                                                               |
-| `Reservation → User` (rozhodl)      | `SET NULL`                 | po smazání rozhodujícího zůstane rezervace bez rozhodujícího  |
-| `Registration → Event` / `→ User`   | `CASCADE`                  |                                                               |
-| `Notification → User`               | `CASCADE`                  |                                                               |
-| `AuditLog → User` (aktér)           | `SET NULL`                 | audit zůstává i po smazání uživatele                          |
-| `AiAction → User`                   | `CASCADE`                  |                                                               |
+| Vazba                                | Chování při smazání rodiče | Poznámka                                                      |
+| ------------------------------------ | -------------------------- | ------------------------------------------------------------- |
+| `Room → Building`                    | `RESTRICT`                 | budovu s místnostmi nelze smazat                              |
+| `ScheduleSlot → Room`                | `CASCADE`                  | smazání místnosti odstraní zdrojové položky                   |
+| `ScheduleOccurrence → ScheduleSlot`  | `CASCADE`                  | výskyty zmizí se zdrojovou položkou (import je nahrazuje)     |
+| `ScheduleOccurrence → Room`          | `CASCADE`                  |                                                               |
+| `RoomBlock → Room`                   | `CASCADE`                  |                                                               |
+| `RoomBlock → User` (autor)           | `RESTRICT`                 | autora blokace nelze smazat                                   |
+| `Event → User` (organizátor)         | `RESTRICT`                 | organizátora s akcemi nelze smazat                            |
+| `Reservation → Event`                | `CASCADE`                  | rezervace zmizí s akcí; akce se proto **ruší stavem**, nemaže |
+| `Reservation → Room`                 | `RESTRICT`                 | místnost s rezervacemi nelze smazat                           |
+| `Reservation → User` (žadatel)       | `RESTRICT`                 |                                                               |
+| `Reservation → User` (rozhodl)       | `SET NULL`                 | po smazání rozhodujícího zůstane rezervace bez rozhodujícího  |
+| `Registration → Event` / `→ User`    | `CASCADE`                  |                                                               |
+| `Notification → User`                | `CASCADE`                  |                                                               |
+| `Notification → NotificationMessage` | `RESTRICT`                 | společný obsah zůstává, dokud má příjemce                     |
+| `Event → EventGroup`                 | `RESTRICT`                 | skupinu používanou akcí nelze smazat                          |
+| `EventGroupMember → EventGroup/User` | `CASCADE`                  | členství nemá bez uživatele nebo skupiny význam               |
+| `AuditLog → User` (aktér)            | `SET NULL`                 | audit zůstává i po smazání uživatele                          |
+| `AiAction → User`                    | `CASCADE`                  |                                                               |
 
 Synchronizace STAG **nemaže lokální rezervace**: rezervace jsou na `Room` vázané přes `RESTRICT` a import nahrazuje jen `ScheduleSlot` a `ScheduleOccurrence` ([ADR-005](../adr/005-stag-sync-and-coverage.md)).

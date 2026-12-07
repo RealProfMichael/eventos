@@ -1,10 +1,23 @@
-import { AdminUserSchema, type AdminCreateUser, type UpdateUserRole } from '@eventos/shared';
+import {
+  AdminUserSchema,
+  AdminUserSearchResultSchema,
+  EventGroupSchema,
+  type AdminCreateUser,
+  type AdminUserSearch,
+  type UpdateUserRole,
+  type UpdateEventGroupMembership,
+} from '@eventos/shared';
 import { api } from './api';
 
 const userPath = (id: string) => `/users/${encodeURIComponent(id)}`;
 
 export const usersApi = {
   list: async () => AdminUserSchema.array().parse(await api.get('/users')),
+  search: async (query: Partial<AdminUserSearch>) =>
+    AdminUserSearchResultSchema.parse(await api.get('/users/search', query)),
+  eventGroups: async () => EventGroupSchema.array().parse(await api.get('/event-groups')),
+  updateGroup: async (id: string, input: UpdateEventGroupMembership) =>
+    AdminUserSchema.parse(await api.patch(`${userPath(id)}/groups`, input)),
   updateRole: async (id: string, body: UpdateUserRole) =>
     AdminUserSchema.parse(await api.patch(userPath(id), body)),
   create: async (body: AdminCreateUser) => AdminUserSchema.parse(await api.post('/users', body)),

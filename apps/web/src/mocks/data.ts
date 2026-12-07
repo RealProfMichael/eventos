@@ -1,4 +1,4 @@
-import type { AdminUser, Building, Room } from '@eventos/shared';
+import type { AdminUser, Building, EventGroup, Room } from '@eventos/shared';
 
 export const users: AdminUser[] = [
   { id: 'admin', email: 'admin@eventos.local', name: 'Adéla Adminová', role: 'ADMIN' },
@@ -6,6 +6,7 @@ export const users: AdminUser[] = [
   { id: 'organizer', email: 'organizator@eventos.local', name: 'Olga Organizátorová', role: 'ORGANIZER' },
   { id: 'member', email: 'student@eventos.local', name: 'Standa Student', role: 'MEMBER' },
 ];
+export const mockEventGroups: EventGroup[] = [];
 export const buildings: Building[] = [
   {
     id: 'b1',

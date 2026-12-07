@@ -10,7 +10,7 @@ Podkladem je dodaná prezentace `MOIS27_c01_v1 (2).pptx` v nadřazené projektov
 | AI ovládající systém, vlastní MCP preferováno     | agent → náš MCP → REST, potvrzované zápisy        | čtení i provedená akce s auditem          |
 | Funkce dostupné i bez AI                          | hledání, plánování, přesun, přihlášky, notifikace | stejný scénář ručně a přes AI             |
 | Business, UC, architektura, data a infrastruktura | pět tematických složek v docs                     | dokumenty odpovídající skutečnému systému |
-| Nejméně dvě konzultace                            | první dle harmonogramu, druhou objednat           | datum, připomínky a jejich vypořádání     |
+| Nejméně dvě konzultace                            | průběžná konzultace a kontrola funkční verze      | časová osa a vypořádání poznámek z 2. 12. |
 | Prezentace pro business zadavatele                | problém, přínos, provozní scénář a ukázka         | krátká prezentace + reprodukovatelné demo |
 
 **Šestičlenný tým potřebuje výslovné odsouhlasení:** prezentace uvádí týmy po 4–5. Vedoucí ověří výjimku a zapíše výsledek do Issue WP-F0-13. Obsah projektu sám o sobě tuto podmínku neřeší.
@@ -22,7 +22,7 @@ Podkladem je dodaná prezentace `MOIS27_c01_v1 (2).pptx` v nadřazené projektov
 | Kontrolní den                | 4. 11. 2026  |
 | Finální prezentace/odevzdání | 9. 12. 2026  |
 
-Interní uzávěrka rozšíření je 25. 11., aby zbyl čas na propojení a nácvik. Termín druhé konzultace zatím není potvrzený. Pořadí prací a kritéria milníků jsou v [ROADMAP](ROADMAP.md).
+Interní plán počítal s uzávěrkou rozšíření 25. 11. Konzultace funkčního prototypu proběhla 2. 12. Připomínky, způsob ověření a manažerský harmonogram shrnuje [podklad k odevzdání](01-business/02-final-offer.md). Původní pořadí prací a kritéria milníků jsou v [ROADMAP](ROADMAP.md).
 
 Závazný rozsah: katalog, ověřená dostupnost, vlastní akce a rezervace, role, schvalování, přihlášky a čekací listina, kalendář, změny a alternativy, výpadky, historie, notifikace, ruční i AI ovládání. Volitelné jsou SSO, mapa, mobilní aplikace a veřejné produkční nasazení. Nepracujeme s oficiálním zápisem rezervací do STAG.
 
