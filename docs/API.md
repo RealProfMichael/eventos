@@ -92,7 +92,10 @@ REST, MCP i chat sdílejí limit 30 uložených návrhů na uživatele za posled
 60 sekund; překročení vrací 429. Neprovedené návrhy bez výsledku se uklízejí
 24 hodin po expiraci. Provedené akce a audit zůstávají zachované.
 S `AI_DRAFT_PROPOSALS_ENABLED=true` používá endpoint stejnou službu jako chat.
-Confirm/cancel z #112 vrací 200; confirm přijímá CREATE_EVENT a PLAN_RESERVATION.
-Potvrzení ostatních tří typů z A-20 vrací 409 bez doménového zápisu; cizí vlastník
+Confirm/cancel vrací 200; confirm přijímá CREATE_EVENT, PLAN_RESERVATION a
+navazující CREATE_RESERVATION z REST/MCP. Poslední operace používá existující
+akci, zachová poznámku a vrací výsledek s `eventId`, `reservationId` a
+`reservationStatus` (PENDING/CONFIRMED). Potvrzení CANCEL_RESERVATION a
+REGISTER_FOR_EVENT vrací 409 bez doménového zápisu; cizí vlastník
 má 404. Vypnutá funkce odmítá nové návrhy 403 a resolve 404.
 [Přesný rozsah, MCP nástroje a ověření](AI-ACTIONS.md).

@@ -1,5 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AiActionSchema, AiConfirmableOperationSchema, formatPrague, type AiAction } from '@eventos/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AiActionSchema,
+  AiConfirmableOperationSchema,
+  EventDetailSchema,
+  RoomSchema,
+  formatPrague,
+  type AiAction,
+} from '@eventos/shared';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -22,15 +29,49 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
         void queryClient.invalidateQueries({ queryKey: ['audit'] });
         void queryClient.invalidateQueries({ queryKey: ['calendar'] });
         void queryClient.invalidateQueries({ queryKey: ['rooms'] });
+        void queryClient.invalidateQueries({ queryKey: ['reservations'] });
+        void queryClient.invalidateQueries({ queryKey: ['occupancy'] });
+        void queryClient.invalidateQueries({ queryKey: ['availability'] });
       }
     },
   });
   const action = update.data ?? proposal;
+  const rawReservation = action.operation.kind === 'CREATE_RESERVATION' ? action.operation : null;
+  const preview = useQuery({
+    queryKey: ['ai-reservation-preview', action.id],
+    enabled: !!rawReservation && action.status === 'PROPOSED',
+    retry: false,
+    queryFn: async () => {
+      if (!rawReservation) throw new Error('Chybí návrh rezervace.');
+      const [event, room] = await Promise.all([
+        api
+          .get(`/events/${encodeURIComponent(rawReservation.input.eventId)}`)
+          .then((data) => EventDetailSchema.parse(data)),
+        api
+          .get(`/rooms/${encodeURIComponent(rawReservation.input.roomId)}`)
+          .then((data) => RoomSchema.parse(data)),
+      ]);
+      return { event, room };
+    },
+  });
   const parsedOperation = AiConfirmableOperationSchema.safeParse(action.operation);
   if (!parsedOperation.success)
     return <p role="status">Tento typ návrhu zatím nelze potvrdit. Žádná změna nebyla provedena.</p>;
   const operation = parsedOperation.data;
-  const booking = operation.kind === 'PLAN_RESERVATION' ? operation : null;
+  const booking =
+    operation.kind === 'PLAN_RESERVATION'
+      ? operation
+      : operation.kind === 'CREATE_RESERVATION'
+        ? {
+            eventLabel: preview.data?.event.title,
+            roomLabel: preview.data
+              ? `${preview.data.room.buildingCode} / ${preview.data.room.code}`
+              : undefined,
+            slot: { ...operation.input, expectedAttendees: preview.data?.event.expectedAttendees },
+            requiresApproval: preview.data?.room.requiresApproval,
+          }
+        : null;
+  const previewReady = !rawReservation || preview.isSuccess;
   const result = resultSchema.safeParse(action.result);
   return (
     <div className="space-y-2 rounded-lg border border-brand-200 bg-white p-3">
@@ -40,32 +81,49 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
           <p>{operation.input.expectedAttendees} účastníků · Bez termínu a bez rezervace</p>
           {operation.input.description && <p className="break-words">{operation.input.description}</p>}
         </>
-      ) : (
+      ) : booking ? (
         <>
-          <p className="font-semibold">Návrh rezervace: {operation.eventLabel}</p>
-          <p>
-            {operation.roomLabel} · {operation.slot.expectedAttendees} účastníků
+          <p className="font-semibold">
+            Návrh rezervace{booking?.eventLabel ? `: ${booking.eventLabel}` : ''}
           </p>
+          {booking?.roomLabel && (
+            <p>
+              {booking.roomLabel} · {booking.slot.expectedAttendees} účastníků
+            </p>
+          )}
           <p>
-            {formatPrague(operation.slot.startsAt)} –{' '}
-            {formatPrague(operation.slot.endsAt, { timeStyle: 'short' })}
+            {formatPrague(booking.slot.startsAt)} – {formatPrague(booking.slot.endsAt)}
           </p>
-          <p>
-            {operation.requiresApproval
-              ? 'Po uložení čeká na schválení správce prostoru.'
-              : 'Po kontrole se rezervace potvrdí automaticky.'}
-          </p>
+          {booking?.requiresApproval !== undefined && (
+            <p>
+              {booking.requiresApproval
+                ? 'Po uložení čeká na schválení správce prostoru.'
+                : 'Po kontrole se rezervace potvrdí automaticky.'}
+            </p>
+          )}
+          {operation.kind === 'CREATE_RESERVATION' && operation.input.note && (
+            <p className="whitespace-pre-wrap break-words">Poznámka: {operation.input.note}</p>
+          )}
         </>
-      )}
+      ) : null}
       {action.status === 'PROPOSED' && (
         <>
+          {rawReservation && preview.isPending && <p role="status">Načítám souhrn akce a místnosti…</p>}
+          {rawReservation && preview.isError && (
+            <div role="alert">
+              <p>Souhrn rezervace se nepodařilo načíst. Bez něj nelze návrh potvrdit.</p>
+              <Button variant="outline" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
+                Načíst souhrn znovu
+              </Button>
+            </div>
+          )}
           <p className="text-slate-600">
             {booking
               ? 'Potvrzením se dostupnost znovu ověří a rezervace uloží.'
               : 'Potvrzením uložíte koncept. Akce se nezveřejní.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={update.isPending} onClick={() => update.mutate('confirm')}>
+            <Button disabled={update.isPending || !previewReady} onClick={() => update.mutate('confirm')}>
               {booking ? 'Potvrdit rezervaci' : 'Potvrdit koncept'}
             </Button>
             <Button variant="outline" disabled={update.isPending} onClick={() => update.mutate('cancel')}>

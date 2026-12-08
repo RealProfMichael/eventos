@@ -896,7 +896,7 @@ POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z 
 
 Fáze 2, uzávěrka 2026-11-04.
 
-Karta návrhu Potvrdit/Zrušit. Server znovu ověří vlastníka, PROPOSED stav, expiraci, současnou roli, kapacitu a konflikt. Atomické provedení s AiAction stavem a auditem AI; opakované potvrzení neprovede zápis podruhé. Selhání vrací důvod a žádnou částečnou změnu. Integrace testuje dva současné confirm.
+Mezikrok na #113 přidává potvrzení CREATE_RESERVATION z REST/MCP přes společný resolver a ReservationsService.createInTransaction, aktuální práva, pokrytí, kapacitu, konflikty, audit AI a atomické EXECUTED. Karta načte autorizovaný souhrn akce/místnosti, ukáže pražský čas a poznámku a při chybě blokuje potvrzení. Regrese ověřuje stejný i rozdílné souběžné návrhy, PENDING/CONFIRMED a rollback chyby auditu; viz docs/AI-ACTIONS.md. Čeká na review/CI. CANCEL_RESERVATION a REGISTER_FOR_EVENT jsou dál pouze návrhy, proto A-21 není celé dokončené.
 
 **Rozsah:** `apps/web/src/features/ai-chat/`, `apps/api/src/modules/ai/`.
 

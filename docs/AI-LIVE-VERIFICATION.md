@@ -1,4 +1,27 @@
-# Živé ověření AI backendu — 30. 10. 2026
+# Živé ověření AI backendu
+
+## Nácvik před prezentací — 8. 12. 2026
+
+Na větvi #117 s aktualizovaným základem #113 a masterem po #127 prošly dva
+dotazy přes skutečný nakonfigurovaný model, SSE API a vlastní HTTP MCP.
+Použil se Node.js 24.22.1 a oddělená PostgreSQL 17 databáze
+`eventos_a20_master_20261208_test` s fixture seedem; API a MCP měly dočasné
+porty. Klíč zůstal v backendu. Existující lokální konfigurace se nepřepisovala.
+
+- Výpis budov zavolal `list_buildings` a vrátil A, J a S.
+- „Najdi v budově J ověřenou volnou místnost pro 50 lidí dne 10. prosince
+  2026 od 18:00 do 19:00, čas Europe/Prague. Uveď zdroj a pokrytí rozvrhu.
+  Zatím nic nerezervuj.“ zavolalo `resolve_local_time` a `find_available_rooms`.
+  Odpověď doporučila J / J1, 150 míst, celý interval 18:00–19:00 a upozornila
+  na neověřený rozvrh části místností. Oba streamy skončily `done`, bez `error`.
+
+Jde o čtecí ověření přes API, nikoli nový prohlížečový nácvik ani živé potvrzení
+rezervace. Použitá data jsou FIXTURE, ne aktuální dostupnost univerzity.
+Při prezentaci ukažte také kartu nástroje se zdrojem a pokrytím. Dostupnost
+modelu, dat i termínu znovu ověřte před ukázkou; rezervaci samotným hledáním
+nevytvoříte. Pro potvrzovací karty je nutné `AI_DRAFT_PROPOSALS_ENABLED=true`.
+
+## Historické ověření — 30. 10. 2026
 
 Model: `gemini-3.5-flash-lite`, skutečné Gemini API. Lokální PostgreSQL, API
 na portu 3000 a vlastní HTTP MCP na portu 3001; Node.js 24.22.2. Klíč je pouze

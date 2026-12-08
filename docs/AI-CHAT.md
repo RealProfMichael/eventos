@@ -42,8 +42,11 @@ budovami; nesimuluje rozhodování modelu a nikdy nepřechází na skutečnou AI
   zastavené generování se automaticky neopakují.
 - Přijatý základ #112 obsahuje kartu Potvrdit/Zrušit pro CREATE_EVENT
   a PLAN_RESERVATION při zapnuté funkci AI návrhů. [REST/MCP přírůstek A-20](AI-ACTIONS.md)
-  používá stejný resolver a shared seznam potvrditelných operací. Tři další
-  typy lze zatím jen uložit; karta u nich vysvětlí nedostupné potvrzení bez tlačítka.
+  používá stejný resolver a shared seznam potvrditelných operací. Navazující A-21
+  podporuje také CREATE_RESERVATION: karta načte názvy akce/místnosti, zobrazí čas
+  v Praze a poznámku; při chybě souhrnu zablokuje potvrzení a nabídne opakované čtení.
+  CANCEL_RESERVATION a REGISTER_FOR_EVENT lze zatím jen uložit; karta u nich
+  vysvětlí nedostupné potvrzení bez tlačítka.
   Samotný návrh nic neprovede, zápis vznikne až po úspěšném potvrzení serverem.
 
 ## Složení implementace

@@ -8,7 +8,7 @@ ve webu patří A-12 a je propojený v navazující implementaci [webového chat
 backend lze také použít přes příkaz níže. [A-20](AI-ACTIONS.md) přidává
 ukládání návrhů přes REST/MCP do stejného `AiDraftActions` jako chat. Confirm/cancel
 používají společný tok vlastníka, expirace, role a atomického AI zápisu.
-Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od typů,
+Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION/CREATE_RESERVATION od typů,
 které lze zatím pouze uložit a jejichž confirm vrací 409 bez doménového zápisu.
 
 ## Jak tok funguje
