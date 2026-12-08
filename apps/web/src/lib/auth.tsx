@@ -1,4 +1,10 @@
-import { LoginResponseSchema, type RegisterRequest, type Role, type User } from '@eventos/shared';
+import {
+  LoginResponseSchema,
+  type BootstrapAdminRequest,
+  type RegisterRequest,
+  type Role,
+  type User,
+} from '@eventos/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -21,6 +27,7 @@ interface AuthState {
   notice: AuthNotice | null;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
+  createFirstAdmin: (input: BootstrapAdminRequest) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: Role[]) => boolean;
 }
@@ -81,6 +88,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [signIn],
   );
   const register = useCallback((input: RegisterRequest) => signIn('/auth/register', input), [signIn]);
+  const createFirstAdmin = useCallback(
+    async (input: RegisterRequest) => {
+      const res = LoginResponseSchema.parse(await api.post('/auth/bootstrap-admin', input));
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      tokenStorage.set(res.accessToken);
+      setNotice(null);
+      setUser(res.user);
+    },
+    [queryClient],
+  );
 
   const endSession = useCallback(
     (reason: AuthNotice | null) => {
@@ -146,8 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, loading, notice, login, register, logout, hasRole }),
-    [user, loading, notice, login, register, logout, hasRole],
+    () => ({ user, loading, notice, login, register, createFirstAdmin, logout, hasRole }),
+    [user, loading, notice, login, register, createFirstAdmin, logout, hasRole],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -96,7 +96,7 @@ async function handleMcp(
 export function startMcpHttp({
   baseUrl,
   port,
-  host = '127.0.0.1',
+  host = process.env.MCP_HOST ?? '127.0.0.1',
   allowedOrigins = [],
 }: McpHttpOptions): Promise<Server> {
   const server = createServer(async (req, res) => {

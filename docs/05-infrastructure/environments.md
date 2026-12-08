@@ -2,14 +2,14 @@
 
 ## 1. Přehled prostředí
 
-| Prostředí           | Spuštění                                                                           | Co běží                                                          | Data                                    |
-| ------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
-| **Mock**            | `pnpm setup:mock`, `pnpm dev`                                                      | jen web proti MSW mockům (`apps/web/src/mocks`), port 5173       | menší katalog v mocku, bez DB           |
-| **Plný lokální**    | `pnpm setup:full`, `pnpm db:up`, `pnpm db:deploy`, `pnpm db:seed`, `pnpm dev:full` | web (5173), API (3000), PostgreSQL, Mailpit, Adminer             | seed z `fixtures/stag` + demo uživatelé |
-| **MCP lokálně**     | `pnpm build`, `pnpm mcp:stdio` / `pnpm mcp:inspect`                                | stdio MCP server proti běžícímu API                              | z API                                   |
-| **Integrační test** | `pnpm test:integration` s `TEST_DATABASE_URL`                                      | oddělená DB `*_test`, API na volném portu                        | migrace + dvojí seed, uklízí po sobě    |
-| **CI**              | GitHub Actions (`ci.yml`)                                                          | `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 service | DB `eventos_test`, bez externích služeb |
-| **Produkce**        | **návrh**, viz [deployment.md](deployment.md)                                      | API, web, MCP, DB, SMTP, HTTPS                                   | skutečná data, zálohy                   |
+| Prostředí           | Spuštění                                                                                     | Co běží                                                          | Data                                    |
+| ------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
+| **Mock**            | `pnpm setup:mock`, `pnpm dev`                                                                | jen web proti MSW mockům (`apps/web/src/mocks`), port 5173       | menší katalog v mocku, bez DB           |
+| **Plný lokální**    | `pnpm setup:full`, `pnpm db:up`, `pnpm db:deploy`, volitelně `pnpm db:seed`, `pnpm dev:full` | web (5173), API (3000), PostgreSQL, Mailpit, Adminer             | demo seed je výslovný krok              |
+| **MCP lokálně**     | `pnpm build`, `pnpm mcp:stdio` / `pnpm mcp:inspect`                                          | stdio MCP server proti běžícímu API                              | z API                                   |
+| **Integrační test** | `pnpm test:integration` s `TEST_DATABASE_URL`                                                | oddělená DB `*_test`, API na volném portu                        | migrace + dvojí seed, uklízí po sobě    |
+| **CI**              | GitHub Actions (`ci.yml`)                                                                    | `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 service | DB `eventos_test`, bez externích služeb |
+| **Produkce**        | **návrh**, viz [deployment.md](deployment.md)                                                | API, web, MCP, DB, SMTP, HTTPS                                   | skutečná data, zálohy                   |
 
 Společné požadavky: **Node.js 24** (`.node-version`, v `package.json` `engines` `>=24 <25`; `scripts/preflight.mjs` povolí jen hlavní verzi 24), **pnpm 10.34.6** (`packageManager`), Docker pro DB.
 
@@ -31,6 +31,10 @@ Společné požadavky: **Node.js 24** (`.node-version`, v `package.json` `engine
 | `JWT_EXPIRES_IN`               | `7d`                                                                | platnost tokenu (integrační test používá `1h`)              | ne               |
 | `STAG_BASE_URL`                | `https://stagws.uhk.cz/ws/services/rest2`                           | zdroj budov, místností a rozvrhů (I-01 až I-04)             | ne               |
 | `STAG_SYNC_CRON`               | `0 3 * * *`                                                         | plán synchronizace (denně ve 3:00)                          | ne               |
+| `STAG_SYNC_ENABLED`            | `false`                                                             | opt-in plánovaná synchronizace                              | ne               |
+| `STAG_SYNC_BUILDINGS`          | `J`                                                                 | čárkou oddělené kódy budov; povinné při zapnuté automatice  | ne               |
+| `STAG_SYNC_DAYS`               | `14`                                                                | počet dní rozvrhu, 1–60                                     | ne               |
+| `STAG_SYNC_ROOM_CODES`         | prázdné                                                             | volitelné omezení synchronizace na kódy místností           | ne               |
 | `STAG_SEMESTER`                | `ZS`                                                                | semestr pro import                                          | ne               |
 | `SMTP_HOST` / `SMTP_PORT`      | `localhost` / `1025`                                                | odesílání e-mailů; lokálně Mailpit (B-23)                   | v produkci ano   |
 | `MAIL_FROM`                    | `EventOS <noreply@eventos.local>`                                   | odesílatel                                                  | ne               |

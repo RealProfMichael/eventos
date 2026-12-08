@@ -44,6 +44,7 @@ const recoverySmtp = await createNotificationSmtp();
 const env = {
   ...process.env,
   DATABASE_URL: testUrl,
+  ADMIN_BOOTSTRAP_ENABLED: 'false',
   // The base API tests missing configuration; the controlled AI child supplies its own fake key.
   GOOGLE_GENERATIVE_AI_API_KEY: '',
   AI_DRAFT_PROPOSALS_ENABLED: 'true',
@@ -148,6 +149,22 @@ async function waitForApi() {
 }
 
 async function verifyExistingIntegration(shared) {
+  assert.deepEqual((await request('/auth/bootstrap-status')).data, { required: false });
+  assert.equal(
+    (
+      await request('/auth/bootstrap-admin', {
+        method: 'POST',
+        body: {
+          email: 'first@example.test',
+          name: 'First Admin',
+          password: 'StrongPassword123!',
+          bootstrapToken: 'integration-bootstrap-secret-32-characters',
+        },
+      })
+    ).status,
+    403,
+  );
+  await verifyFirstAdminBootstrap();
   await verifyNotifications({ prisma, request, shared, requireApi });
   await verifyAudit({ prisma, request, shared, requireApi });
   await verifyUsers({ prisma, request, shared });
@@ -634,6 +651,48 @@ async function verifyExistingIntegration(shared) {
   console.log(
     `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 10 MCP tools.`,
   );
+}
+
+async function verifyFirstAdminBootstrap() {
+  const { AuthService } = await import('../apps/api/dist/modules/auth/auth.service.js');
+  const priorSetting = process.env.ADMIN_BOOTSTRAP_ENABLED;
+  const priorToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+  const admin = await prisma.user.findUniqueOrThrow({
+    where: { email: 'admin@eventos.local' },
+    select: { id: true, role: true },
+  });
+  const createdEmail = `bootstrap-${randomUUID()}@eventos.local`;
+  try {
+    await prisma.user.update({ where: { id: admin.id }, data: { role: 'MEMBER' } });
+    process.env.ADMIN_BOOTSTRAP_ENABLED = 'true';
+    process.env.ADMIN_BOOTSTRAP_TOKEN = 'integration-bootstrap-secret-32-characters';
+    const service = new AuthService(prisma, { signAsync: async () => 'integration-token' });
+    assert.deepEqual(await service.bootstrapStatus(), { required: true });
+    const created = await service.bootstrapAdmin({
+      email: createdEmail,
+      name: 'Integration Admin',
+      password: 'StrongPassword123!',
+      bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN,
+    });
+    assert.equal(created.user.role, 'ADMIN');
+    assert.equal(created.accessToken, 'integration-token');
+    await assert.rejects(
+      service.bootstrapAdmin({
+        email: `second-${randomUUID()}@eventos.local`,
+        name: 'Second Admin',
+        password: 'StrongPassword123!',
+        bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN,
+      }),
+      (error) => error?.getStatus?.() === 409,
+    );
+  } finally {
+    await prisma.user.deleteMany({ where: { email: createdEmail } });
+    await prisma.user.update({ where: { id: admin.id }, data: { role: admin.role } });
+    if (priorSetting === undefined) delete process.env.ADMIN_BOOTSTRAP_ENABLED;
+    else process.env.ADMIN_BOOTSTRAP_ENABLED = priorSetting;
+    if (priorToken === undefined) delete process.env.ADMIN_BOOTSTRAP_TOKEN;
+    else process.env.ADMIN_BOOTSTRAP_TOKEN = priorToken;
+  }
 }
 
 try {

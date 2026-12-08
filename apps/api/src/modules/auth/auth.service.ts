@@ -1,9 +1,24 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { ChangePassword, LoginRequest, LoginResponse, RegisterRequest, User } from '@eventos/shared';
+import { timingSafeEqual } from 'node:crypto';
+import type {
+  BootstrapAdminRequest,
+  ChangePassword,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  User,
+} from '@eventos/shared';
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { withResourceLocks } from '../../common/prisma/resource-locks';
 
 export const BCRYPT_ROUNDS = 10;
 
@@ -13,6 +28,56 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
   ) {}
+
+  async bootstrapStatus() {
+    if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true') return { required: false };
+    const admin = await this.prisma.user.findFirst({
+      where: { role: 'ADMIN' },
+      select: { id: true },
+    });
+    return { required: !admin };
+  }
+
+  async bootstrapAdmin(input: BootstrapAdminRequest): Promise<LoginResponse> {
+    if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true') {
+      throw new ForbiddenException('Inicializace prvního správce není povolena.');
+    }
+    const expectedToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+    const suppliedToken = Buffer.from(input.bootstrapToken);
+    const configuredToken = expectedToken ? Buffer.from(expectedToken) : Buffer.alloc(0);
+    if (
+      configuredToken.length < 32 ||
+      suppliedToken.length !== configuredToken.length ||
+      !timingSafeEqual(suppliedToken, configuredToken)
+    ) {
+      throw new ForbiddenException('Jednorázový klíč inicializace není platný.');
+    }
+    const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+    try {
+      const user = await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        // Share the role-management lock and check any prior admin, including disabled accounts.
+        const existingAdmin = await tx.user.findFirst({
+          where: { role: 'ADMIN' },
+          select: { id: true },
+        });
+        if (existingAdmin) throw new ConflictException('První správce už byl vytvořen.');
+        return tx.user.create({
+          data: {
+            email: input.email.toLowerCase(),
+            name: input.name,
+            passwordHash,
+            role: 'ADMIN',
+          },
+        });
+      });
+      return { accessToken: await this.sign(user), user: this.toDto(user) };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Účet s tímto e-mailem už existuje');
+      }
+      throw error;
+    }
+  }
 
   async login({ email, password }: LoginRequest): Promise<LoginResponse> {
     const domain = process.env.LOCAL_LOGIN_DOMAIN;

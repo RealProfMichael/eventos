@@ -1,13 +1,13 @@
 # 05 – Infrastruktura a ověření
 
-Vývojový postup je v [README](../../README.md). Node 24 a pnpm 10.34.6 jsou společné pro Windows i CI. Docker Compose obsahuje PostgreSQL 17, Mailpit a Adminer, všechny hostitelské porty pouze na localhostu. API a web běží lokálně, produkční Docker balíček O-01 zůstává plánovaný.
+Vývojový postup je v [README](../../README.md). Node 24 a pnpm 10.34.6 jsou společné pro Windows i CI. Docker Compose nabízí vývojový profil PostgreSQL/Mailpit/Adminer i kompletní kontejnerový profil `full`; všechny hostitelské porty jsou pouze na localhostu.
 
 | Dokument                           | Obsah                                                            |
 | ---------------------------------- | ---------------------------------------------------------------- |
 | tento soubor                       | přehled vývojového postupu, konfigurace, integračních testů a CI |
 | [environments.md](environments.md) | prostředí, nastavovací skripty a proměnné API, MCP a webu        |
-| [docker.md](docker.md)             | služby, porty, svazky a příkazy vývojového compose               |
-| [deployment.md](deployment.md)     | návrh nasazení, migrace, návrat a kontrola zdraví (O-01)         |
+| [docker.md](docker.md)             | image aplikací, služby, porty, svazky a Compose profily          |
+| [deployment.md](deployment.md)     | provoz Compose, migrace, návrat a stav volitelného hostingu      |
 | [security.md](security.md)         | doložený stav zabezpečení a věci k ověření v kódu                |
 | [backup.md](backup.md)             | návrh zálohování a obnovy databáze                               |
 
@@ -48,4 +48,4 @@ V CI spouští `pnpm test:e2e` integrační sadu a přidává Chromium proti té
 
 Převod dat po prosincové konzultaci se ověřil zvlášť proti databázi z předchozích migrací. Testovací záznamy obsahovaly přečtenou i nepřečtenou zprávu, stav SMTP, český obsah a odlišný text pod dříve sdíleným klíčem. Obnova zkušebního dumpu do nové databáze zachovala stejné počty zpráv a databázovou ochranu rozvrhu rezervací. [Postup záloh](backup.md)
 
-Produkční návrh O-01 doplní image API/web/MCP, proces deploy migrací, kontrolu zdraví, proměnné prostředí, HTTPS, zálohování a obnovu. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI. Aktuální dev compose není produkční nasazení.
+O-01 dodává image API/web/MCP a Compose profil `full`; viz [docker.md](docker.md). Veřejné hostování na Render/Railway ani TLS doména nejsou nakonfigurované. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI.

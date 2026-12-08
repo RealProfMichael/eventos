@@ -1,11 +1,16 @@
 import { CalendarCheck2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { safeReturnPath } from '@/app/return-path';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { useAuth } from '@/lib/auth';
-import { RegisterRequestSchema } from '@eventos/shared';
+import {
+  AdminBootstrapStatusSchema,
+  BootstrapAdminRequestSchema,
+  RegisterRequestSchema,
+} from '@eventos/shared';
+import { api } from '@/lib/api';
 
 const localLogin = import.meta.env.VITE_LOCAL_LOGIN === 'true';
 
@@ -21,17 +26,39 @@ function sessionNotice(state: unknown) {
 }
 
 export function LoginPage() {
-  const { user, login, register } = useAuth();
+  const { user, login, register, createFirstAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = safeReturnPath(requestedReturnPath(location.state));
   const notice = sessionNotice(location.state);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [bootstrapToken, setBootstrapToken] = useState('');
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [bootstrapRequired, setBootstrapRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (import.meta.env.VITE_USE_MOCKS === 'true') return;
+    let active = true;
+    void api
+      .get('/auth/bootstrap-status')
+      .then((response) => {
+        const status = AdminBootstrapStatusSchema.parse(response);
+        if (active) {
+          setBootstrapRequired(status.required);
+          setCreating(status.required);
+        }
+      })
+      .catch(() => {
+        // Login remains available if the status probe fails; bootstrap is checked atomically by the API.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (user) return <Navigate to={returnTo} replace />;
 
@@ -41,14 +68,28 @@ export function LoginPage() {
     setError(null);
     try {
       if (creating) {
-        const input = RegisterRequestSchema.safeParse({ email: email.trim(), name, password });
-        if (!input.success) {
-          setError(
-            'Zkontrolujte jméno, e-mail a heslo. Heslo musí mít alespoň 8 znaků a vejít se do 72 bajtů.',
-          );
-          return;
+        if (bootstrapRequired) {
+          const input = BootstrapAdminRequestSchema.safeParse({
+            email: email.trim(),
+            name,
+            password,
+            bootstrapToken,
+          });
+          if (!input.success) {
+            setError('Zkontrolujte údaje a jednorázový klíč od provozovatele (alespoň 32 znaků).');
+            return;
+          }
+          await createFirstAdmin(input.data);
+        } else {
+          const input = RegisterRequestSchema.safeParse({ email: email.trim(), name, password });
+          if (!input.success) {
+            setError(
+              'Zkontrolujte jméno, e-mail a heslo. Heslo musí mít alespoň 8 znaků a vejít se do 72 bajtů.',
+            );
+            return;
+          }
+          await register(input.data);
         }
-        await register(input.data);
       } else await login(email.trim(), password);
       navigate(returnTo, { replace: true });
     } catch (err) {
@@ -64,6 +105,12 @@ export function LoginPage() {
         <div className="mb-6 flex items-center gap-2 text-xl font-semibold">
           <CalendarCheck2 className="h-7 w-7 text-brand-600" /> EventOS
         </div>
+        {bootstrapRequired && (
+          <p className="mb-4 text-sm text-slate-700">
+            Tato databáze zatím nemá správce. Zadejte jednorázový klíč od provozovatele a vytvořte prvního
+            admina.
+          </p>
+        )}
         {notice && (
           <p
             className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
@@ -77,6 +124,18 @@ export function LoginPage() {
             <label className="block text-sm font-medium">
               Jméno
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+          )}
+          {bootstrapRequired && (
+            <label className="block text-sm font-medium">
+              Jednorázový klíč od provozovatele
+              <Input
+                type="password"
+                autoComplete="off"
+                value={bootstrapToken}
+                onChange={(e) => setBootstrapToken(e.target.value)}
+                required
+              />
             </label>
           )}
           <div>
@@ -111,7 +170,13 @@ export function LoginPage() {
             </p>
           )}
           <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Zpracovávám…' : creating ? 'Vytvořit účet' : 'Přihlásit se'}
+            {busy
+              ? 'Zpracovávám…'
+              : bootstrapRequired
+                ? 'Vytvořit prvního správce'
+                : creating
+                  ? 'Vytvořit účet'
+                  : 'Přihlásit se'}
           </Button>
         </form>
         {!creating && (
@@ -122,19 +187,21 @@ export function LoginPage() {
             Zapomenuté heslo
           </Link>
         )}
-        <Button
-          variant="ghost"
-          type="button"
-          disabled={busy}
-          className="mt-3 w-full"
-          onClick={() => {
-            setCreating(!creating);
-            setPassword('');
-            setError(null);
-          }}
-        >
-          {creating ? 'Zpět k přihlášení' : 'Založit účet účastníka'}
-        </Button>
+        {!bootstrapRequired && (
+          <Button
+            variant="ghost"
+            type="button"
+            disabled={busy}
+            className="mt-3 w-full"
+            onClick={() => {
+              setCreating(!creating);
+              setPassword('');
+              setError(null);
+            }}
+          >
+            {creating ? 'Zpět k přihlášení' : 'Založit účet účastníka'}
+          </Button>
+        )}
       </Card>
     </div>
   );

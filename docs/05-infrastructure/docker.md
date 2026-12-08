@@ -1,55 +1,86 @@
 # Docker a lokální infrastruktura
 
-Soubor `docker-compose.yml` v kořeni repozitáře spouští jen **vývojovou infrastrukturu**. API, web a MCP běží lokálně přes `pnpm`. Produkční image zatím neexistují (O-01).
+Compose nabízí vývojový profil `dev` a profil celého stacku `full`. Produkční image API, webu a MCP se staví z kořene repozitáře; jednotlivé Dockerfile jsou v příslušných adresářích aplikací.
 
-## Služby
+## Vývojová infrastruktura
 
-| Služba     | Image                    | Porty (jen localhost)                          | Účel                                                                                       |
-| ---------- | ------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `postgres` | `postgres:17-alpine`     | `127.0.0.1:5432`                               | databáze `eventos` (uživatel a heslo `eventos`), svazek `pgdata`, healthcheck `pg_isready` |
-| `mailpit`  | `axllent/mailpit:latest` | `127.0.0.1:1025` (SMTP), `127.0.0.1:8025` (UI) | zachytává všechny „odeslané“ e-maily; **nic neodesílá ven**                                |
-| `adminer`  | `adminer:latest`         | `127.0.0.1:8080`                               | webové UI do databáze (server `postgres`, uživatel a heslo `eventos`)                      |
+`pnpm db:up` spustí profil `dev`: PostgreSQL 17, Mailpit a Adminer. Aplikace dál běží lokálně přes pnpm (`pnpm dev` nebo `pnpm dev:full`). Porty infrastruktury jsou svázané pouze s localhostem. `pnpm db:down` zastaví Compose služby a zachová pojmenovaný svazek databáze.
 
-- Všechny služby mají `restart: unless-stopped`. Adminer čeká na `postgres` (`depends_on`).
-- Porty jsou svázané s `127.0.0.1`, takže služby **nejsou dostupné z jiných zařízení v síti**.
-- Databáze ukládá data do pojmenovaného svazku `pgdata`; přežije restart i `docker compose down`.
-- Mailpit nemá svazek. Zprávy v něm nejsou trvalé.
+Při přechodu z profilu `dev` na `full` zastav Adminer, protože oba profily používají hostitelský port 8080. Databáze a její volume zůstanou zachované:
 
-## Příkazy
+```bash
+docker compose --profile dev stop adminer
+```
 
-| Příkaz                            | Co dělá                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm db:up`                      | spustí služby na pozadí (`docker compose up -d`)                                     |
-| `pnpm db:down`                    | zastaví a odstraní kontejnery, **svazek zachová** (`docker compose down`)            |
-| `docker compose ps`               | stav služeb a zdraví databáze                                                        |
-| `docker compose logs -f postgres` | průběžný výpis logu databáze                                                         |
-| `pnpm db:deploy`                  | aplikuje uložené migrace (bezpečné i opakovaně)                                      |
-| `pnpm db:seed`                    | načte demo uživatele, katalog, rozvrhy a ukázkovou akci (lze opakovat bez duplikace) |
-| `pnpm db:studio`                  | Prisma Studio jako alternativa k Adminer                                             |
+## Celý stack v kontejnerech
 
-**Nebezpečné příkazy:** `docker compose down -v` a `pnpm db:reset` **smažou data**. Nepoužívej je na databázi s vlastními daty a nejsou součástí běžného onboardingu.
+Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Pro vytvoření prvního správce přidej také `ADMIN_BOOTSTRAP_ENABLED=true` a tajný `ADMIN_BOOTSTRAP_TOKEN`; ve výchozím stavu je veřejný bootstrap vypnutý. Ve WSL/Bash můžeš hodnoty vygenerovat a zapsat takto:
 
-## Typické problémy
+```bash
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+printf 'ADMIN_BOOTSTRAP_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+printf 'ADMIN_BOOTSTRAP_ENABLED=true\n' >> .env
+```
 
-- **Obsazený port 5432.** Změň v `docker-compose.yml` levou část mapování (např. `127.0.0.1:5433:5432`) a stejný port uveď v `DATABASE_URL` v `apps/api/.env`.
-- **Databáze není připravená.** Počkej na stav `healthy` (`docker compose ps`), pak spusť `pnpm db:deploy`.
-- **Kontejner s názvem už existuje** (u integrační databáze). Použij volný název; neodstraňuj cizí kontejner.
-- **Jiná databáze v `DATABASE_URL`.** Nepřipojuj projekt k neznámé databázi.
+Soubor `.env` je lokální konfigurace a nesmí se commitovat. Pokud už obsahuje další nastavení, přidej do něj příslušné řádky ručně; nevytvářej druhý řádek se stejným klíčem. Tajemství zůstává stejné i po restartu kontejnerů, takže existující relace zůstávají platné. API odmítne chybějící, krátké i známé vývojové tajemství.
+
+Pak celý stack spusť jedním příkazem:
+
+```bash
+docker compose --profile full up --build -d
+```
+
+Compose spustí PostgreSQL, Mailpit, API, web a MCP HTTP server. API ověří tajemství před migracemi a následně aplikuje verzované migrace přes `prisma migrate deploy`; healthcheck čeká na dostupnou databázi. Seed se automaticky nespouští. Při otevření webu nad databází bez aktivního admina se zobrazí jednorázový formulář pro vytvoření prvního správce s vlastními údaji; potom se formulář vypne. Demo data lze vložit zvlášť a pouze po vlastním zvážení.
+
+Plánovaná synchronizace STAG je ve full Compose vypnutá. Pokud ji zapneš (`STAG_SYNC_ENABLED=true`), nastav také `STAG_SYNC_BUILDINGS` (čárkou oddělené kódy budov); volitelně uprav `STAG_SYNC_DAYS` (1–60), `STAG_SYNC_ROOM_CODES` a `STAG_SYNC_CRON`. Compose předá všechna tato nastavení API. Chybějící seznam budov nebo neplatný rozsah dní zabrání startu API.
+
+| Služba     | Adresa na hostiteli         | Poznámka                                                                         |
+| ---------- | --------------------------- | -------------------------------------------------------------------------------- |
+| Web        | <http://localhost:8080>     | Nginx obsluhuje SPA a předává `/api` do API                                      |
+| API        | <http://localhost:3000/api> | Swagger: `/api/docs`; health: `/api/health`                                      |
+| MCP        | <http://localhost:3001/mcp> | Streamable HTTP; každý požadavek vyžaduje platný Bearer token                    |
+| PostgreSQL | `localhost:5432`            | Lokální účet lze změnit přes `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+| Mailpit    | <http://localhost:8025>     | SMTP na portu 1025; e-maily se neposílají ven                                    |
+
+Hostitelské porty aplikací jsou také omezeny na localhost. Web používá relativní `/api`, proto mu při běžném Compose provozu není třeba nastavovat veřejnou URL API. MCP se uvnitř sítě připojuje na `http://api:3000/api` a binduje `0.0.0.0`, aby ho ostatní kontejnery dosáhly. `EVENTOS_TOKEN` ani demo přihlašovací údaje se HTTP režimem MCP nepoužívají.
+
+### První administrátor a volitelný demo seed
+
+Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true`, databáze ještě neobsahuje žádný účet ADMIN a do formuláře zadáš `ADMIN_BOOTSTRAP_TOKEN`, přihlašovací stránka vytvoří prvního správce. Token obdrží pouze osoba, která spravuje `.env`; samotný přepínač už veřejné založení účtu neumožňuje. Vytvoření je atomické a další bootstrap požadavky API odmítne. Po založení správce odstraň z `.env` `ADMIN_BOOTSTRAP_TOKEN` a nastav `ADMIN_BOOTSTRAP_ENABLED=false`. Potom znovu vytvoř kontejner API, aby načetl nové nastavení:
+
+```bash
+docker compose --profile full up -d --force-recreate api
+```
+
+Compose hostitelské porty váže pouze na localhost. Ve veřejném nasazení nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
+
+Demo účty s veřejně známým heslem `eventos123` se do full stacku nepřidávají automaticky. Pokud je chceš jen pro místní ukázku, nastav v PowerShellu hostitelské `DATABASE_URL` odpovídající přihlašovacím údajům a názvu DB z `.env` a spusť z repozitáře:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://eventos:eventos@localhost:5432/eventos?schema=public'
+corepack pnpm --filter @eventos/api db:seed
+```
+
+Uprav URL podle svých hodnot; zvláštní znaky v uživateli nebo hesle musí být v URL percent-encoded. Seed vytváří známé demo účty a používej ho jen v jednorázové místní testovací databázi.
+
+### Databázové přihlašovací údaje a svazek
+
+`POSTGRES_USER`, `POSTGRES_PASSWORD` a `POSTGRES_DB` se použijí zároveň pro inicializaci vestavěného Postgresu i pro výchozí připojení API. API entrypoint sestaví `DATABASE_URL` pomocí URL parseru a zakóduje rezervované znaky, například `#` v hesle. Pokud nastavíš vlastní `DATABASE_URL` přímo (například pro externí DB), zakóduj v ní uživatelské jméno a heslo jako URL komponenty; externí DB musí být dostupná z API kontejneru.
+
+Image PostgreSQL použije `POSTGRES_*` jen při inicializaci **prázdného** datového adresáře. Změna `.env` při existujícím `pgdata` účet, heslo ani databázi uvnitř automaticky nezmění. Použij původní přihlašovací údaje, nebo naplánuj samostatnou změnu databáze se zálohou a ověřenou obnovou. `docker compose down -v` nemaž jako způsob změny hesla: odstranil by data.
+
+Full stack používá Docker síť s pevnou adresou webové proxy `172.31.240.4`; API důvěřuje `X-Forwarded-For` pouze z této adresy. Pokud výchozí podsíť `172.31.240.0/24` koliduje s tvou sítí, nastav v `.env` `DOCKER_NETWORK_BASE` na volný tříčlenný IPv4 prefix (například `172.29.245`); `TRUST_PROXY` se automaticky nastaví na `<prefix>.4`. Nepřepisuj `TRUST_PROXY` na širší rozsah. Nginx přepisuje příchozí `X-Forwarded-For` hodnotou skutečné klientské adresy; přímé spojení na API hlavičce nedůvěřuje.
+
+Pro zastavení bez smazání dat použij `docker compose --profile full down`. `docker compose down -v` maže databázový svazek. Při prvním nasazení nebo změně schématu před migrací nejdřív zazálohuj databázi. Pro skutečné produkční nasazení vždy nastav vlastní `JWT_SECRET`, databázové přihlašovací údaje, CORS origin, SMTP a další tajemství; lokální Compose výchozí hodnoty nejsou určeny pro veřejný provoz.
+
+## Diagnostika
+
+- `docker compose --profile full ps` ukáže stav a healthchecky.
+- `docker compose --profile full logs -f api` zobrazí start a migrace API.
+- `docker compose --profile full logs -f mcp` zobrazí start MCP.
+- MCP bez tokenu správně vrátí `401`; token je třeba získat přihlášením přes API. Neplatný token vrátí `401`, nepovolený Origin `403` a nedostupné API `503`.
+- Pokud API zůstane nezdravé, zkontroluj `DATABASE_URL`, dostupnost PostgreSQL a log migrací. Aplikace se spouští až po healthchecku databáze.
 
 ## Testovací databáze
 
-Integrační testy potřebují samostatnou PostgreSQL 17 s názvem končícím `_test` a s právem použít rozšíření `btree_gist` (vylučovací omezení rezervací). Postup je v [README](README.md#integrační-testy). Tato databáze **není součástí `docker-compose.yml`**; běží jako dočasný kontejner a po testu se odstraní.
-
-## Co zatím chybí (O-01)
-
-- Dockerfile pro API, web a MCP,
-- compose profil `full` pro spuštění celého systému jedním příkazem,
-- proces migrací při startu nebo nasazení,
-- kontrola zdraví aplikačních kontejnerů,
-- volitelné nasazení (Render nebo Railway).
-
-## Doporučení (návrh)
-
-- Místo `latest` u `mailpit` a `adminer` připnout konkrétní verzi, aby se vývojové prostředí nezměnilo nečekaně.
-- Heslo databáze `eventos/eventos` je v pořádku pro lokální vývoj na `127.0.0.1`. V jiném prostředí použít vlastní údaje a nevystavovat port 5432 ven.
-- Adminer a Mailpit nepatří do produkčního nasazení.
+Integrační testy potřebují samostatnou PostgreSQL 17 s databází končící `_test` a rozšířením `btree_gist`. Testovací databáze není součástí produkčního profilu. Postup je v [README](../../README.md#integrační-testy).

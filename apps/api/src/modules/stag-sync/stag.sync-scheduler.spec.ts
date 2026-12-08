@@ -30,6 +30,18 @@ describe('scheduled sync configuration', () => {
   it('does not start network work by default', () => {
     expect(syncScheduleConfig(config({}))).toEqual({ enabled: false });
   });
+  it.each(['', '   ', undefined])('treats an empty room filter as omitted (%s)', (roomCodes) => {
+    const result = syncScheduleConfig(
+      config({
+        STAG_SYNC_ENABLED: 'true',
+        STAG_SYNC_BUILDINGS: 'J,A,S,B',
+        STAG_SYNC_DAYS: '7',
+        STAG_SYNC_ROOM_CODES: roomCodes,
+      }),
+    );
+    expect(result.enabled).toBe(true);
+    if (result.enabled) expect(result.roomCodes).toBeUndefined();
+  });
   it.each([
     { STAG_SYNC_ENABLED: 'yes' },
     { STAG_SYNC_ENABLED: 'true' },

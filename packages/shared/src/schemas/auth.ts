@@ -26,6 +26,9 @@ export const LoginResponseSchema = z.object({
 });
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
+export const AdminBootstrapStatusSchema = z.object({ required: z.boolean() });
+export type AdminBootstrapStatus = z.infer<typeof AdminBootstrapStatusSchema>;
+
 /** bcryptjs hashes only the first 72 UTF-8 bytes and must not treat a longer suffix as a different password. */
 export const NewPasswordSchema = z
   .string()
@@ -40,6 +43,11 @@ export const RegisterRequestSchema = z.object({
   password: NewPasswordSchema,
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const BootstrapAdminRequestSchema = RegisterRequestSchema.extend({
+  bootstrapToken: z.string().min(32).max(512),
+});
+export type BootstrapAdminRequest = z.infer<typeof BootstrapAdminRequestSchema>;
 
 export const ChangePasswordSchema = z
   .object({
