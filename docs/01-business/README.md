@@ -13,7 +13,7 @@ EventOS je chytrý systém pro plánování a operativní správu akcí:
 - přehled budov, místností, kapacit a jejich obsazenosti z reálných dat **UHK STAG**,
 - vyhledání volné vhodné místnosti, rezervace s **kontrolou konfliktů**,
 - akce s **přihlašováním účastníků**, kalendář, schvalování, **historie změn**, notifikace,
-- **AI asistent**, který vše umí udělat na pokyn v přirozeném jazyce – a všechno jde i ručně.
+- **AI asistent** pro dostupnost, alternativy a podporované operace. Změny vyžadují potvrzení a hlavní pracovní postup jde provést ručně.
 
 ## Cílové skupiny a persony
 
@@ -44,12 +44,13 @@ flowchart LR
     E -->|notifikace| MAIL[E-mail]
 ```
 
-WP-D-01/D-02 doplní ověření problému s konkrétním uživatelem, měření a prezentovatelný diagram podle výsledku konzultace. Tento popis je výchozí návrh, nikoli doložený uživatelský výzkum.
+Přínosy a scénáře přejímky shrnuje [manažerský podklad](02-final-offer.md). Cílový čas plánování zůstává hypotézou k ověření v pilotu.
 
 ## Podrobná specifikace
 
 Podrobný popis problematiky, navrhovaného řešení, person, procesů a kontextového diagramu naleznete v samostatném dokumentu:
 
 - [Funkční design a analýza systému (EventOS)](./01-business-eventos.md)
+- [Manažerské shrnutí, harmonogram a orientační kalkulace pilotu](02-final-offer.md)
 
 _Poznámka: Tento soubor slouží jako stručný rozcestník, zatímco odkazovaný dokument obsahuje detailní specifikaci pro balíčky WP-D-01 a WP-D-02._

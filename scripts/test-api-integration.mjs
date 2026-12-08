@@ -24,6 +24,7 @@ import { verifyRoomBlocks } from './room-blocks-integration.mjs';
 import { verifyNotifications } from './notifications-integration.mjs';
 import { verifyAudit } from './audit-integration.mjs';
 import { verifyUsers } from './users-integration.mjs';
+import { verifyConsultationImprovements } from './consultation-improvements-integration.mjs';
 import { createNotificationSmtp } from './notification-smtp-fixture.mjs';
 import { verifyAccountRecoveryAndCover } from './account-recovery-and-cover-integration.mjs';
 
@@ -160,6 +161,7 @@ async function verifyExistingIntegration(shared) {
   await verifyNotifications({ prisma, request, shared, requireApi });
   await verifyAudit({ prisma, request, shared, requireApi });
   await verifyUsers({ prisma, request, shared });
+  await verifyConsultationImprovements({ prisma, request, shared });
   await verifyAccountRecoveryAndCover({ prisma, request, shared, smtp: recoverySmtp });
   const login = await request('/auth/login', {
     method: 'POST',

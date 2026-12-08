@@ -19,9 +19,14 @@ const entities: Record<string, string> = {
   Reservation: 'Rezervace',
   Registration: 'Přihláška',
   RoomBlock: 'Blokace místnosti',
+  Room: 'Místnost',
+  EventGroup: 'Skupina akcí',
   User: 'Uživatel',
 };
 const actions: Record<string, string> = {
+  room_settings_changed: 'Změna nastavení místnosti',
+  event_group_created: 'Založení skupiny',
+  event_group_membership_changed: 'Změna členství ve skupině',
   account_removed: 'Zrušení účtu',
   email_changed: 'Změna e-mailu',
   account_created: 'Založení účtu',

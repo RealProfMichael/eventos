@@ -17,7 +17,7 @@ import {
 } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
 import { unauthorized } from './auth';
-import { mockUser, rooms, users } from './data';
+import { mockEventGroups, mockUser, rooms, users } from './data';
 import { mockEvents as events, mockEventRoomBlocks, type StoredEvent } from './event-data';
 import { mockOccupancy } from './occupancy';
 import { mockNotifications, mockNotificationRequests, mockDomainNotification } from './notification-data';
@@ -45,9 +45,27 @@ const invalid = (details?: object) => json({ statusCode: 400, message: 'Neplatn�
 function canSee(user: User, event: StoredEvent) {
   if (user.role === 'ADMIN' || user.id === event.organizerId) return true;
   const participant = event.registrations.some((registration) => registration.userId === user.id);
+  if (event.audienceGroupId)
+    return (
+      canUseGroup(user, event.audienceGroupId) &&
+      (['PUBLISHED', 'COMPLETED'].includes(event.status) || (event.status === 'CANCELLED' && participant))
+    );
   if (event.status === 'CANCELLED') return participant;
   if (event.status !== 'PUBLISHED' && event.status !== 'COMPLETED') return false;
   return event.visibility === 'PUBLIC' || user.role === 'SPACE_MANAGER' || participant;
+}
+
+function canUseGroup(user: User, id: string) {
+  return (
+    mockEventGroups.some((group) => group.id === id) &&
+    (user.role === 'ADMIN' || !!users.find((member) => member.id === user.id)?.groupIds?.includes(id))
+  );
+}
+
+function audienceError(user: User, visibility: StoredEvent['visibility'], group?: string | null) {
+  if (!group) return;
+  if (visibility !== 'INTERNAL') return conflict('Skupinu lze vybrat jen u interní akce.');
+  if (!canUseGroup(user, group)) return forbidden();
 }
 
 function canManage(user: User, event: StoredEvent) {
@@ -165,6 +183,7 @@ export const eventHandlers = [
           .filter(
             (event) =>
               event.status === 'PUBLISHED' &&
+              canSee(user, event) &&
               event.organizerId !== user.id &&
               event.reservations.some((item) => item.status === 'CONFIRMED' && Date.parse(item.endsAt) > now),
           )
@@ -255,6 +274,8 @@ export const eventHandlers = [
     if (user.role === 'MEMBER') return forbidden();
     const parsed = CreateEventSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return invalid(parsed.error.flatten());
+    const audience = audienceError(user, parsed.data.visibility, parsed.data.audienceGroupId);
+    if (audience) return audience;
     const now = new Date().toISOString();
     const event: StoredEvent = {
       id: `event-${sequence++}`,
@@ -263,6 +284,7 @@ export const eventHandlers = [
       organizerId: user.id,
       status: 'DRAFT',
       visibility: parsed.data.visibility,
+      ...(parsed.data.audienceGroupId ? { audienceGroupId: parsed.data.audienceGroupId } : {}),
       expectedAttendees: parsed.data.expectedAttendees,
       capacityLimit: parsed.data.capacityLimit ?? null,
       registrationOpen: parsed.data.registrationOpen,
@@ -282,6 +304,8 @@ export const eventHandlers = [
     if (!event || !canSee(user, event)) return missing();
     if (!canManage(user, event)) return forbidden();
     if (event.status !== 'DRAFT') return conflict('Zveřejnit lze jen koncept.');
+    const audience = audienceError(user, event.visibility, event.audienceGroupId);
+    if (audience) return audience;
     if (!confirmed(event)) {
       return conflict('Publikace vyžaduje právě jednu potvrzenou rezervaci.');
     }
@@ -403,6 +427,15 @@ export const eventHandlers = [
       return conflict('Zrušenou nebo dokončenou akci nelze měnit.');
     const parsed = UpdateEventSchema.safeParse(await request.json().catch(() => undefined));
     if (!parsed.success) return invalid(parsed.error.flatten());
+    const visibility = parsed.data.visibility ?? event.visibility;
+    const group =
+      parsed.data.audienceGroupId === undefined ? event.audienceGroupId : parsed.data.audienceGroupId;
+    if (visibility !== event.visibility || (group ?? null) !== (event.audienceGroupId ?? null)) {
+      if (event.status !== 'DRAFT' && (group || event.audienceGroupId))
+        return conflict('Skupinovou viditelnost lze změnit pouze u konceptu akce.');
+      const audience = audienceError(user, visibility, group);
+      if (audience) return audience;
+    }
     const reopening =
       event.status === 'PUBLISHED' && !event.registrationOpen && parsed.data.registrationOpen === true;
     if (reopening && !confirmed(event))

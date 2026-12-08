@@ -28,6 +28,7 @@ import { Badge, Card, Input, PageHeader } from '@/components/ui/primitives';
 import { api, tokenStorage } from '@/lib/api';
 import { buildingLabel, orderBuildings } from '@/lib/buildings';
 import { useAuth } from '@/lib/auth';
+import { usersApi } from '@/lib/users';
 import { CoverageNotice } from '@/features/search/CoverageNotice';
 import { OccupancyTimeline } from '@/features/search/OccupancyTimeline';
 import { wizardDefaults, wizardTime, type WizardValues } from './create-event-form';
@@ -73,6 +74,7 @@ export function CreateEventPage() {
 
 function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
   const { state } = useLocation();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selection] = useState(() => {
     const parsed = RoomSelectionSchema.safeParse((state as { selection?: unknown } | null)?.selection);
@@ -87,6 +89,7 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
           title: existing.title,
           description: existing.description ?? '',
           visibility: existing.visibility,
+          audienceGroupId: existing.audienceGroupId,
           expectedAttendees: existing.expectedAttendees,
           capacityLimit: existing.capacityLimit ?? undefined,
         }
@@ -126,6 +129,13 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
     heading.current?.focus();
   }, [step]);
   const roomId = watch('roomId');
+  const visibility = watch('visibility');
+  const groups = useQuery({
+    queryKey: ['event-groups', user?.id],
+    queryFn: usersApi.eventGroups,
+    enabled: visibility === 'INTERNAL',
+    retry: false,
+  });
   const buildings = useQuery({
     queryKey: ['buildings'],
     queryFn: async () => BuildingSchema.array().parse(await api.get('/buildings')),
@@ -231,9 +241,12 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
         });
         return;
       }
+      const group = values.visibility === 'INTERNAL' ? values.audienceGroupId : undefined;
+      const previousGroup = savedRef.current?.audienceGroupId ?? existing?.audienceGroupId;
       const details = CreateEventSchema.safeParse({
         ...values,
         title: values.title.trim(),
+        audienceGroupId: group || (previousGroup ? null : undefined),
         registrationOpen: false,
       });
       if (!details.success) {
@@ -441,6 +454,31 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                     <option value="INTERNAL">{visibilityLabels.INTERNAL}</option>
                   </select>
                 </Field>
+                {visibility === 'INTERNAL' && (
+                  <Field label="Omezit na skupinu" id="event-group" error={errors.audienceGroupId?.message}>
+                    <select
+                      id="event-group"
+                      {...register('audienceGroupId')}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="">Běžná interní viditelnost</option>
+                      {existing?.audienceGroupId &&
+                        !groups.data?.some(({ id }) => id === existing.audienceGroupId) && (
+                          <option value={existing.audienceGroupId}>Dříve vybraná skupina</option>
+                        )}
+                      {groups.data?.map((group) => (
+                        <option key={group.id} value={group.id}>
+                          {group.name}
+                        </option>
+                      ))}
+                    </select>
+                    {groups.isError && (
+                      <p role="alert" className="text-sm text-rose-800">
+                        Seznam skupin se nepodařilo načíst.
+                      </p>
+                    )}
+                  </Field>
+                )}
                 <p className="text-sm text-slate-500">
                   Omezenou akci uvidí pořadatel, správce prostor, administrátor a její účastníci.
                 </p>
@@ -609,7 +647,12 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   <dt className="text-slate-500">Popis</dt>
                   <dd className="whitespace-pre-wrap">{eventInput.description || 'Bez popisu'}</dd>
                   <dt className="text-slate-500">Viditelnost</dt>
-                  <dd>{visibilityLabels[eventInput.visibility]}</dd>
+                  <dd>
+                    {eventInput.audienceGroupId
+                      ? (groups.data?.find(({ id }) => id === eventInput.audienceGroupId)?.name ??
+                        'Vybraná skupina')
+                      : visibilityLabels[eventInput.visibility]}
+                  </dd>
                   <dt className="text-slate-500">Termín</dt>
                   <dd>
                     {formatPrague(searchInput.windowStart)} až {formatPrague(searchInput.windowEnd)}

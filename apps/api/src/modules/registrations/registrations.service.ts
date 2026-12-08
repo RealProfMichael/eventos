@@ -73,7 +73,7 @@ export class RegistrationsService {
 
   async unregister(eventId: string, actor: AuthUser): Promise<Registration> {
     const outcome = await withResourceLocks(this.prisma, [`event:${eventId}`], async (tx) => {
-      const event = await this.read(tx, eventId, actor);
+      const event = await this.read(tx, eventId, actor, true);
       const current = event.registrations.find((row) => row.userId === actor.id);
       if (!current) throw missingRegistration();
       if (current.status === 'CANCELLED') return { registration: toRegistrationDto(current), messages: [] };
@@ -94,15 +94,12 @@ export class RegistrationsService {
     return outcome.registration;
   }
 
-  private async read(tx: Prisma.TransactionClient, eventId: string, actor: AuthUser) {
+  private async read(tx: Prisma.TransactionClient, eventId: string, actor: AuthUser, withdrawing = false) {
     const event = await tx.event.findUnique({ where: { id: eventId }, include });
+    const isParticipant = event?.registrations.some((row) => row.userId === actor.id) ?? false;
     if (
       !event ||
-      !canReadEvent(
-        actor,
-        event,
-        event.registrations.some((row) => row.userId === actor.id),
-      )
+      (!canReadEvent(actor, event, isParticipant) && !(withdrawing && event.audienceGroupId && isParticipant))
     )
       throw missing();
     return event;
@@ -121,8 +118,21 @@ export class RegistrationsService {
   private async promote(tx: Prisma.TransactionClient, event: LoadedEvent, actor: AuthUser) {
     const participants = event.registrations.filter((row) => row.userId !== event.organizerId);
     const vacancies = Math.max(0, capacity(event) - participants.filter(isOccupied).length);
-    const waiting = participants
-      .filter((row) => row.status === 'WAITLISTED')
+    if (!vacancies) return [];
+    const queue = participants.filter((row) => row.status === 'WAITLISTED');
+    const eligible =
+      event.audienceGroupId && queue.length
+        ? new Set(
+            (
+              await tx.eventGroupMember.findMany({
+                where: { groupId: event.audienceGroupId, userId: { in: queue.map(({ userId }) => userId) } },
+                select: { userId: true },
+              })
+            ).map(({ userId }) => userId),
+          )
+        : null;
+    const waiting = queue
+      .filter((row) => !eligible || eligible.has(row.userId))
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
       .slice(0, vacancies);
     const messages: RegistrationEvent[] = [];

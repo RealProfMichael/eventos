@@ -33,7 +33,8 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       body: { message },
       headers: key === undefined ? {} : { 'Idempotency-Key': key },
     });
-  const rows = () => prisma.notification.findMany({ where: { link } });
+  const whereMessage = { message: { link } };
+  const rows = () => prisma.notification.findMany({ where: whereMessage, include: { message: true } });
   try {
     await prisma.registration.createMany({
       data: [
@@ -54,6 +55,8 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       assert.deepEqual(shared.NotifyAttendeesResponseSchema.parse(res.data), { recipientCount: 2 });
     }
     assert.equal((await rows()).length, 2, 'Concurrent replay cannot duplicate in-app messages');
+    assert.equal(new Set((await rows()).map((row) => row.messageId)).size, 1, 'Recipients share one message');
+    assert.equal(await prisma.notificationMessage.count({ where: { link } }), 1);
     assert.equal((await notify('Different body', tag)).status, 409);
     const memberRow = (await rows()).find((row) => row.userId === member.id);
     const list = await request('/notifications', { token: member.token });
@@ -83,6 +86,7 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
     });
     assert.equal(read.status, 201);
     assert(read.data.readAt);
+    assert.equal((await rows()).find((row) => row.userId === manager.id).readAt, null);
     assert.equal(
       (await request(`/notifications/${memberRow.id}/read`, { method: 'POST', token: member.token })).data
         .readAt,
@@ -124,7 +128,7 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       },
     });
     assert.equal(reservation.status, 201, JSON.stringify(reservation.data));
-    const notices = (await rows()).filter((row) => row.type === 'reservation.created');
+    const notices = (await rows()).filter((row) => row.message.type === 'reservation.created');
     assert.equal(notices.length, 3);
     assert(!JSON.stringify(await rows()).includes(secret));
     // Same durable source ID is idempotent even if queued twice or the bus replays it.
@@ -147,18 +151,19 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       },
     };
     await prisma.$transaction((tx) => persistDomainNotifications(tx, message));
-    assert.equal((await rows()).filter((r) => r.type === 'reservation.created').length, 3);
+    assert.equal((await rows()).filter((r) => r.message.type === 'reservation.created').length, 3);
 
     // Reject real INSERTs: explicit notify and source changes must return errors with no partial write.
     guard = `notification_${tag.replaceAll('-', '')}`;
     await prisma.$executeRawUnsafe(
-      `CREATE FUNCTION ${guard}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.link = TG_ARGV[0] THEN RAISE EXCEPTION 'notification storage failure'; END IF; RETURN NEW; END; $$`,
+      `CREATE FUNCTION ${guard}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF EXISTS (SELECT 1 FROM "NotificationMessage" WHERE "id" = NEW."messageId" AND "link" = TG_ARGV[0]) THEN RAISE EXCEPTION 'notification storage failure'; END IF; RETURN NEW; END; $$`,
     );
     await prisma.$executeRawUnsafe(
       `CREATE TRIGGER ${guard} BEFORE INSERT ON "Notification" FOR EACH ROW EXECUTE FUNCTION ${guard}('${link}')`,
     );
     const before = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
     const count = (await rows()).length;
+    const messageCount = await prisma.notificationMessage.count({ where: { link } });
     assert.equal((await notify('Must fail', 'failed-key')).status, 500);
     assert.equal(
       (
@@ -172,6 +177,7 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
     );
     assert.deepEqual(await prisma.event.findUniqueOrThrow({ where: { id: event.id } }), before);
     assert.equal((await rows()).length, count);
+    assert.equal(await prisma.notificationMessage.count({ where: { link } }), messageCount);
     assert.equal(
       await prisma.notificationRequest.count({
         where: { sourceKey: `notify:${owner.id}:${event.id}:failed-key` },
@@ -193,7 +199,8 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
     // Scope only candidate selection to isolated fixture rows; claims and all writes hit real PostgreSQL.
     const scoped = {
       notification: {
-        findMany: (args) => prisma.notification.findMany({ ...args, where: { AND: [args.where, { link }] } }),
+        findMany: (args) =>
+          prisma.notification.findMany({ ...args, where: { AND: [args.where, whereMessage] } }),
         updateMany: (args) => prisma.notification.updateMany(args),
       },
       user: prisma.user,
@@ -214,7 +221,7 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       'In-app messages survive SMTP failure',
     );
     await prisma.notification.updateMany({
-      where: { link },
+      where: whereMessage,
       data: {
         nextEmailAttemptAt: new Date(0),
         emailClaimUntil: new Date(0),
@@ -255,7 +262,8 @@ export async function verifyNotifications({ prisma, request, shared, requireApi 
       await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${guard}()`);
     }
     const reservations = await prisma.reservation.findMany({ where: { eventId: event.id } });
-    await prisma.notification.deleteMany({ where: { link } });
+    await prisma.notification.deleteMany({ where: whereMessage });
+    await prisma.notificationMessage.deleteMany({ where: { link } });
     await prisma.notificationRequest.deleteMany({ where: { eventId: event.id } });
     await prisma.auditLog.deleteMany({
       where: { entityId: { in: [event.id, ...reservations.map((r) => r.id)] } },

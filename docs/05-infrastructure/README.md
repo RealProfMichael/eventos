@@ -34,11 +34,11 @@ docker rm eventos-integration
 
 Počkej na připravenost DB. Jméno kontejneru musí být volné; nepřepisuj již existující kontejner. API test poslouchá na volném lokálním portu, aplikuje migrace, seeduje dvakrát a ověří stabilní počty dat. Testovací entity uklízí; neprovádí reset jiné DB.
 
-Ověřuje skutečné přihlášení, katalog, pokrytí, syntaktické chyby, zákazy role a okamžitou změnu oprávnění po změně role v DB, OpenAPI smlouvy a závod dvou rezervací. `scripts/availability-integration.mjs` přidává skutečné SQL filtry/řazení, souhrny, všechny zdroje konfliktů, soukromí, autorizované ignorování rezervace a kontrolu pod existujícím transakčním zámkem (Q-01). Plánované služby očekávají 501; test je neprohlašuje za hotové. Q-02/Q-03 rozšíří ověření budoucích zápisů a celé UI cesty.
+Ověřuje login, katalog, pokrytí a dostupnost, rezervace, přihlášky, přesuny, audit, SMTP, správu účtů a skupin, vyřazení místnosti a smlouvu OpenAPI. `scripts/availability-integration.mjs` ověřuje skutečné SQL filtry a řazení, zdroje konfliktů, soukromí a povolené ignorování vlastní rezervace při přesunu.
 
 ## CI a provoz
 
-Q-02 rozšiřuje běžné integrace v CI o databázový souběh a rollback, skutečné souběžné rezervace a přihlášky na poslední místo i ochranu cizího DRAFTu. `pnpm test:integration:q02` spustí HTTP scénáře včetně privátního auditu. Na větvi bez B-24 tento příkaz správně selže při čtení historie. Podrobnosti jsou v [návodu Q-02](../../tests/integration/README.md).
+Q-02 ověřuje databázový souběh a rollback, skutečné souběžné rezervace a přihlášky na poslední místo i ochranu cizího DRAFTu. `pnpm test:integration:q02` umožňuje samostatné HTTP ověření včetně privátního auditu. [Návod Q-02](../../tests/integration/README.md)
 
 Q-04 rozšiřuje integraci o `scripts/demo-integration.mjs`: seed běží s blokovaným HTTP(S)/fetch přes `tests/offline-seed.mjs`, demo termín a dvě alternativy se ověří skutečným API. Dočasná blokace nacvičí výpadek a vždy se uklidí. Test pokrývá i nedostatečnou kapacitu, výuku, neověřené období a zákaz ignorovat cizí rezervaci. Pevné termíny a ruční i budoucí AI postup jsou v [DEMO.md](../DEMO.md); data sdílí seed s testem přes `fixtures/demo/scenario.json`.
 

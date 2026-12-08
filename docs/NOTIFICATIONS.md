@@ -46,6 +46,12 @@ posluchač transakčně uloží zprávy pro zasažené rezervace a chybu propagu
 aby existující dispatcher doručení opakoval. `room.blocked` a budoucí
 rezervační zápisy musí použít stejný transakční writer před emitováním.
 
+## Uložení hromadné zprávy
+
+`NotificationMessage` drží společný typ, nadpis, text a odkaz. `Notification` propojuje zprávu s příjemcem a eviduje jeho `readAt`, pokusy o e-mail a `emailSentAt`. Například 300 adresátů stejného oznámení znamená jeden obsah a 300 záznamů doručení. Čtení ve webu a stav SMTP jsou samostatné pro každého příjemce.
+
+Převod starších zpráv zachová ID notifikací i stavy doručení. Pokud se dříve pod stejným klíčem uložily různé texty, zůstanou v oddělených zprávách. API schránky dál vrací stejný formát. U skupinových akcí se při nové rozesílce ověřuje členství příjemců. Předchozí doručená oznámení zůstávají v historii.
+
 ## SMTP a opakování
 
 Před spuštěním aplikujte novou migraci `pnpm db:deploy` a vygenerujte Prisma

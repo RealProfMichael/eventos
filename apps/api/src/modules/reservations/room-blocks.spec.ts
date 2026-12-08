@@ -47,6 +47,7 @@ function fixture(roomExists = true) {
         registrations: [],
       })),
     },
+    notificationMessage: { createMany: vi.fn() },
     notification: { createMany: vi.fn() },
     auditLog: { create: vi.fn().mockResolvedValue({ id: 'audit-id', createdAt: new Date() }) },
   };

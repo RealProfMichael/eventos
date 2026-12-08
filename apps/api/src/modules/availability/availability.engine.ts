@@ -58,6 +58,7 @@ export async function searchRooms(
   const rooms = await tx.room.findMany({
     where: {
       isActive: true,
+      archivedAt: null,
       ...(excludeRoomId ? { id: { not: excludeRoomId } } : {}),
       capacity: { gte: input.minCapacity },
       ...(input.buildingCodes?.length ? { building: { code: { in: input.buildingCodes } } } : {}),

@@ -166,6 +166,9 @@ function DecisionForm({
       <p className="text-sm text-slate-600">
         Při schválení znovu ověříme kapacitu, rozvrh, rezervace i blokace.
       </p>
+      {item.canApprove === false && (
+        <p className="text-sm text-slate-700">Vlastní žádost musí schválit jiný správce.</p>
+      )}
       <label className="block text-sm font-medium">
         Důvod rozhodnutí
         <textarea
@@ -201,7 +204,11 @@ function DecisionForm({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={decision.isPending} onClick={() => decision.mutate('approve')}>
+        <Button
+          type="button"
+          disabled={decision.isPending || item.canApprove === false}
+          onClick={() => decision.mutate('approve')}
+        >
           Schválit
         </Button>
         <Button
