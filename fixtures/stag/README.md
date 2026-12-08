@@ -1,6 +1,6 @@
 # STAG fixtures
 
-Katalog UHK STAG a vyčištěné vzorky rozvrhů z 6. 10. 2026 (ZS 2026/27) slouží pro demo seed a testy bez sítě. Ve vzorcích zůstávají termíny, druhy a stavy výjimek. Mají nové identifikátory a ukázkové názvy. Údaje o vyučujících, kontakty a volné texty z odpovědí se do vzorků neukládají.
+Katalog UHK STAG a vyčištěné vzorky rozvrhů z 6. 10. 2026 (ZS 2026/27) slouží pro demo seed a testy bez sítě. Ve vzorcích zůstávají termíny, druhy a stavy výjimek. Mají nové identifikátory a ukázkové názvy. Pole `predmet` používá syntetické kódy, protože v části odpovědí STAG obsahuje volný text. Údaje o vyučujících, kontakty a volné texty z odpovědí se do vzorků neukládají.
 
 | Soubor | Endpoint |
 |---|---|
