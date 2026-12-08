@@ -46,7 +46,13 @@ Hostitelské porty aplikací jsou také omezeny na localhost. Web používá rel
 
 ### První administrátor a volitelný demo seed
 
-Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true`, databáze ještě neobsahuje žádný účet ADMIN a do formuláře zadáš `ADMIN_BOOTSTRAP_TOKEN`, přihlašovací stránka vytvoří prvního správce. Token obdrží pouze osoba, která spravuje `.env`; samotný přepínač už veřejné založení účtu neumožňuje. Vytvoření je atomické a další bootstrap požadavky API odmítne. Po založení správce odstraň z `.env` `ADMIN_BOOTSTRAP_TOKEN`, nastav `ADMIN_BOOTSTRAP_ENABLED=false` a stack restartuj. Compose hostitelské porty váže pouze na localhost. Ve veřejném nasazení nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
+Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true`, databáze ještě neobsahuje žádný účet ADMIN a do formuláře zadáš `ADMIN_BOOTSTRAP_TOKEN`, přihlašovací stránka vytvoří prvního správce. Token obdrží pouze osoba, která spravuje `.env`; samotný přepínač už veřejné založení účtu neumožňuje. Vytvoření je atomické a další bootstrap požadavky API odmítne. Po založení správce odstraň z `.env` `ADMIN_BOOTSTRAP_TOKEN` a nastav `ADMIN_BOOTSTRAP_ENABLED=false`. Potom znovu vytvoř kontejner API, aby načetl nové nastavení:
+
+```bash
+docker compose --profile full up -d --force-recreate api
+```
+
+Compose hostitelské porty váže pouze na localhost. Ve veřejném nasazení nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
 
 Demo účty s veřejně známým heslem `eventos123` se do full stacku nepřidávají automaticky. Pokud je chceš jen pro místní ukázku, nastav v PowerShellu hostitelské `DATABASE_URL` odpovídající přihlašovacím údajům a názvu DB z `.env` a spusť z repozitáře:
 
