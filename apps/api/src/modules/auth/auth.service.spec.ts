@@ -1,10 +1,32 @@
-import { ConflictException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../common/prisma/prisma.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService first-admin bootstrap', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('keeps the public bootstrap disabled unless explicitly enabled', async () => {
+    vi.stubEnv('ADMIN_BOOTSTRAP_ENABLED', 'false');
+    const prisma = {
+      user: { findFirst: vi.fn() },
+      $transaction: vi.fn(),
+    } as unknown as PrismaService;
+    const service = new AuthService(prisma, {} as never);
+
+    expect(await service.bootstrapStatus()).toEqual({ required: false });
+    await expect(
+      service.bootstrapAdmin({
+        email: 'admin@example.test',
+        name: 'Local Admin',
+        password: 'StrongPassword123!',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('creates exactly one administrator with supplied credentials', async () => {
+    vi.stubEnv('ADMIN_BOOTSTRAP_ENABLED', 'true');
     let activeAdmin: Record<string, unknown> | null = null;
     const savedUser = {
       id: 'first-admin',

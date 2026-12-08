@@ -8,7 +8,9 @@ COPY packages ./packages
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @eventos/api... build
 RUN pnpm --filter @eventos/api deploy --prod --legacy /prod
-RUN mkdir -p /prod/prisma && cp apps/api/prisma/schema.prisma /prod/prisma/schema.prisma && \
+RUN mkdir -p /prod/prisma/migrations && \
+  cp apps/api/prisma/schema.prisma /prod/prisma/schema.prisma && \
+  cp -R apps/api/prisma/migrations/. /prod/prisma/migrations/ && \
   cd /prod && node node_modules/prisma/build/index.js generate --schema prisma/schema.prisma
 
 FROM node:24-alpine AS runtime

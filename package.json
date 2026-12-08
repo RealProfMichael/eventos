@@ -33,6 +33,7 @@
     "test:integration:q02": "pnpm --filter @eventos/api test:integration --q02-http",
     "test:integration:reservation-flow": "pnpm --filter @eventos/api test:integration -- --reservation-event-flow",
     "test:e2e": "pnpm --filter @eventos/api test:integration --browser-smoke",
+    "test:docker:full": "node scripts/test-docker-full.mjs",
     "stag:probe": "pnpm --filter @eventos/api stag:probe",
     "stag:catalog": "pnpm --filter @eventos/api stag:catalog",
     "stag:schedule": "pnpm --filter @eventos/api stag:schedule",

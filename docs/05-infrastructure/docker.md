@@ -6,15 +6,22 @@ Compose nabízí vývojový profil `dev` a profil celého stacku `full`. Produk�
 
 `pnpm db:up` spustí profil `dev`: PostgreSQL 17, Mailpit a Adminer. Aplikace dál běží lokálně přes pnpm (`pnpm dev` nebo `pnpm dev:full`). Porty infrastruktury jsou svázané pouze s localhostem. `pnpm db:down` zastaví Compose služby a zachová pojmenovaný svazek databáze.
 
+Při přechodu z profilu `dev` na `full` zastav Adminer, protože oba profily používají hostitelský port 8080. Databáze a její volume zůstanou zachované:
+
+```bash
+docker compose --profile dev stop adminer
+```
+
 ## Celý stack v kontejnerech
 
-Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Ve WSL/Bash můžeš hodnotu vygenerovat a zapsat takto:
+Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Pro vytvoření prvního správce přidej také `ADMIN_BOOTSTRAP_ENABLED=true`; ve výchozím stavu je veřejný bootstrap vypnutý. Ve WSL/Bash můžeš tajemství vygenerovat a zapsat takto:
 
 ```bash
 printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+printf 'ADMIN_BOOTSTRAP_ENABLED=true\n' >> .env
 ```
 
-Soubor `.env` je lokální konfigurace a nesmí se commitovat. Pokud už obsahuje další nastavení, přidej do něj řádek `JWT_SECRET=...` ručně; nevytvářej druhý řádek se stejným klíčem. Tajemství zůstává stejné i po restartu kontejnerů, takže existující relace zůstávají platné. API odmítne chybějící, krátké i známé vývojové tajemství.
+Soubor `.env` je lokální konfigurace a nesmí se commitovat. Pokud už obsahuje další nastavení, přidej do něj příslušné řádky ručně; nevytvářej druhý řádek se stejným klíčem. Tajemství zůstává stejné i po restartu kontejnerů, takže existující relace zůstávají platné. API odmítne chybějící, krátké i známé vývojové tajemství.
 
 Pak celý stack spusť jedním příkazem:
 
@@ -36,7 +43,7 @@ Hostitelské porty aplikací jsou také omezeny na localhost. Web používá rel
 
 ### První administrátor a volitelný demo seed
 
-Po čistém startu otevři <http://localhost:8080>. Pokud databáze ještě nemá aktivního správce, přihlašovací stránka nabídne vytvoření prvního admina. Zadané jméno, e-mail a heslo se použijí jen pro tento účet; vytvoření je atomické, takže souběžný požadavek dalšího prvního správce odmítne. Bootstrap endpoint je určen pro tuto lokální instanci, kterou Compose váže pouze na localhost. Před veřejným nasazením vytvoř admin účet bezpečnou privátní cestou.
+Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true` a databáze ještě neobsahuje žádný admin účet, přihlašovací stránka nabídne vytvoření prvního správce. Zadané údaje platí jen pro tento účet; vytvoření je atomické a po existenci prvního admin záznamu se bootstrap už znovu nepovolí, ani když účet později deaktivuješ nebo odebereš. Compose hostitelské porty váže pouze na localhost. Před veřejným nasazením nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
 
 Demo účty s veřejně známým heslem `eventos123` se do full stacku nepřidávají automaticky. Pokud je chceš jen pro místní ukázku, nastav v PowerShellu hostitelské `DATABASE_URL` odpovídající přihlašovacím údajům a názvu DB z `.env` a spusť z repozitáře:
 
@@ -49,7 +56,7 @@ Uprav URL podle svých hodnot; zvláštní znaky v uživateli nebo hesle musí b
 
 ### Databázové přihlašovací údaje a svazek
 
-`POSTGRES_USER`, `POSTGRES_PASSWORD` a `POSTGRES_DB` se použijí zároveň pro inicializaci vestavěného Postgresu i pro výchozí `DATABASE_URL` API. `DATABASE_URL` můžeš nastavit přímo, pokud API připojuješ k externí DB; ta musí být dostupná z API kontejneru. URL-enkóduj rezervované znaky v přihlašovacích údajích.
+`POSTGRES_USER`, `POSTGRES_PASSWORD` a `POSTGRES_DB` se použijí zároveň pro inicializaci vestavěného Postgresu i pro výchozí připojení API. API entrypoint sestaví `DATABASE_URL` pomocí URL parseru a zakóduje rezervované znaky, například `#` v hesle. Pokud nastavíš vlastní `DATABASE_URL` přímo (například pro externí DB), zakóduj v ní uživatelské jméno a heslo jako URL komponenty; externí DB musí být dostupná z API kontejneru.
 
 Image PostgreSQL použije `POSTGRES_*` jen při inicializaci **prázdného** datového adresáře. Změna `.env` při existujícím `pgdata` účet, heslo ani databázi uvnitř automaticky nezmění. Použij původní přihlašovací údaje, nebo naplánuj samostatnou změnu databáze se zálohou a ověřenou obnovou. `docker compose down -v` nemaž jako způsob změny hesla: odstranil by data.
 
