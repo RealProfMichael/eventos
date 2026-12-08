@@ -92,8 +92,7 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
             </p>
           )}
           <p>
-            {formatPrague(booking.slot.startsAt)} –{' '}
-            {formatPrague(booking.slot.endsAt, { timeStyle: 'short' })}
+            {formatPrague(booking.slot.startsAt)} – {formatPrague(booking.slot.endsAt)}
           </p>
           {booking?.requiresApproval !== undefined && (
             <p>

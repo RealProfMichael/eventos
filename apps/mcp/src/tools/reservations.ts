@@ -11,7 +11,8 @@ export function registerReservationProposalTools(server: McpServer, api: Eventos
       description:
         'Navrhne vytvoření konceptu akce. ' +
         proposalNotice +
-        ' Samostatné potvrzení konceptu je dostupné v EventOS při zapnuté funkci AI návrhů.',
+        ' Při zapnutých AI návrzích jej vlastník výslovně potvrdí autentizovaným REST voláním ' +
+        'POST /api/ai/actions/{id}/confirm se svým Bearer tokenem. Externí návrh se sám ve webovém chatu neobjeví.',
       inputSchema: CreateEventSchema.shape,
       annotations: proposalAnnotations,
     },
@@ -23,7 +24,9 @@ export function registerReservationProposalTools(server: McpServer, api: Eventos
       description:
         'Navrhne rezervaci místnosti pro existující vlastní akci. ' +
         proposalNotice +
-        ' Uživatel ji může samostatně potvrdit v EventOS; server znovu ověří oprávnění a dostupnost.',
+        ' Vlastník ji výslovně potvrdí autentizovaným REST voláním POST /api/ai/actions/{id}/confirm ' +
+        'se svým Bearer tokenem; server znovu ověří oprávnění a dostupnost. ' +
+        'Externí návrh se sám ve webovém chatu neobjeví. MCP nástroj potvrzení neprovádí.',
       inputSchema: CreateReservationSchema.innerType().shape,
       annotations: proposalAnnotations,
     },

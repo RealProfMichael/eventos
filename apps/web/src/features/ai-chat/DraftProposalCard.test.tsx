@@ -108,6 +108,27 @@ describe('shared confirmation capability in the chat card', () => {
     expect(await screen.findByRole('link', { name: 'Rezervace čeká na schválení' })).toBeDefined();
     expect(writes).toBe(1);
   });
+  it.each([
+    ['2027-01-03T18:00:00Z', '2027-01-04T18:00:00Z', '3. 1. 2027 19:00 – 4. 1. 2027 19:00'],
+    ['2027-01-03T22:30:00Z', '2027-01-03T23:30:00Z', '3. 1. 2027 23:30 – 4. 1. 2027 0:30'],
+  ])(
+    'shows both Prague dates before confirming the interval %s to %s',
+    async (startsAt, endsAt, expected) => {
+      const event = await api.post<{ id: string }>('/events', {
+        title: 'Rezervace přes půlnoc',
+        expectedAttendees: 20,
+      });
+      show({
+        kind: 'CREATE_RESERVATION',
+        input: { eventId: event.id, roomId: rooms[0].id, startsAt, endsAt },
+      });
+      await screen.findByText('Návrh rezervace: Rezervace přes půlnoc');
+      expect(screen.getByText(expected)).toBeDefined();
+      expect((screen.getByRole('button', { name: 'Potvrdit rezervaci' }) as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+    },
+  );
   it('blocks confirmation when the summary is inaccessible, and allows an explicit read retry', async () => {
     const event = await api.post<{ id: string }>('/events', {
       title: 'Nedostupný souhrn',

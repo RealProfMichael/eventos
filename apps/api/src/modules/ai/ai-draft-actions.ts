@@ -21,6 +21,7 @@ import { EventsService } from '../events/events.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { reservationWriteError } from '../reservations/reservation-errors';
+import { AiActionStore } from './ai-action-store';
 
 function dto(row: ActionRow) {
   return AiActionSchema.parse({ ...row, expiresAt: row.expiresAt.toISOString() });
@@ -33,6 +34,7 @@ export class AiDraftActions {
     private readonly events: EventsService,
     private readonly reservations: ReservationsService,
     private readonly availability: AvailabilityService,
+    private readonly store: AiActionStore,
   ) {}
 
   get enabled() {
@@ -138,11 +140,7 @@ export class AiDraftActions {
   private async save(user: AuthUser, operation: AiOperation) {
     if (!this.enabled || (operation.kind !== 'REGISTER_FOR_EVENT' && !canOrganize(user)))
       throw new ForbiddenException('Návrh není povolen.');
-    return dto(
-      await this.prisma.aiAction.create({
-        data: { userId: user.id, operation, expiresAt: new Date(Date.now() + 10 * 60_000) },
-      }),
-    );
+    return dto(await this.store.create(user.id, operation));
   }
 
   async statusFor(id: string, user: AuthUser) {

@@ -88,6 +88,9 @@ CANCEL_RESERVATION a REGISTER_FOR_EVENT. Vlastníka, stav PROPOSED a expiraci
 za 10 minut určuje server. Neprovádí změnu akce/rezervace/přihlášky.
 Neplatné tělo nebo nepodporovaná operace vrací 400, chybějící přihlášení 401,
 nedostatečná organizační role 403 a cizí/neexistující reference 404.
+REST, MCP i chat sdílejí limit 30 uložených návrhů na uživatele za posledních
+60 sekund; překročení vrací 429. Neprovedené návrhy bez výsledku se uklízejí
+24 hodin po expiraci. Provedené akce a audit zůstávají zachované.
 S `AI_DRAFT_PROPOSALS_ENABLED=true` používá endpoint stejnou službu jako chat.
 Confirm/cancel vrací 200; confirm přijímá CREATE_EVENT, PLAN_RESERVATION a
 navazující CREATE_RESERVATION z REST/MCP. Poslední operace používá existující
