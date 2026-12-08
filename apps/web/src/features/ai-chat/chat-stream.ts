@@ -1,6 +1,7 @@
 import {
   AiChatRequestSchema,
   AiStreamEventSchema,
+  readSseData,
   type AiChatRequest,
   type AiStreamEvent,
 } from '@eventos/shared';
@@ -53,52 +54,21 @@ export const streamAiChat: ChatTransport = async (input, options) => {
     await response.body?.cancel();
     throw invalidStream();
   }
-  const reader = response.body?.getReader();
-  if (!reader) throw invalidStream();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let pending = '';
-  let data: string[] = [];
-  let bytes = 0;
-  const cancel = () => {
-    void reader.cancel().catch(() => undefined);
-  };
-  signal.addEventListener('abort', cancel, { once: true });
-  try {
-    while (true) {
-      signal.throwIfAborted();
-      const chunk = await reader.read();
-      signal.throwIfAborted();
-      if (chunk.done) break;
-      bytes += chunk.value.byteLength;
-      if (bytes > 520 * 1024) throw invalidStream();
-      pending += decoder.decode(chunk.value, { stream: true });
-      let end: number;
-      while ((end = pending.indexOf('\n')) >= 0) {
-        const line = pending.slice(0, end).replace(/\r$/, '');
-        pending = pending.slice(end + 1);
-        if (line === '' && data.length) {
-          let event: AiStreamEvent;
-          try {
-            event = AiStreamEventSchema.parse(JSON.parse(data.join('\n')));
-          } catch {
-            throw invalidStream();
-          }
-          data = [];
-          if (
-            event.type === 'done' &&
-            !AiChatRequestSchema.shape.conversationId.safeParse(event.conversationId).success
-          )
-            throw invalidStream();
-          options.onEvent(event);
-          // done is terminal even if a proxy leaves the HTTP response open.
-          if (event.type === 'done') return;
-        } else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
-      }
+  for await (const data of readSseData(response, signal, 520 * 1024, invalidStream)) {
+    let event: AiStreamEvent;
+    try {
+      event = AiStreamEventSchema.parse(JSON.parse(data));
+    } catch {
+      throw invalidStream();
     }
-    throw invalidStream();
-  } finally {
-    signal.removeEventListener('abort', cancel);
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
+    if (
+      event.type === 'done' &&
+      !AiChatRequestSchema.shape.conversationId.safeParse(event.conversationId).success
+    )
+      throw invalidStream();
+    options.onEvent(event);
+    // The EventOS protocol ends at done, even if a proxy leaves the response open.
+    if (event.type === 'done') return;
   }
+  throw invalidStream();
 };
