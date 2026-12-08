@@ -10,7 +10,7 @@ Jeden balíček je cíl, nikoli povinně jeden velký PR. Rozdělte jej na malé
 
 Fáze 0, uzávěrka 2026-10-11.
 
-Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.
+Nastavit přístup týmu k repozitáři a ověřit postup se samostatnou větví, revizí kolegou a kontrolami CI.
 
 **Rozsah:** `.github/`, `scripts/`.
 
@@ -18,7 +18,7 @@ Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub 
 
 **Přijetí:**
 
-- Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.
+- Nastavit přístup týmu k repozitáři a ověřit postup se samostatnou větví, revizí kolegou a kontrolami CI.
 - Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.
 - PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené.
 

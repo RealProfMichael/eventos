@@ -1,6 +1,6 @@
 # Spouštění a evidence synchronizace (WP-I-04)
 
-**Závislosti #75/#76 i I-03 / #77 jsou přijaté v masteru.** I-04 / #78 nyní míří přímo do masteru; diff obsahuje pouze navazující synchronizaci. Přijetí vyžaduje nové CI výsledné revize a samostatné kolegiální review. Lokální ukázka dosud nepřijatého I-04 používá otestovanou větev a vlastní databázi.
+Synchronizace používá společnou importní logiku pro ruční spuštění z administrace i automatický plánovač. Každý řízený běh ukládá průběh a výsledek do databáze.
 
 Říjnové intervaly v příkladu níže ukazují převod přes změnu času. Nejsou důkazem současné dostupnosti; pro ni je třeba čerstvý import požadovaného období.
 

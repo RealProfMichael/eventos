@@ -4,11 +4,11 @@
 
 Tento plán vzniká z jednoho zdroje: `scripts/work-packages.json`. Neupravujte generované soubory ručně. Podrobné zadání každého balíčku je v [BACKLOG.md](BACKLOG.md). `planned` znamená, že balíček dosud není celý hotový; existující základ popisuje README.
 
-Termíny vycházejí z prezentace předmětu, naše interní uzávěrka rozšíření je 25. listopadu. AI zápis ověříme už na kontrolním dni. Tým nemá být rozdělen na šest lidí čekajících na sebe: kontrakty a mocky umožňují souběžný vývoj, `depends` určují podmínky dokončení.
+Termíny zachycují původní plán projektu. Sdílené kontrakty a mocky umožňují souběžný vývoj. Závislosti vymezují pořadí integrace.
 
 ## Fáze 0 – Kostra · 2026-10-11
 
-Tým spustí mock režim, převezme první Issues a pošle malé PR. Ověřit výjimku pro šest členů.
+Tým spustí mock režim, převezme první Issues a ověří postup revize PR.
 
 | Balíček                         | Oblast | Výsledek                                                 | Dokončit po                     |
 | ------------------------------- | ------ | -------------------------------------------------------- | ------------------------------- |

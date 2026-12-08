@@ -28,14 +28,14 @@ function visit(id, stack = []) {
 for (const wp of plan.packages) visit(wp.id);
 const wpLink = (id) => `[WP-${id}](BACKLOG.md#wp-${id.toLowerCase()})`;
 const gates = {
-  0: 'Tým spustí mock režim, převezme první Issues a pošle malé PR. Ověřit výjimku pro šest členů.',
+  0: 'Tým spustí mock režim, převezme první Issues a ověří postup revize PR.',
   1: 'První konzultace: business, UC, architektura a model; živý STAG import a ověřený čtecí LLM/MCP PoC.',
   2: 'Kontrolní den: ruční hledání -> akce -> rezervace -> přihláška; AI čte a provede první potvrzený zápis. Souběh a oprávnění jsou testované.',
   3: 'Výpadek místnosti -> alternativy -> přesun -> upozornění a audit; úplná ruční i AI cesta. Druhá konzultace proběhne před touto uzávěrkou (termín dohodne vedoucí).',
   4: 'Finální odevzdání: alespoň pět vizuálních UC, reprodukovatelné spuštění, kompletní dokumentace a nacvičené demo pro business zadavatele.',
 };
 let roadmap =
-  '# Plán projektu EventOS\n\n<!-- GENERATED: scripts/work-packages.json; pnpm plan:generate -->\n\nTento plán vzniká z jednoho zdroje: `scripts/work-packages.json`. Neupravujte generované soubory ručně. Podrobné zadání každého balíčku je v [BACKLOG.md](BACKLOG.md). `planned` znamená, že balíček dosud není celý hotový; existující základ popisuje README.\n\nTermíny vycházejí z prezentace předmětu, naše interní uzávěrka rozšíření je 25. listopadu. AI zápis ověříme už na kontrolním dni. Tým nemá být rozdělen na šest lidí čekajících na sebe: kontrakty a mocky umožňují souběžný vývoj, `depends` určují podmínky dokončení.\n\n';
+  '# Plán projektu EventOS\n\n<!-- GENERATED: scripts/work-packages.json; pnpm plan:generate -->\n\nTento plán vzniká z jednoho zdroje: `scripts/work-packages.json`. Neupravujte generované soubory ručně. Podrobné zadání každého balíčku je v [BACKLOG.md](BACKLOG.md). `planned` znamená, že balíček dosud není celý hotový; existující základ popisuje README.\n\nTermíny zachycují původní plán projektu. Sdílené kontrakty a mocky umožňují souběžný vývoj. Závislosti vymezují pořadí integrace.\n\n';
 for (const [phase, p] of Object.entries(plan.phases)) {
   roadmap += `## ${p.name} · ${p.due}\n\n${gates[phase]}\n\n| Balíček | Oblast | Výsledek | Dokončit po |\n| --- | --- | --- | --- |\n`;
   for (const wp of plan.packages.filter((w) => w.phase === Number(phase)))
