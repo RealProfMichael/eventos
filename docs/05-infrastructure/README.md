@@ -46,4 +46,6 @@ GitHub Actions běží při PR i push do `master`, používá uzamčené závisl
 
 V CI spouští `pnpm test:e2e` integrační sadu a přidává Chromium proti témuž API a DB. Browser scénáře Q-03 běží bez MSW a LLM. Instalace, reporty a navazující kroky tvorby a přihlášení jsou v [návodu E2E](../../tests/e2e/README.md).
 
+Převod dat po prosincové konzultaci se ověřil zvlášť proti databázi z předchozích migrací. Testovací záznamy obsahovaly přečtenou i nepřečtenou zprávu, stav SMTP, český obsah a odlišný text pod dříve sdíleným klíčem. Obnova zkušebního dumpu do nové databáze zachovala stejné počty zpráv a databázovou ochranu rozvrhu rezervací. [Postup záloh](backup.md)
+
 O-01 dodává image API/web/MCP a Compose profil `full`; viz [docker.md](docker.md). Veřejné hostování na Render/Railway ani TLS doména nejsou nakonfigurované. Datum SyncRun, známé pokrytí a chyby importu budou viditelné v admin UI.
