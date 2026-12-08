@@ -14,10 +14,11 @@ docker compose --profile dev stop adminer
 
 ## Celý stack v kontejnerech
 
-Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Pro vytvoření prvního správce přidej také `ADMIN_BOOTSTRAP_ENABLED=true`; ve výchozím stavu je veřejný bootstrap vypnutý. Ve WSL/Bash můžeš tajemství vygenerovat a zapsat takto:
+Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Pro vytvoření prvního správce přidej také `ADMIN_BOOTSTRAP_ENABLED=true` a tajný `ADMIN_BOOTSTRAP_TOKEN`; ve výchozím stavu je veřejný bootstrap vypnutý. Ve WSL/Bash můžeš hodnoty vygenerovat a zapsat takto:
 
 ```bash
 printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+printf 'ADMIN_BOOTSTRAP_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
 printf 'ADMIN_BOOTSTRAP_ENABLED=true\n' >> .env
 ```
 
@@ -31,6 +32,8 @@ docker compose --profile full up --build -d
 
 Compose spustí PostgreSQL, Mailpit, API, web a MCP HTTP server. API ověří tajemství před migracemi a následně aplikuje verzované migrace přes `prisma migrate deploy`; healthcheck čeká na dostupnou databázi. Seed se automaticky nespouští. Při otevření webu nad databází bez aktivního admina se zobrazí jednorázový formulář pro vytvoření prvního správce s vlastními údaji; potom se formulář vypne. Demo data lze vložit zvlášť a pouze po vlastním zvážení.
 
+Plánovaná synchronizace STAG je ve full Compose vypnutá. Pokud ji zapneš (`STAG_SYNC_ENABLED=true`), nastav také `STAG_SYNC_BUILDINGS` (čárkou oddělené kódy budov); volitelně uprav `STAG_SYNC_DAYS` (1–60), `STAG_SYNC_ROOM_CODES` a `STAG_SYNC_CRON`. Compose předá všechna tato nastavení API. Chybějící seznam budov nebo neplatný rozsah dní zabrání startu API.
+
 | Služba     | Adresa na hostiteli         | Poznámka                                                                         |
 | ---------- | --------------------------- | -------------------------------------------------------------------------------- |
 | Web        | <http://localhost:8080>     | Nginx obsluhuje SPA a předává `/api` do API                                      |
@@ -43,7 +46,7 @@ Hostitelské porty aplikací jsou také omezeny na localhost. Web používá rel
 
 ### První administrátor a volitelný demo seed
 
-Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true` a databáze ještě neobsahuje žádný admin účet, přihlašovací stránka nabídne vytvoření prvního správce. Zadané údaje platí jen pro tento účet; vytvoření je atomické a po existenci prvního admin záznamu se bootstrap už znovu nepovolí, ani když účet později deaktivuješ nebo odebereš. Compose hostitelské porty váže pouze na localhost. Před veřejným nasazením nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
+Po čistém startu otevři <http://localhost:8080>. Pokud je `ADMIN_BOOTSTRAP_ENABLED=true`, databáze ještě neobsahuje žádný účet ADMIN a do formuláře zadáš `ADMIN_BOOTSTRAP_TOKEN`, přihlašovací stránka vytvoří prvního správce. Token obdrží pouze osoba, která spravuje `.env`; samotný přepínač už veřejné založení účtu neumožňuje. Vytvoření je atomické a další bootstrap požadavky API odmítne. Po založení správce odstraň z `.env` `ADMIN_BOOTSTRAP_TOKEN`, nastav `ADMIN_BOOTSTRAP_ENABLED=false` a stack restartuj. Compose hostitelské porty váže pouze na localhost. Ve veřejném nasazení nech bootstrap vypnutý a vytvoř správce privilegovanou provozní cestou.
 
 Demo účty s veřejně známým heslem `eventos123` se do full stacku nepřidávají automaticky. Pokud je chceš jen pro místní ukázku, nastav v PowerShellu hostitelské `DATABASE_URL` odpovídající přihlašovacím údajům a názvu DB z `.env` a spusť z repozitáře:
 

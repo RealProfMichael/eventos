@@ -6,7 +6,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { ChangePassword, LoginRequest, LoginResponse, RegisterRequest, User } from '@eventos/shared';
+import { timingSafeEqual } from 'node:crypto';
+import type {
+  BootstrapAdminRequest,
+  ChangePassword,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  User,
+} from '@eventos/shared';
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -30,9 +38,19 @@ export class AuthService {
     return { required: !admin };
   }
 
-  async bootstrapAdmin(input: RegisterRequest): Promise<LoginResponse> {
+  async bootstrapAdmin(input: BootstrapAdminRequest): Promise<LoginResponse> {
     if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true') {
       throw new ForbiddenException('Inicializace prvního správce není povolena.');
+    }
+    const expectedToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
+    const suppliedToken = Buffer.from(input.bootstrapToken);
+    const configuredToken = expectedToken ? Buffer.from(expectedToken) : Buffer.alloc(0);
+    if (
+      configuredToken.length < 32 ||
+      suppliedToken.length !== configuredToken.length ||
+      !timingSafeEqual(suppliedToken, configuredToken)
+    ) {
+      throw new ForbiddenException('Jednorázový klíč inicializace není platný.');
     }
     const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
     try {

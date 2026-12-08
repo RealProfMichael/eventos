@@ -61,6 +61,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eventos}
       POSTGRES_DB: ${POSTGRES_DB:-eventos}
       ADMIN_BOOTSTRAP_ENABLED: ${ADMIN_BOOTSTRAP_ENABLED:-false}
+      ADMIN_BOOTSTRAP_TOKEN: ${ADMIN_BOOTSTRAP_TOKEN:-}
       # Use POSTGRES_* credentials for both the DB container and API's URL builder.
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
       JWT_SECRET: ${JWT_SECRET:-}
@@ -77,6 +78,9 @@ services:
       STAG_BASE_URL: ${STAG_BASE_URL:-https://stagws.uhk.cz/ws/services/rest2}
       STAG_SYNC_ENABLED: ${STAG_SYNC_ENABLED:-false}
       STAG_SYNC_CRON: ${STAG_SYNC_CRON:-0 3 * * *}
+      STAG_SYNC_BUILDINGS: ${STAG_SYNC_BUILDINGS:-}
+      STAG_SYNC_DAYS: ${STAG_SYNC_DAYS:-14}
+      STAG_SYNC_ROOM_CODES: ${STAG_SYNC_ROOM_CODES:-}
       AI_PROVIDER: ${AI_PROVIDER:-google}
       AI_MODEL: ${AI_MODEL:-gemini-3.5-flash-lite}
       AI_DRAFT_PROPOSALS_ENABLED: ${AI_DRAFT_PROPOSALS_ENABLED:-false}

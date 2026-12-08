@@ -5,7 +5,11 @@ import { safeReturnPath } from '@/app/return-path';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { useAuth } from '@/lib/auth';
-import { AdminBootstrapStatusSchema, RegisterRequestSchema } from '@eventos/shared';
+import {
+  AdminBootstrapStatusSchema,
+  BootstrapAdminRequestSchema,
+  RegisterRequestSchema,
+} from '@eventos/shared';
 import { api } from '@/lib/api';
 
 const localLogin = import.meta.env.VITE_LOCAL_LOGIN === 'true';
@@ -29,6 +33,7 @@ export function LoginPage() {
   const notice = sessionNotice(location.state);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [bootstrapToken, setBootstrapToken] = useState('');
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [bootstrapRequired, setBootstrapRequired] = useState(false);
@@ -63,15 +68,28 @@ export function LoginPage() {
     setError(null);
     try {
       if (creating) {
-        const input = RegisterRequestSchema.safeParse({ email: email.trim(), name, password });
-        if (!input.success) {
-          setError(
-            'Zkontrolujte jméno, e-mail a heslo. Heslo musí mít alespoň 8 znaků a vejít se do 72 bajtů.',
-          );
-          return;
+        if (bootstrapRequired) {
+          const input = BootstrapAdminRequestSchema.safeParse({
+            email: email.trim(),
+            name,
+            password,
+            bootstrapToken,
+          });
+          if (!input.success) {
+            setError('Zkontrolujte údaje a jednorázový klíč od provozovatele (alespoň 32 znaků).');
+            return;
+          }
+          await createFirstAdmin(input.data);
+        } else {
+          const input = RegisterRequestSchema.safeParse({ email: email.trim(), name, password });
+          if (!input.success) {
+            setError(
+              'Zkontrolujte jméno, e-mail a heslo. Heslo musí mít alespoň 8 znaků a vejít se do 72 bajtů.',
+            );
+            return;
+          }
+          await register(input.data);
         }
-        if (bootstrapRequired) await createFirstAdmin(input.data);
-        else await register(input.data);
       } else await login(email.trim(), password);
       navigate(returnTo, { replace: true });
     } catch (err) {
@@ -89,7 +107,8 @@ export function LoginPage() {
         </div>
         {bootstrapRequired && (
           <p className="mb-4 text-sm text-slate-700">
-            Tato databáze zatím nemá správce. Vytvořte prvního admina vlastními přihlašovacími údaji.
+            Tato databáze zatím nemá správce. Zadejte jednorázový klíč od provozovatele a vytvořte prvního
+            admina.
           </p>
         )}
         {notice && (
@@ -105,6 +124,18 @@ export function LoginPage() {
             <label className="block text-sm font-medium">
               Jméno
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+          )}
+          {bootstrapRequired && (
+            <label className="block text-sm font-medium">
+              Jednorázový klíč od provozovatele
+              <Input
+                type="password"
+                autoComplete="off"
+                value={bootstrapToken}
+                onChange={(e) => setBootstrapToken(e.target.value)}
+                required
+              />
             </label>
           )}
           <div>

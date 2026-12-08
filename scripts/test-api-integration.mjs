@@ -152,7 +152,12 @@ async function verifyExistingIntegration(shared) {
     (
       await request('/auth/bootstrap-admin', {
         method: 'POST',
-        body: { email: 'first@example.test', name: 'First Admin', password: 'StrongPassword123!' },
+        body: {
+          email: 'first@example.test',
+          name: 'First Admin',
+          password: 'StrongPassword123!',
+          bootstrapToken: 'integration-bootstrap-secret-32-characters',
+        },
       })
     ).status,
     403,
@@ -648,6 +653,7 @@ async function verifyExistingIntegration(shared) {
 async function verifyFirstAdminBootstrap() {
   const { AuthService } = await import('../apps/api/dist/modules/auth/auth.service.js');
   const priorSetting = process.env.ADMIN_BOOTSTRAP_ENABLED;
+  const priorToken = process.env.ADMIN_BOOTSTRAP_TOKEN;
   const admin = await prisma.user.findUniqueOrThrow({
     where: { email: 'admin@eventos.local' },
     select: { id: true, role: true },
@@ -656,12 +662,14 @@ async function verifyFirstAdminBootstrap() {
   try {
     await prisma.user.update({ where: { id: admin.id }, data: { role: 'MEMBER' } });
     process.env.ADMIN_BOOTSTRAP_ENABLED = 'true';
+    process.env.ADMIN_BOOTSTRAP_TOKEN = 'integration-bootstrap-secret-32-characters';
     const service = new AuthService(prisma, { signAsync: async () => 'integration-token' });
     assert.deepEqual(await service.bootstrapStatus(), { required: true });
     const created = await service.bootstrapAdmin({
       email: createdEmail,
       name: 'Integration Admin',
       password: 'StrongPassword123!',
+      bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN,
     });
     assert.equal(created.user.role, 'ADMIN');
     assert.equal(created.accessToken, 'integration-token');
@@ -670,6 +678,7 @@ async function verifyFirstAdminBootstrap() {
         email: `second-${randomUUID()}@eventos.local`,
         name: 'Second Admin',
         password: 'StrongPassword123!',
+        bootstrapToken: process.env.ADMIN_BOOTSTRAP_TOKEN,
       }),
       (error) => error?.getStatus?.() === 409,
     );
@@ -678,6 +687,8 @@ async function verifyFirstAdminBootstrap() {
     await prisma.user.update({ where: { id: admin.id }, data: { role: admin.role } });
     if (priorSetting === undefined) delete process.env.ADMIN_BOOTSTRAP_ENABLED;
     else process.env.ADMIN_BOOTSTRAP_ENABLED = priorSetting;
+    if (priorToken === undefined) delete process.env.ADMIN_BOOTSTRAP_TOKEN;
+    else process.env.ADMIN_BOOTSTRAP_TOKEN = priorToken;
   }
 }
 

@@ -31,6 +31,10 @@ Společné požadavky: **Node.js 24** (`.node-version`, v `package.json` `engine
 | `JWT_EXPIRES_IN`               | `7d`                                                                | platnost tokenu (integrační test používá `1h`)              | ne               |
 | `STAG_BASE_URL`                | `https://stagws.uhk.cz/ws/services/rest2`                           | zdroj budov, místností a rozvrhů (I-01 až I-04)             | ne               |
 | `STAG_SYNC_CRON`               | `0 3 * * *`                                                         | plán synchronizace (denně ve 3:00)                          | ne               |
+| `STAG_SYNC_ENABLED`            | `false`                                                             | opt-in plánovaná synchronizace                              | ne               |
+| `STAG_SYNC_BUILDINGS`          | `J`                                                                 | čárkou oddělené kódy budov; povinné při zapnuté automatice  | ne               |
+| `STAG_SYNC_DAYS`               | `14`                                                                | počet dní rozvrhu, 1–60                                     | ne               |
+| `STAG_SYNC_ROOM_CODES`         | prázdné                                                             | volitelné omezení synchronizace na kódy místností           | ne               |
 | `STAG_SEMESTER`                | `ZS`                                                                | semestr pro import                                          | ne               |
 | `SMTP_HOST` / `SMTP_PORT`      | `localhost` / `1025`                                                | odesílání e-mailů; lokálně Mailpit (B-23)                   | v produkci ano   |
 | `MAIL_FROM`                    | `EventOS <noreply@eventos.local>`                                   | odesílatel                                                  | ne               |

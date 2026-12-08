@@ -3,14 +3,15 @@ set -eu
 
 if [ -z "${DATABASE_URL:-}" ]; then
   DATABASE_URL="$(node -e '
-    const url = new URL("postgresql://localhost");
-    url.username = process.env.POSTGRES_USER || "eventos";
-    url.password = process.env.POSTGRES_PASSWORD || "eventos";
-    url.hostname = process.env.DATABASE_HOST || "postgres";
-    url.port = "5432";
-    url.pathname = "/" + (process.env.POSTGRES_DB || "eventos");
-    url.searchParams.set("schema", "public");
-    process.stdout.write(url.toString());
+    const encodeComponent = (value) => encodeURIComponent(value).replace(/[!\x27()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+    const location = new URL("postgresql://localhost");
+    location.hostname = process.env.DATABASE_HOST || "postgres";
+    location.port = "5432";
+    location.pathname = "/" + encodeComponent(process.env.POSTGRES_DB || "eventos");
+    location.searchParams.set("schema", "public");
+    const username = encodeComponent(process.env.POSTGRES_USER || "eventos");
+    const password = encodeComponent(process.env.POSTGRES_PASSWORD || "eventos");
+    process.stdout.write(`${location.protocol}//${username}:${password}@${location.host}${location.pathname}${location.search}`);
   ')"
   export DATABASE_URL
 fi

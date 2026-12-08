@@ -4,6 +4,7 @@ import { ApiErrorSchema, paginated } from './schemas/common';
 import {
   ChangePasswordSchema,
   AdminBootstrapStatusSchema,
+  BootstrapAdminRequestSchema,
   AdminUserSchema,
   AdminUserSearchSchema,
   AdminUserSearchResultSchema,
@@ -122,7 +123,7 @@ export const ApiContracts: readonly Contract[] = [
   {
     method: 'post',
     path: '/auth/bootstrap-admin',
-    request: RegisterRequestSchema,
+    request: BootstrapAdminRequestSchema,
     response: LoginResponseSchema,
     status: 201,
   },

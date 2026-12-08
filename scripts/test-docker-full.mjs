@@ -13,6 +13,7 @@ const env = {
   ...process.env,
   JWT_SECRET: randomBytes(32).toString('hex'),
   ADMIN_BOOTSTRAP_ENABLED: 'true',
+  ADMIN_BOOTSTRAP_TOKEN: randomBytes(32).toString('hex'),
   WEB_HOST_PORT: webPort,
   API_HOST_PORT: apiPort,
   POSTGRES_HOST_PORT: pgPort,
@@ -21,8 +22,13 @@ const env = {
   MAILPIT_UI_HOST_PORT: mailpitPort,
   DATABASE_URL: '',
   POSTGRES_USER: 'eventos',
-  POSTGRES_PASSWORD: 'smoke#password:with/reserved@chars',
+  POSTGRES_PASSWORD: 'smoke#password:with/reserved@chars%23',
   POSTGRES_DB: 'eventos',
+  STAG_SYNC_ENABLED: 'true',
+  STAG_SYNC_BUILDINGS: 'J',
+  STAG_SYNC_DAYS: '7',
+  STAG_SYNC_ROOM_CODES: 'J8',
+  STAG_SYNC_CRON: '0 0 1 1 *',
   TRUST_PROXY: '',
   DOCKER_NETWORK_BASE: '172.30.239',
 };
@@ -116,6 +122,18 @@ try {
   );
   assert(migrationCount > 0, 'Fresh Docker volume did not receive Prisma migrations.');
 
+  const invalidBootstrap = await fetch(`${web}/api/auth/bootstrap-admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'attacker@example.test',
+      name: 'Unauthorized',
+      password: 'StrongPassword123!',
+      bootstrapToken: 'x'.repeat(env.ADMIN_BOOTSTRAP_TOKEN.length),
+    }),
+  });
+  assert.equal(invalidBootstrap.status, 403, 'Wrong operator token must not authorize first-admin creation.');
+
   const bootstrap = await fetch(`${web}/api/auth/bootstrap-admin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -123,6 +141,7 @@ try {
       email: 'docker-smoke@example.test',
       name: 'Docker Smoke',
       password: 'StrongPassword123!',
+      bootstrapToken: env.ADMIN_BOOTSTRAP_TOKEN,
     }),
   });
   assert.equal(bootstrap.status, 201, `Bootstrap through proxy returned ${bootstrap.status}.`);

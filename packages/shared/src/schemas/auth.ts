@@ -44,6 +44,11 @@ export const RegisterRequestSchema = z.object({
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
+export const BootstrapAdminRequestSchema = RegisterRequestSchema.extend({
+  bootstrapToken: z.string().min(32).max(512),
+});
+export type BootstrapAdminRequest = z.infer<typeof BootstrapAdminRequestSchema>;
+
 export const ChangePasswordSchema = z
   .object({
     currentPassword: z.string().min(1),

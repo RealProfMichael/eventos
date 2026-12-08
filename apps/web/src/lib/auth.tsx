@@ -1,4 +1,10 @@
-import { LoginResponseSchema, type RegisterRequest, type Role, type User } from '@eventos/shared';
+import {
+  LoginResponseSchema,
+  type BootstrapAdminRequest,
+  type RegisterRequest,
+  type Role,
+  type User,
+} from '@eventos/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -21,7 +27,7 @@ interface AuthState {
   notice: AuthNotice | null;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterRequest) => Promise<void>;
-  createFirstAdmin: (input: RegisterRequest) => Promise<void>;
+  createFirstAdmin: (input: BootstrapAdminRequest) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: Role[]) => boolean;
 }

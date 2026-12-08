@@ -20,6 +20,7 @@ describe('AuthService first-admin bootstrap', () => {
         email: 'admin@example.test',
         name: 'Local Admin',
         password: 'StrongPassword123!',
+        bootstrapToken: 'integration-bootstrap-secret-32-characters',
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -27,6 +28,7 @@ describe('AuthService first-admin bootstrap', () => {
 
   it('creates exactly one administrator with supplied credentials', async () => {
     vi.stubEnv('ADMIN_BOOTSTRAP_ENABLED', 'true');
+    vi.stubEnv('ADMIN_BOOTSTRAP_TOKEN', 'integration-bootstrap-secret-32-characters');
     let activeAdmin: Record<string, unknown> | null = null;
     const savedUser = {
       id: 'first-admin',
@@ -58,9 +60,14 @@ describe('AuthService first-admin bootstrap', () => {
       email: 'Admin@Example.Test',
       name: 'Local Admin',
       password: 'StrongPassword123!',
+      bootstrapToken: 'integration-bootstrap-secret-32-characters',
     };
 
     expect(await service.bootstrapStatus()).toEqual({ required: true });
+    await expect(
+      service.bootstrapAdmin({ ...input, bootstrapToken: 'wrong-bootstrap-secret-32-characters' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
     const result = await service.bootstrapAdmin(input);
     expect(result).toEqual({
       accessToken: 'signed-token',

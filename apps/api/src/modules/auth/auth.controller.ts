@@ -2,12 +2,14 @@ import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   ChangePasswordSchema,
+  BootstrapAdminRequestSchema,
   LoginRequestSchema,
   PasswordResetRequestSchema,
   PasswordResetSchema,
   type PasswordReset,
   RegisterRequestSchema,
   type ChangePassword,
+  type BootstrapAdminRequest,
   type LoginRequest,
   type RegisterRequest,
 } from '@eventos/shared';
@@ -32,7 +34,7 @@ export class AuthController {
 
   @Public()
   @Post('bootstrap-admin')
-  bootstrapAdmin(@Body(new ZodValidationPipe(RegisterRequestSchema)) body: RegisterRequest) {
+  bootstrapAdmin(@Body(new ZodValidationPipe(BootstrapAdminRequestSchema)) body: BootstrapAdminRequest) {
     return this.auth.bootstrapAdmin(body);
   }
 
