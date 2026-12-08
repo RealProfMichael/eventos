@@ -7,7 +7,7 @@
 ## Hlavní scénář
 
 1. Správce otevře `/approvals` a vidí frontu PENDING žádostí.
-2. Otevře detail: žadatel (organizátor), akce, místnost, interval v pražském čase, očekávaný počet účastníků, **aktuální obsazenost místnosti** a případné konflikty. Z DRAFT akce vidí **jen údaje nutné pro rozhodnutí** o rezervaci.
+2. Fronta ukáže místnost, interval a požadovanou kapacitu. Odkaz na místnost vede do přehledu obsazenosti. Fronta nezpřístupňuje vlastní text konceptu ani soukromou poznámku žadatele.
 3. **Schválení:** server znovu zkontroluje rozvrh, rezervace, blokace a kapacitu a teprve pak změní stav na CONFIRMED. Emituje `reservation.approved`.
 4. **Zamítnutí:** správce povinně uvede důvod, rezervace přejde do zamítnutého stavu a **místnost se uvolní**. Emituje `reservation.rejected`.
 5. Organizátor dostane změnu stavu jako notifikaci ([UC9](uc09-notifikacni-centrum.md)); po schválení může akci publikovat ([UC2](uc02-vytvoreni-akce-a-rezervace.md)).
@@ -15,7 +15,8 @@
 
 ## Alternativní scénáře / výjimky
 
-- 3a. Při schvalování mezitím vznikl konflikt nebo rozvrh přestal být ověřený → schválení se neprovede, správce vidí důvod (`SCHEDULE`, `RESERVATION`, `BLOCK`, `UNVERIFIED_SCHEDULE`) a může žádost zamítnout. Žádost zůstane PENDING. _(Chování po selhání schválení doménová pravidla výslovně nepopisují; viz otevřené body v README.)_
+- 3a. Při schvalování vznikl konflikt nebo rozvrh přestal být ověřený → žádost zůstane PENDING, správce vidí důvod a může ji zamítnout.
+- 3b. Přihlášený správce je pořadatel nebo žadatel → tlačítko Schválit je vypnuté a API vrátí 403 při přímém pokusu. Schválit musí jiný správce nebo admin.
 - 4a. Zamítnutí bez důvodu → chyba validace.
 - 4b. Správce rozhodne dvakrát nebo žádost mezitím někdo vyřešil → server vrátí aktuální stav a duplicitní rozhodnutí neprovede.
 - \*a. Organizátor mezitím žádost **stáhl** → záznam z fronty zmizí; pokus o rozhodnutí skončí srozumitelnou chybou.
@@ -25,7 +26,7 @@
 
 ## AI ekvivalent
 
-V prvním rozsahu AI **pomáhá číst a vysvětlit žádost**: „Proč nejde schválit žádost na J2 ve středu?“ → `check_conflicts` a `get_room_detail` nad prostorem a intervalem žádosti. `get_event` se pro cizí DRAFT **nepoužívá**: správce smí vidět jen omezená data nutná k rozhodnutí o rezervaci (žadatel, prostor, interval, očekávaný počet účastníků, konflikty) a AI nesmí získat víc než ruční UI. Čtení detailu žádosti by muselo vracet právě tato omezená data; takový nástroj v seznamu A-10 zatím není, upřesní se v A-10. Samotné rozhodnutí zůstává dostupné ručně a AI ho sama neprovádí ([UC7](uc07-ai-asistent.md)).
+Asistent může ověřit obsazenost konkrétní místnosti a termínu stejnými nástroji jako při plánování. Posouzení konkrétní žádosti a rozhodnutí správce probíhají ve frontě schvalování. [AI asistent](uc07-ai-asistent.md)
 
 ## Wireframe
 

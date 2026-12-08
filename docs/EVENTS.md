@@ -1,14 +1,13 @@
 # Akce – WP-B-12
 
-Implementace vychází z původního PR #80 (`4b20c97`) a připojeného masteru
-`e8e1151`. Nezavádí druhou službu akcí ani nové REST endpointy.
+Akce drží obsah, pořadatele, viditelnost a stav. Termín určuje aktivní rezervace. Přihlášky jsou vázané na ID akce a zůstávají při úpravě názvu, popisu i přesunu rezervace.
 
 ## Stav a práva
 
 - Organizující role zakládá DRAFT; `organizerId` se bere z ověřeného účtu.
-- Koncept čte vlastník a admin. Zveřejněnou interní akci neobsahuje obecný
-  veřejný seznam; oprávnění vycházejí z `DOMAIN.md` a společných policies.
+- Koncept čte vlastník a admin. U interního konceptu lze přiřadit skupinu. Zveřejněnou skupinovou akci člen najde v seznamu a kalendáři, pokud je ve skupině. [Pravidla viditelnosti](DOMAIN.md#role-a-vlastnictví)
 - Zápis vyžaduje aktuální organizující roli a vlastnictví nebo admina.
+- Vlastník nebo admin může v detailu upravit název, popis a náhled i po rezervaci. Čas a místo se mění přes řízený přesun rezervace.
 - Publikace vyžaduje právě jednu aktivní rezervaci ve stavu CONFIRMED a aktuální
   úspěšnou kontrolu kapacity, místnosti, rozvrhu, rezervací a blokací.
 - CANCELLED/COMPLETED nelze upravovat. Zrušení zavře přihlašování a atomicky
@@ -30,10 +29,7 @@ PostgreSQL Int (nejvýše 2 147 483 647). Stejná validace platí pro API a mock
 neplatné klientské hodnoty vracejí 400 bez změny dat či auditu. Tvar requestů
 a odpovědí ani databázové schéma se nemění.
 
-Audit vzniká ve stejné databázové transakci jako změna. Doménové události
-odcházejí až po commitu; synchronní výjimka ani odmítnutý Promise posluchače
-nevrací úspěšně uloženou změnu jako HTTP 500. Trvalé doručování notifikací je
-nadále B-23; paměťový event bus není outbox.
+Audit a uložená oznámení vznikají ve stejné databázové transakci jako změna. Doménové události odcházejí po potvrzení transakce. E-mailový proces načte trvalý záznam doručení a při selhání ho zkusí znovu. [Notifikace](NOTIFICATIONS.md)
 
 ## Mock a následné propojení
 
@@ -43,11 +39,7 @@ v `event-data.ts`; jeho rezervace a blokace sdílí mock occupancy/search/check.
 Vlastní rezervaci lze ignorovat pouze s odpovídajícím oprávněním. Dashboard
 filtruje budoucí zveřejněné přihlášky a aplikuje stejné řazení/limity jako API.
 
-Vytváření a rušení rezervací zůstává B-13, UI průvodce FE-11. Při spojení jejich
-mocků je nutné použít toto společné úložiště, aby event, reservation a occupancy
-handlery viděly stejné záznamy. Samotné připojení několika nezávislých handlerů
-není hotová integrace. Připravené rezervace v testech B-12 jsou výslovné fixtures
-nezávislého B-13, nikoli tvrzení o implementaci jeho zápisů v B-12.
+Mocky akcí, rezervací a obsazenosti používají společné úložiště, aby všechny zobrazovaly stejné záznamy. Vybrané testy B-12 připravují již existující rezervace přímo v testovací databázi, souvislou cestu přes API ověřuje rezervační integrační scénář.
 
 ## Regresní ověření
 

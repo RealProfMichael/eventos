@@ -31,6 +31,7 @@ describe('transactional notification allowlist', () => {
           ],
         }),
       },
+      notificationMessage: { createMany: vi.fn() },
       notification: { createMany: vi.fn().mockResolvedValue({ count: 2 }) },
     };
     return { tx, client: tx as unknown as Prisma.TransactionClient };
@@ -41,10 +42,12 @@ describe('transactional notification allowlist', () => {
     const call = f.tx.notification.createMany.mock.calls[0][0];
     expect(call.skipDuplicates).toBe(true);
     expect(call.data.map((row: { userId: string }) => row.userId)).toEqual(['owner', 'member']);
-    expect(JSON.stringify(call)).not.toContain('PRIVATE_NOTE_NEVER_SEND');
+    const stored = f.tx.notificationMessage.createMany.mock.calls[0][0].data[0];
+    expect(JSON.stringify(stored)).not.toContain('PRIVATE_NOTE_NEVER_SEND');
+    expect(stored.body).toContain('Provedl/a Pořadatel');
     expect(call.data[0]).toMatchObject({
       dedupeKey: message.id,
-      body: expect.stringContaining('Provedl/a Pořadatel'),
+      messageId: stored.id,
     });
   });
   it('propagates storage errors so the source transaction cannot return success', async () => {
@@ -63,6 +66,8 @@ describe('transactional notification allowlist', () => {
     });
     expect(f.tx.notification.createMany.mock.calls[0][0].data[0]).toMatchObject({
       dedupeKey: 'sync:run:event:event',
+    });
+    expect(f.tx.notificationMessage.createMany.mock.calls[0][0].data[0]).toMatchObject({
       type: 'stag.sync.finished',
       body: expect.stringContaining('Provedl systém EventOS'),
     });

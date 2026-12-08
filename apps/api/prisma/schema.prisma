@@ -88,6 +88,24 @@ model User {
   auditLogs             AuditLog[]
   roomBlocks            RoomBlock[]
   aiActions             AiAction[]
+  eventGroups           EventGroupMember[]
+}
+
+model EventGroup {
+  id      String             @id @default(cuid())
+  name    String
+  members EventGroupMember[]
+  events  Event[]
+}
+
+model EventGroupMember {
+  groupId String
+  userId  String
+  group EventGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
 }
 
 // ---------------------------------------------------------------------------
@@ -120,6 +138,8 @@ model Room {
   features         String[]   @default([]) // ["PC", "projektor", ...]
   requiresApproval Boolean    @default(false)
   isActive         Boolean    @default(true)
+  approvalOverride Boolean?
+  archivedAt       DateTime?
   source           DataSource @default(STAG)
   lastSyncedAt     DateTime?
   validFrom        DateTime? // provozOd at Prague midnight, stored as UTC
@@ -221,6 +241,7 @@ model Event {
   organizerId       String
   status            EventStatus     @default(DRAFT)
   visibility        EventVisibility @default(PUBLIC)
+  audienceGroupId   String?
   expectedAttendees Int
   capacityLimit     Int?
   registrationOpen  Boolean         @default(false)
@@ -231,8 +252,10 @@ model Event {
   reservations  Reservation[]
   registrations Registration[]
   image         EventImage?
+  audienceGroup EventGroup? @relation(fields: [audienceGroupId], references: [id], onDelete: Restrict)
 
   @@index([status])
+  @@index([audienceGroupId])
 }
 
 model EventImage {
@@ -287,10 +310,7 @@ model Registration {
 model Notification {
   id          String    @id @default(cuid())
   userId      String
-  type        String
-  title       String
-  body        String
-  link        String?
+  messageId   String
   readAt      DateTime?
   emailSentAt DateTime?
   dedupeKey   String?
@@ -301,18 +321,29 @@ model Notification {
   lastEmailError String?
   createdAt   DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message NotificationMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
 
   @@index([userId, readAt])
   @@unique([userId, dedupeKey])
   @@index([emailSentAt, nextEmailAttemptAt])
+  @@index([messageId])
+}
+
+model NotificationMessage {
+  id      String @id
+  type    String
+  title   String
+  body    String
+  link    String?
+  recipients Notification[]
 }
 
 model NotificationRequest {
   sourceKey String @id
   eventId String
   actorId String
-  message String
+  messageHash String
   recipientCount Int
   createdAt DateTime @default(now())
 }

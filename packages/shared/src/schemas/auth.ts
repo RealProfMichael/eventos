@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Roles } from '../enums';
+import { paginated, PaginationQuerySchema } from './common';
 
 export const LoginRequestSchema = z.object({
   email: z
@@ -61,7 +62,24 @@ export const PasswordResetSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/, 'Odkaz k obnovení hesla není platný.'),
   newPassword: NewPasswordSchema,
 });
-export const AdminUserSchema = UserSchema.extend({ disabledAt: z.string().datetime().nullable().optional() });
+export const AdminUserSchema = UserSchema.extend({
+  disabledAt: z.string().datetime().nullable().optional(),
+  groupIds: z.array(z.string()).optional(),
+});
+export const CreateEventGroupSchema = z.object({ name: z.string().trim().min(2).max(80) }).strict();
+export const EventGroupSchema = CreateEventGroupSchema.extend({ id: z.string() });
+export const UpdateEventGroupMembershipSchema = z
+  .object({ groupId: z.string().min(1), member: z.boolean() })
+  .strict();
+export type CreateEventGroup = z.infer<typeof CreateEventGroupSchema>;
+export type EventGroup = z.infer<typeof EventGroupSchema>;
+export type UpdateEventGroupMembership = z.infer<typeof UpdateEventGroupMembershipSchema>;
+export const AdminUserSearchSchema = PaginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+export const AdminUserSearchResultSchema = paginated(AdminUserSchema);
+export type AdminUserSearch = z.infer<typeof AdminUserSearchSchema>;
 export const AdminCreateUserSchema = RegisterRequestSchema.extend({ role: z.enum(Roles) });
 export const AdminUpdateUserStatusSchema = z.object({ active: z.boolean() });
 export const AdminUpdateUserEmailSchema = z.object({

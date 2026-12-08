@@ -72,6 +72,16 @@ export async function verifyQ02Http(context) {
         assert.equal(Date.parse(saved.startsAt), startsAt.getTime());
         assert.equal(Date.parse(saved.endsAt), endsAt.getTime());
         assert.equal(saved.status, requiresApproval ? 'PENDING' : 'CONFIRMED');
+        const occupancyQuery = new URLSearchParams({ from: saved.startsAt, to: saved.endsAt });
+        const occupancy = await request(`/rooms/${room.id}/occupancy?${occupancyQuery}`, {
+          token: actors.member.token,
+        });
+        status(occupancy, 200, 'B-13 room occupancy');
+        const slot = shared.OccupancyResponseSchema.parse(occupancy.data).items.find(
+          (item) => item.refId === saved.id,
+        );
+        assert.equal(slot?.reservationStatus, saved.status);
+        assert.equal(slot?.title, 'Rezervováno');
         shared.ApiErrorSchema.parse(responses[1 - winnerIndex].data);
         const rows = await prisma.reservation.findMany({ where: { roomId: room.id } });
         assert.equal(rows.length, 1, 'A losing request must not leave a partial reservation.');

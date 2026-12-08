@@ -89,7 +89,9 @@ export function EventDetailPage() {
             </Button>
             <div className="flex flex-wrap gap-2">
               <Badge>{eventLabels[event.status]}</Badge>
-              <Badge>{visibilityLabels[event.visibility]}</Badge>
+              <Badge>
+                {event.audienceGroupId ? 'Jen pro vybranou skupinu' : visibilityLabels[event.visibility]}
+              </Badge>
             </div>
             {canManage && (
               <div className="space-y-2">

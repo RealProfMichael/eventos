@@ -272,6 +272,7 @@ export async function verifyReservations({ prisma, request, shared, requireApi }
       endsAt: approval.endsAt,
       status: 'PENDING',
       requiredCapacity: 20,
+      canApprove: true,
     });
     assert.equal((await decision(approval, 'approve', actors.owner)).status, 403);
     assert.equal((await call(`/events/${toApprove.id}`, undefined, actors.manager)).status, 404);

@@ -53,6 +53,7 @@ export async function completeEvent(options: {
         saved.title !== details.title ||
         (saved.description ?? '') !== (details.description ?? '') ||
         saved.visibility !== details.visibility ||
+        (saved.audienceGroupId ?? null) !== (details.audienceGroupId ?? null) ||
         saved.expectedAttendees !== details.expectedAttendees ||
         (saved.capacityLimit ?? undefined) !== details.capacityLimit
       )

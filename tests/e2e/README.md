@@ -25,18 +25,10 @@ V Linux CI instalace prohlížeče používá `pnpm exec playwright install --wi
 - Původní demo rezervace 18. 11. 2026, 18:00–21:00 zabrání nabídce J1. Termín 2. 2. 2027 mimo fixture pokrytí se nenabídne jako volný ani při prázdném rozvrhu.
 - MEMBER vidí veřejnou demo akci v kalendáři načteném z `GET /api/calendar` a kliknutím otevře správnou adresu detailu podle ID akce. Měsíc se určí z času fixovaného jen v prohlížeči.
 - MEMBER neotevře vyhledávání/průvodce a skutečné `POST /api/events` vrátí 403.
+- ADMIN vyhledá konkrétní účet přes stránkované API a ověří v administraci nastavení schvalování místnosti.
 
 Termíny jsou pevné uvnitř uloženého fixture pokrytí; test se neřídí dnešním datem a netvrdí živou dostupnost univerzity. Každý test má čistý browser context, role se získává loginem přes UI.
 
-## Co zbývá k přijetí celého Q-03
+## Hranice prohlížečové sady
 
-Backend akcí, rezervací a přihlášek (B-12/B-13/B-14) je v `master`. Průvodce FE-11 a detail s přihláškou FE-13 zatím čekají na přijetí. Scénáře proto končí předáním termínu do průvodce a otevřením adresy detailu z kalendáře. PR je mezikrok a úplné přijetí Q-03 zůstává otevřené.
-
-Po přijetí příslušných funkcí rozšiř běžící scénář:
-
-1. FE-11 + B-12/B-13: dokončit průvodce přes UI, ověřit skutečné vytvoření a rezervaci přes API; při kolizi nesmí vzniknout částečný zápis. Scénář předání nahraď celou cestou a jeho současné upozornění o chybějícím zápisu odstraň z očekávání.
-2. FE-13 + B-14: v novém MEMBER contextu přihlásit účastníka přes UI, ověřit uloženou přihlášku, opakování a oprávnění. Testem vytvořené entity evidovat a uklidit i při selhání.
-3. B-20 + schvalovací UI: správce schválí čekající rezervaci, neoprávněný uživatel nesmí; stav ověřit přes skutečné API.
-4. A-21 + potvrzovací UI: použít kontrolovaný provider na serveru, ověřit nulový zápis před potvrzením a skutečný zápis až po potvrzení. Nepoužívat placený LLM ani nahrazovat API odpovědi v prohlížeči.
-
-Nejsou zde prázdné přeskočené testy, které by vytvářely dojem dokončených UC. Po rozšíření musí nové kroky běžet v CI a projít na přesném headu PR.
+Chromium ověřuje šest uvedených scénářů. Převody stavů po vytvoření, schvalování, souběžné přihlášky, zachování účasti po přesunu a potvrzení operace AI pokrývají samostatné HTTP testy ve stejném příkazu. Scénář prezentace doplňuje ruční nácvik průchodu více rolemi v prohlížeči. [Scénář prezentace](../../docs/presentation/README.md)
