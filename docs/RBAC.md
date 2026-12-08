@@ -17,6 +17,8 @@ Závazná pravidla jsou v [DOMAIN.md](DOMAIN.md#role-a-vlastnictví). RBAC zname
 - Cizí DRAFT nelze číst ani jako účastník nebo správce. Správce musí pro schvalování dostat samostatný omezený přehled rezervace, nikoli celý soukromý detail akce.
 - Cizí CANCELLED čtou jen dosavadní účastníci a admin.
 - PUBLISHED/COMPLETED s viditelností PUBLIC čtou všichni přihlášení. INTERNAL čte také správce a existující účastník; to není oprávnění zařadit akci do obecného seznamu.
+- Admin může při založení účtu rovnou vybrat skupinu. Skupinu lze přejmenovat a zrušit, pokud ji nepoužívá žádná akce včetně historie.
+- Pořadatel s právem spravovat akci nebo admin může změnit její viditelnost i po zveřejnění. Při novém omezení na skupinu musí do ní patřit všichni současní účastníci včetně čekajících.
 - U INTERNAL se skupinou má správce při rozhodování pouze schvalovací přehled. Přístup k cizímu zveřejněnému obsahu, záznamu v kalendáři nebo přihlášce vyžaduje příslušné členství. Právo vlastníka a admina je nezávislé na členství.
 - Účast na akci nezpřístupňuje úplný seznam účastníků ani úpravy akce. Údaj `isParticipant` musí služba odvodit z DB podle pravidel pro daný stav, ne z těla požadavku.
 

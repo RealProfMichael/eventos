@@ -21,11 +21,13 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const count = z.number().int().min(1).max(100_000);
 const range = { fromDate: date, throughDate: date.optional() };
+const groupName = z.string().trim().min(2).max(80);
 const dayHours = { from: clock, to: clock };
 const schemas = {
   list_event_calendar: z
     .object({ ...range, mine: z.boolean().optional(), buildingCode: z.string().max(8).optional() })
     .strict(),
+  list_group_calendar: z.object({ ...range, groupName }).strict(),
   get_event_overview: z.object({ eventId: z.string().min(1).max(128) }).strict(),
   list_my_events: z.object({ title: z.string().trim().min(2).max(120).optional() }).strict(),
   inspect_room: z
@@ -53,6 +55,7 @@ const schemas = {
       title: z.string().trim().min(3).max(200),
       description: z.string().max(5000).optional(),
       expectedAttendees: count,
+      groupName: groupName.optional(),
     })
     .strict(),
   propose_reservation: z
@@ -64,6 +67,7 @@ const schemas = {
       eventId: z.string().min(1).max(128).optional(),
       title: z.string().trim().min(3).max(200).optional(),
       expectedAttendees: count.optional(),
+      groupName: groupName.optional(),
     })
     .strict(),
 };
@@ -71,6 +75,8 @@ type Name = keyof typeof schemas;
 const descriptions: Record<Name, string> = {
   list_event_calendar:
     'Seznam skutečných akcí EventOS v místních kalendářních dnech od fromDate do throughDate včetně. Bez budovy funguje pro celý kampus. Běžně čte zveřejněné akce; mine=true čte termíny mých akcí. Výuka ze STAG sem nepatří.',
+  list_group_calendar:
+    'Kalendář zveřejněných akcí jedné uživatelem uvedené skupiny. Použij její přesný název a místní datum od fromDate do throughDate včetně. Ověřený výsledek se zobrazí uživateli přímo.',
   get_event_overview:
     'Přehled události podle ID z kalendáře nebo vlastních akcí. Vrací stav, přihlášky a prostor bez osobních údajů, soukromých poznámek či seznamu účastníků.',
   list_my_events:
@@ -80,9 +86,9 @@ const descriptions: Record<Name, string> = {
   search_room_options:
     'Hledá alternativy a ověřené volné místnosti. Časy HH:mm jsou místní a platí samostatně pro každý vybraný den. throughDate je nepovinný poslední den (nejvýše 14 dnů). Pokud délku neznáš, můžeš vrátit kandidáty pro celé časové okno nebo se doptat před rezervací. Pro přesné okno i kratší než 15 min vynech durationMinutes. Vrať možnosti bez dalšího schvalování vyhledávání.',
   propose_event_draft:
-    'Připraví potvrzovací kartu pro nový koncept bez termínu. Pouze na výslovnou žádost. Akce vznikne stiskem tlačítka v kartě.',
+    'Připraví potvrzovací kartu pro nový koncept bez termínu. Pouze na výslovnou žádost. Při omezení na skupinu zadej její název v groupName. Akce vznikne stiskem tlačítka v kartě.',
   propose_reservation:
-    'Vytvoří kartu k potvrzení rezervace. Použij při žádosti o rezervaci konkrétního ověřeného termínu a místnosti. Pro doporučenou možnost použij useRecommendedSlot=true a vynech roomId/startsAt/endsAt. Pro jiný konkrétní termín zadej roomId, startsAt, endsAt z ověřených nástrojů. Zadej buď eventId vlastní existující akce, nebo title a expectedAttendees nové akce. Rezervace vznikne jen po kliknutí na potvrzení.',
+    'Vytvoří kartu k potvrzení rezervace. Použij při žádosti o rezervaci konkrétního ověřeného termínu a místnosti. Pro doporučenou možnost použij useRecommendedSlot=true a vynech roomId/startsAt/endsAt. Pro jiný konkrétní termín zadej roomId, startsAt, endsAt z ověřených nástrojů. Zadej buď eventId vlastní existující akce, nebo title a expectedAttendees nové akce. Pro novou akci omezenou na skupinu zadej také groupName. Rezervace vznikne jen po kliknutí na potvrzení.',
 };
 
 const toSchema = zodToJsonSchema as unknown as (
@@ -99,6 +105,7 @@ function declarations(names: readonly Name[]): ReadTool[] {
 }
 const viewNames = [
   'list_event_calendar',
+  'list_group_calendar',
   'list_my_events',
   'get_event_overview',
   'inspect_room',
@@ -292,24 +299,56 @@ export class AiPlanningTools {
     }
   }
 
+  async groupCalendar(call: ToolCall, user: AuthUser) {
+    const { fromDate, throughDate, groupName } = input('list_group_calendar', call.args);
+    const { from, to } = days(fromDate, throughDate);
+    const group = await this.findGroup(user, groupName);
+    if (!group) return null;
+    const items = await this.events.calendar({ from, to }, user, true, group.id);
+    return { items: items.slice(0, 30), truncated: items.length > 30 };
+  }
+
+  private findGroup(user: AuthUser, name: string) {
+    return this.prisma.eventGroup.findFirst({
+      where: {
+        name: { equals: name, mode: 'insensitive' },
+        ...(user.role === 'ADMIN' ? {} : { members: { some: { userId: user.id } } }),
+      },
+      select: { id: true },
+    });
+  }
+
   async propose(call: ToolCall, user: AuthUser) {
     if (call.name === 'propose_event_draft') {
-      const body = input(call.name, call.args);
+      const { groupName, ...body } = input(call.name, call.args);
+      const group = groupName && (await this.findGroup(user, groupName));
+      if (groupName && !group) return { error: 'EVENT_GROUP_NOT_AVAILABLE' as const };
       return {
         action: await this.drafts.propose(
           user,
-          CreateEventSchema.parse({ ...body, registrationOpen: false }),
+          CreateEventSchema.parse({
+            ...body,
+            registrationOpen: false,
+            ...(group ? { visibility: 'INTERNAL', audienceGroupId: group.id } : {}),
+          }),
         ),
       };
     }
     const args = input('propose_reservation', call.args);
     let target: AiReservationTarget;
+    if (args.eventId && args.groupName) return { error: 'EXISTING_EVENT_AUDIENCE_UNCHANGED' as const };
     if (args.eventId && !args.title && !args.expectedAttendees) {
       target = { type: 'existing', eventId: args.eventId };
     } else if (!args.eventId && args.title && args.expectedAttendees) {
+      const group = args.groupName && (await this.findGroup(user, args.groupName));
+      if (args.groupName && !group) return { error: 'EVENT_GROUP_NOT_AVAILABLE' as const };
       target = {
         type: 'new',
-        event: CreateEventSchema.parse({ title: args.title, expectedAttendees: args.expectedAttendees }),
+        event: CreateEventSchema.parse({
+          title: args.title,
+          expectedAttendees: args.expectedAttendees,
+          ...(group ? { visibility: 'INTERNAL', audienceGroupId: group.id } : {}),
+        }),
       };
     } else {
       return { error: 'EVENT_DETAILS_REQUIRED' as const };

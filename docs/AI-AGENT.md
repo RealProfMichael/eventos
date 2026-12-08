@@ -39,6 +39,12 @@ Provider a omezená čtecí smyčka z PoC #79 jsou v interním serverovém balí
 zůstávají kompatibilními reexporty. Žádný import mezi zdrojovými soubory dvou
 `apps/`, žádná druhá implementace dostupnosti. Balíček se neimportuje do webu.
 
+## Skupinové akce v chatu
+
+Na dotaz po akcích konkrétní skupiny ověří server členství nebo roli admina a zobrazí dostupné termíny přímo v chatu. Gemini obdrží potvrzení o zpracování. Názvy neveřejných akcí ani jejich termíny se nepředávají modelu ani v historii konverzace.
+
+Při přípravě konceptu nebo rezervace nové akce může pořadatel zadat název skupiny. Server ověří přístup ke skupině a karta zobrazí omezenou viditelnost. Uložení musí uživatel potvrdit a server platnost oprávnění znovu prověří.
+
 ## Spuštění se skutečným modelem
 
 Potřebuješ Node.js 24, pnpm 10.34.6 a běžící Docker Desktop. Z kořene projektu:

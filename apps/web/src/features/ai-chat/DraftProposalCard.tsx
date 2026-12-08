@@ -11,13 +11,14 @@ import { Link } from 'react-router';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { usersApi } from '@/lib/users';
 
 const resultSchema = z.object({
   eventId: z.string(),
   reservationStatus: z.enum(['PENDING', 'CONFIRMED']).optional(),
 });
 
-export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
+export function DraftProposalCard({ proposal, account }: { proposal: AiAction; account: string }) {
   const queryClient = useQueryClient();
   const update = useMutation({
     mutationFn: async (decision: 'confirm' | 'cancel') =>
@@ -55,6 +56,20 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
     },
   });
   const parsedOperation = AiConfirmableOperationSchema.safeParse(action.operation);
+  const parsed = parsedOperation.data;
+  const eventInput =
+    parsed?.kind === 'CREATE_EVENT'
+      ? parsed.input
+      : parsed?.kind === 'PLAN_RESERVATION' && parsed.target.type === 'new'
+        ? parsed.target.event
+        : undefined;
+  const groupId = eventInput?.audienceGroupId;
+  const groups = useQuery({
+    queryKey: ['event-groups', account],
+    queryFn: usersApi.eventGroups,
+    enabled: !!groupId,
+  });
+  const group = groups.data?.find(({ id }) => id === groupId);
   if (!parsedOperation.success)
     return <p role="status">Tento typ návrhu zatím nelze potvrdit. Žádná změna nebyla provedena.</p>;
   const operation = parsedOperation.data;
@@ -106,6 +121,7 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
           )}
         </>
       ) : null}
+      {groupId && <p>Viditelnost: {group ? `jen skupina ${group.name}` : 'jen vybraná skupina'}</p>}
       {action.status === 'PROPOSED' && (
         <>
           {rawReservation && preview.isPending && <p role="status">Načítám souhrn akce a místnosti…</p>}

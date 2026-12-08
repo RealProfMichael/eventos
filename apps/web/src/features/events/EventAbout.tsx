@@ -1,12 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { CreateEventSchema, EventSchema, type Event, type UpdateEvent } from '@eventos/shared';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { api, tokenStorage } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { usersApi } from '@/lib/users';
+import { visibilityLabels } from './event-view';
 
-const DetailsSchema = CreateEventSchema.pick({ title: true, description: true }).partial();
-type Details = Pick<UpdateEvent, 'title' | 'description'>;
+const DetailsSchema = CreateEventSchema.pick({
+  title: true,
+  description: true,
+  visibility: true,
+  audienceGroupId: true,
+}).partial();
+type Details = Pick<UpdateEvent, 'title' | 'description' | 'visibility' | 'audienceGroupId'>;
+type EditableDetails = Required<Details>;
 
 export function EventAbout({
   event,
@@ -17,7 +26,15 @@ export function EventAbout({
   canEdit: boolean;
   onSaved: (event: Event) => void;
 }) {
-  const [original, setOriginal] = useState<{ title: string; description: string }>();
+  const { user } = useAuth();
+  const [original, setOriginal] = useState<EditableDetails>();
+  const [visibility, setVisibility] = useState<Event['visibility']>(event.visibility);
+  const [audience, setAudience] = useState('');
+  const groups = useQuery({
+    queryKey: ['event-groups', user?.id],
+    queryFn: usersApi.eventGroups,
+    enabled: canEdit && !!original && visibility === 'INTERNAL',
+  });
   const [validationError, setValidationError] = useState<{ field: string; message: string }>();
   const [saved, setSaved] = useState(false);
   const update = useMutation({
@@ -39,10 +56,14 @@ export function EventAbout({
     const values = new FormData(form.currentTarget);
     const title = String(values.get('title') ?? '');
     const description = String(values.get('description') ?? '');
-    // Send only edited fields so a simultaneous change to the other field is preserved.
+    // Write only the edited fields, keeping the visibility and its group together when either changes.
+    const audienceGroupId = visibility === 'INTERNAL' && audience ? audience : null;
+    const audienceChanged =
+      original.visibility !== visibility || original.audienceGroupId !== audienceGroupId;
     const parsed = DetailsSchema.safeParse({
       ...(title !== original.title && title.trim() !== original.title ? { title } : {}),
       ...(description !== original.description ? { description } : {}),
+      ...(audienceChanged ? { visibility, audienceGroupId } : {}),
     });
     update.reset();
     setValidationError(undefined);
@@ -68,7 +89,14 @@ export function EventAbout({
             variant="outline"
             onClick={() => {
               setSaved(false);
-              setOriginal({ title: event.title, description: event.description ?? '' });
+              setVisibility(event.visibility);
+              setAudience(event.audienceGroupId ?? '');
+              setOriginal({
+                title: event.title,
+                description: event.description ?? '',
+                visibility: event.visibility,
+                audienceGroupId: event.audienceGroupId ?? null,
+              });
             }}
           >
             Upravit akci
@@ -107,6 +135,53 @@ export function EventAbout({
                 className="block w-full rounded-lg border border-slate-300 px-3 py-2"
               />
             </label>
+            <label className="block text-sm font-medium">
+              Viditelnost
+              <select
+                value={visibility}
+                onChange={(change) =>
+                  setVisibility(change.currentTarget.value === 'INTERNAL' ? 'INTERNAL' : 'PUBLIC')
+                }
+                className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-2"
+              >
+                <option value="PUBLIC">{visibilityLabels.PUBLIC}</option>
+                <option value="INTERNAL">{visibilityLabels.INTERNAL}</option>
+              </select>
+            </label>
+            {visibility === 'INTERNAL' && (
+              <>
+                <label className="block text-sm font-medium">
+                  Omezit na skupinu
+                  <select
+                    value={audience}
+                    onChange={(change) => setAudience(change.currentTarget.value)}
+                    disabled={groups.isPending || groups.isError}
+                    className="mt-1 block h-10 w-full rounded-lg border border-slate-300 px-2"
+                  >
+                    <option value="">Běžná interní viditelnost</option>
+                    {original.audienceGroupId &&
+                      !groups.data?.some(({ id }) => id === original.audienceGroupId) && (
+                        <option value={original.audienceGroupId}>Dříve vybraná skupina</option>
+                      )}
+                    {groups.data?.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {groups.isError && (
+                  <p role="alert" className="text-sm text-rose-800">
+                    Seznam skupin se nepodařilo načíst.
+                  </p>
+                )}
+              </>
+            )}
+            {original.visibility === 'INTERNAL' && visibility === 'PUBLIC' && (
+              <p className="text-sm text-amber-900">
+                Po uložení bude zveřejněná akce dostupná všem přihlášeným členům.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button type="submit">Uložit změny</Button>
               <Button

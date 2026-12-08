@@ -233,7 +233,8 @@ export function CalendarPage() {
             : '\u00a0'}
       </p>
       <p className="text-xs text-slate-500">
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-brand-600" /> potvrzeno
+        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-brand-600" /> potvrzená rezervace
+        <span className="ml-3 mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-700" /> akce
         <span className="ml-3 mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-amber-600 bg-amber-100" />{' '}
         čeká na schválení
         <span className="ml-3 mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-slate-400 bg-slate-200" />{' '}

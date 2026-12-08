@@ -32,6 +32,7 @@ const searchResult = z.object({
 const toolLabels: Record<string, string> = {
   list_buildings: 'Přehled budov',
   list_event_calendar: 'Kalendář EventOS',
+  list_group_calendar: 'Kalendář skupiny',
   list_my_events: 'Moje akce',
   get_event_overview: 'Přehled akce',
   inspect_room: 'Rozvrh a volné úseky',
@@ -130,6 +131,8 @@ function Result({ name, result }: ChatToolResult) {
   const problem = z.object({ error: z.string() }).safeParse(result);
   if (problem.success) return <p>{toolErrors[problem.data.error] ?? 'Tento údaj se nepodařilo ověřit.'}</p>;
   switch (name) {
+    case 'list_group_calendar':
+      return <p>Přehled skupiny se zobrazí přímo v odpovědi.</p>;
     case 'list_event_calendar': {
       const parsed = calendarResult.safeParse(result);
       if (!parsed.success) return invalid;

@@ -211,5 +211,6 @@ export const CalendarItemSchema = z.object({
   startsAt: isoDateTime,
   endsAt: isoDateTime,
   status: z.enum(ReservationStatuses),
+  eventStatus: z.enum(EventStatuses).optional(),
 });
 export type CalendarItem = z.infer<typeof CalendarItemSchema>;

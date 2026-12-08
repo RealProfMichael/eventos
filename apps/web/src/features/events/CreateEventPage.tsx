@@ -480,7 +480,9 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   </Field>
                 )}
                 <p className="text-sm text-slate-500">
-                  Omezenou akci uvidí pořadatel, správce prostor, administrátor a její účastníci.
+                  {visibility === 'INTERNAL'
+                    ? 'Skupinovou akci po zveřejnění uvidí členové vybrané skupiny, pořadatel a administrátor.'
+                    : 'Zveřejněná akce bude dostupná všem přihlášeným členům.'}
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
@@ -517,8 +519,8 @@ function CreateEventWizard({ existing }: { existing?: CatalogEvent }) {
                   </Field>
                 </div>
                 <p className="text-sm text-slate-500">
-                  Očekávaný počet pomáhá vybrat místnost. Limit použijte, když chcete přijmout jiný počet
-                  přihlášek. Po jeho naplnění se další zájemci řadí na čekací listinu.
+                  Bez vlastního limitu platí očekávaný počet. Limit může být vyšší než odhad. Místnost musí
+                  pojmout vyšší z obou hodnot. Po naplnění limitu se další zájemci řadí na čekací listinu.
                 </p>
                 {savedEvent?.capacityLimit != null && (
                   <p className="text-sm text-slate-500">

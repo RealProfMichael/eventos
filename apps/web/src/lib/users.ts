@@ -16,6 +16,8 @@ export const usersApi = {
   search: async (query: Partial<AdminUserSearch>) =>
     AdminUserSearchResultSchema.parse(await api.get('/users/search', query)),
   eventGroups: async () => EventGroupSchema.array().parse(await api.get('/event-groups')),
+  renameGroup: (id: string, name: string) => api.patch(`/event-groups/${encodeURIComponent(id)}`, { name }),
+  removeGroup: (id: string) => api.delete(`/event-groups/${encodeURIComponent(id)}`),
   updateGroup: async (id: string, input: UpdateEventGroupMembership) =>
     AdminUserSchema.parse(await api.patch(`${userPath(id)}/groups`, input)),
   updateRole: async (id: string, body: UpdateUserRole) =>

@@ -26,6 +26,8 @@ const entities: Record<string, string> = {
 const actions: Record<string, string> = {
   room_settings_changed: 'Změna nastavení místnosti',
   event_group_created: 'Založení skupiny',
+  event_group_renamed: 'Přejmenování skupiny',
+  event_group_deleted: 'Zrušení skupiny',
   event_group_membership_changed: 'Změna členství ve skupině',
   account_removed: 'Zrušení účtu',
   email_changed: 'Změna e-mailu',

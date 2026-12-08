@@ -132,12 +132,28 @@ test('člen otevře veřejnou akci z kalendáře napojeného na skutečné API',
   const result = await calendarResponse;
   expect(result.status()).toBe(200);
   const event = (await result.json()).find((item) => item.title === 'Hackathon FIM 2026');
-  expect(event).toMatchObject({ roomCode: 'J1', status: 'CONFIRMED' });
-  const calendarEntry = page.getByText('Hackathon FIM 2026 · J1', { exact: true });
+  expect(event).toMatchObject({ roomCode: 'J1', status: 'CONFIRMED', eventStatus: 'PUBLISHED' });
+  const calendarEntry = page.getByText('Akce: Hackathon FIM 2026 · J1', { exact: true });
   await expect(calendarEntry).toBeVisible();
   await calendarEntry.click();
   await expect(page).toHaveURL(new RegExp(`/events/${event.eventId}$`));
   await expect(page.getByRole('heading', { name: event.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zrušit akci', exact: true })).toHaveCount(0);
+});
+
+test('pořadatel vidí úpravu skupinové viditelnosti a potvrzení zrušení', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-18T12:00:00.000Z'));
+  await login(page);
+  await page.goto('/calendar');
+  await page.getByText('Akce: Hackathon FIM 2026 · J1', { exact: true }).click();
+  await page.getByRole('button', { name: 'Upravit akci' }).click();
+  await page.getByRole('combobox', { name: 'Viditelnost', exact: true }).selectOption('INTERNAL');
+  await expect(page.getByLabel('Omezit na skupinu')).toBeVisible();
+  await page.getByRole('button', { name: 'Zrušit úpravy' }).click();
+  await page.getByRole('button', { name: 'Zrušit akci', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Potvrdit zrušení akce' })).toBeVisible();
+  await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Potvrdit zrušení akce' })).toHaveCount(0);
 });
 
 test('člen nesmí otevřít průvodce ani vytvořit akci přes skutečné API', async ({ page, request }) => {
@@ -156,6 +172,8 @@ test('administrátor najde konkrétní účet a ověří pravidlo schvalování 
   await login(page, 'admin@eventos.local');
   await page.goto('/admin');
   await page.getByRole('button', { name: 'Spravovat účty' }).click();
+  await page.getByText('Založit účet', { exact: true }).click();
+  await expect(page.getByLabel('Skupina nového účtu')).toHaveValue('');
   await page
     .getByRole('searchbox', { name: 'Najít účet podle jména nebo e-mailu' })
     .fill('student@eventos.local');

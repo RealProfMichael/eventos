@@ -35,7 +35,7 @@ function show(operation: unknown) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <DraftProposalCard proposal={proposal} />
+        <DraftProposalCard proposal={proposal} account="organizer" />
       </MemoryRouter>
     </QueryClientProvider>,
   );

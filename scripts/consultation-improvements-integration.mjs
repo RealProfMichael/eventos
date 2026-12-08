@@ -39,7 +39,9 @@ export async function verifyConsultationImprovements({ prisma, request, shared }
     },
   });
   let group;
+  let otherGroup;
   const events = [];
+  const createdUsers = [];
   const create = async (actor, fields = {}) => {
     const event = ok(
       await send(actor, '/events', 'POST', { title: `Review ${tag}`, expectedAttendees: 10, ...fields }),
@@ -94,6 +96,30 @@ export async function verifyConsultationImprovements({ prisma, request, shared }
     assert.equal((await send(owner, '/event-groups', 'POST', { name })).status, 403);
     group = shared.EventGroupSchema.parse(ok(await send(admin, '/event-groups', 'POST', { name }), 201));
     assert.equal((await send(admin, '/event-groups', 'POST', { name: name.toLowerCase() })).status, 409);
+    const groupPath = `/event-groups/${group.id}`;
+    assert.equal((await send(owner, groupPath, 'PATCH', { name: 'Zakázaný název' })).status, 403);
+    assert.equal((await send(owner, groupPath, 'DELETE')).status, 403);
+    const renamed = ok(await send(admin, groupPath, 'PATCH', { name: `Přejmenovaná ${tag}` }), 200);
+    assert.equal(renamed.id, group.id);
+    assert.equal(renamed.name, `Přejmenovaná ${tag}`);
+    otherGroup = ok(await send(admin, '/event-groups', 'POST', { name }), 201);
+    assert.equal((await send(admin, groupPath, 'PATCH', { name: name.toLowerCase() })).status, 409);
+
+    const newAccount = {
+      name: 'Člen nové skupiny',
+      email: `${tag}@eventos.local`,
+      password: 'eventos123',
+      role: 'MEMBER',
+    };
+    assert.equal((await send(admin, '/users', 'POST', { ...newAccount, groupId: 'missing' })).status, 404);
+    assert.equal(await prisma.user.count({ where: { email: newAccount.email } }), 0);
+    const account = ok(await send(admin, '/users', 'POST', { ...newAccount, groupId: otherGroup.id }), 201);
+    createdUsers.push(account.id);
+    assert.deepEqual(account.groupIds, [otherGroup.id]);
+    assert.equal(
+      await prisma.eventGroupMember.count({ where: { groupId: otherGroup.id, userId: account.id } }),
+      1,
+    );
     const assign = (user, belongs) =>
       send(admin, `/users/${user.id}/groups`, 'PATCH', { groupId: group.id, member: belongs });
     assert.equal(
@@ -106,22 +132,34 @@ export async function verifyConsultationImprovements({ prisma, request, shared }
     ok(await assign(owner, true), 200);
     ok(await assign(member, true), 200);
     assert(ok(await send(owner, '/event-groups'), 200).some(({ id }) => id === group.id));
+    const largerLimit = await create(owner, { capacityLimit: 21 });
+    assert.equal(largerLimit.capacityLimit, 21);
+    assert.equal((await book(owner, largerLimit.id)).status, 409);
     const event = await create(owner, audience);
     const path = `/events/${event.id}`;
     assert.equal((await send(member, path)).status, 404, 'Membership does not reveal a draft');
     assert.equal(ok(await book(owner, event.id), 201).status, 'CONFIRMED');
+    const calendarQuery = new URLSearchParams({ from: range.startsAt, to: range.endsAt });
+    const calendar = `/calendar?${calendarQuery}`;
+    assert.equal(
+      ok(await send(owner, calendar), 200).find(({ eventId }) => eventId === event.id).eventStatus,
+      'DRAFT',
+    );
     ok(await send(owner, `${path}/publish`, 'POST'), 201);
+    assert.equal((await send(admin, groupPath, 'DELETE')).status, 409);
     assert.equal(ok(await send(member, path), 200).audienceGroupId, group.id);
     assert.equal((await send(manager, path)).status, 404);
     assert.equal((await send(manager, `${path}/registrations`, 'POST')).status, 404);
     assert.equal(ok(await send(member, `${path}/registrations`, 'POST'), 201).status, 'REGISTERED');
+    assert.equal((await send(member, `${path}/cancel`, 'POST')).status, 403);
     assert.equal(
-      (await send(owner, path, 'PATCH', { visibility: 'PUBLIC', audienceGroupId: null })).status,
+      (await send(admin, path, 'PATCH', { visibility: 'INTERNAL', audienceGroupId: otherGroup.id })).status,
       409,
     );
-    const calendarQuery = new URLSearchParams({ from: range.startsAt, to: range.endsAt });
-    const calendar = `/calendar?${calendarQuery}`;
-    assert(ok(await send(member, calendar), 200).some(({ eventId }) => eventId === event.id));
+    assert.equal(
+      ok(await send(member, calendar), 200).find(({ eventId }) => eventId === event.id).eventStatus,
+      'PUBLISHED',
+    );
     assert(!ok(await send(manager, calendar), 200).some(({ eventId }) => eventId === event.id));
     assert(!ok(await send(manager, '/events'), 200).items.some(({ id }) => id === event.id));
     ok(await assign(member, false), 200);
@@ -133,6 +171,20 @@ export async function verifyConsultationImprovements({ prisma, request, shared }
       0,
     );
     assert.equal(ok(await send(member, `${path}/registrations/me`, 'DELETE'), 200).status, 'CANCELLED');
+    ok(await send(owner, path, 'PATCH', { visibility: 'PUBLIC', audienceGroupId: null }), 200);
+    assert.equal(ok(await send(manager, path), 200).visibility, 'PUBLIC');
+    assert.equal((await send(manager, `${path}/cancel`, 'POST')).status, 403);
+    ok(await send(admin, path, 'PATCH', { visibility: 'INTERNAL', audienceGroupId: group.id }), 200);
+    assert.equal((await send(manager, path)).status, 404);
+    ok(await send(admin, path, 'PATCH', { visibility: 'PUBLIC', audienceGroupId: null }), 200);
+    assert.equal(ok(await send(admin, `${path}/cancel`, 'POST'), 201).status, 'CANCELLED');
+    assert.equal(await prisma.reservation.count({ where: { eventId: event.id, status: 'CANCELLED' } }), 1);
+    assert.equal(ok(await send(manager, `/events/${managerial.id}/cancel`, 'POST'), 201).status, 'CANCELLED');
+    assert.equal(ok(await send(admin, groupPath, 'DELETE'), 200).removed, true);
+    group = undefined;
+    assert.equal(ok(await send(admin, `/event-groups/${otherGroup.id}`, 'DELETE'), 200).removed, true);
+    assert.equal(await prisma.eventGroupMember.count({ where: { groupId: otherGroup.id } }), 0);
+    otherGroup = undefined;
     console.log(
       'Konzultace OK: vyřazení a historie místnosti, přepínač schvalování, vlastní žádost a skupinová viditelnost.',
     );
@@ -143,6 +195,8 @@ export async function verifyConsultationImprovements({ prisma, request, shared }
     await prisma.notificationRequest.deleteMany({ where: { eventId: { in: events } } });
     await prisma.event.deleteMany({ where: { id: { in: events } } });
     if (group) await prisma.eventGroup.delete({ where: { id: group.id } });
+    if (otherGroup) await prisma.eventGroup.delete({ where: { id: otherGroup.id } });
+    await prisma.user.deleteMany({ where: { id: { in: createdUsers } } });
     await prisma.room.delete({ where: { id: room.id } });
   }
 }

@@ -307,6 +307,13 @@ export const ApiContracts: readonly Contract[] = [
   { method: 'post', path: '/event-groups', request: CreateEventGroupSchema, response: EventGroupSchema },
   {
     method: 'patch',
+    path: '/event-groups/{id}',
+    request: CreateEventGroupSchema,
+    response: EventGroupSchema,
+  },
+  { method: 'delete', path: '/event-groups/{id}', response: z.object({ removed: z.literal(true) }) },
+  {
+    method: 'patch',
     path: '/users/{id}/groups',
     request: UpdateEventGroupMembershipSchema,
     response: AdminUserSchema,

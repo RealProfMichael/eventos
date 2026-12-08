@@ -233,6 +233,7 @@ export const eventHandlers = [
                 startsAt: r.startsAt,
                 endsAt: r.endsAt,
                 status: r.status,
+                eventStatus: event.status,
               },
             ];
           }),
@@ -431,10 +432,18 @@ export const eventHandlers = [
     const group =
       parsed.data.audienceGroupId === undefined ? event.audienceGroupId : parsed.data.audienceGroupId;
     if (visibility !== event.visibility || (group ?? null) !== (event.audienceGroupId ?? null)) {
-      if (event.status !== 'DRAFT' && (group || event.audienceGroupId))
-        return conflict('Skupinovou viditelnost lze změnit pouze u konceptu akce.');
       const audience = audienceError(user, visibility, group);
       if (audience) return audience;
+      if (
+        event.status === 'PUBLISHED' &&
+        group &&
+        group !== event.audienceGroupId &&
+        event.registrations.some(
+          ({ userId, status }) =>
+            status !== 'CANCELLED' && !users.find(({ id }) => id === userId)?.groupIds?.includes(group),
+        )
+      )
+        return conflict('Někteří přihlášení nebo čekající účastníci nejsou členy vybrané skupiny.');
     }
     const reopening =
       event.status === 'PUBLISHED' && !event.registrationOpen && parsed.data.registrationOpen === true;

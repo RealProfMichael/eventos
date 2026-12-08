@@ -5,7 +5,7 @@ Akce drží obsah, pořadatele, viditelnost a stav. Termín určuje aktivní rez
 ## Stav a práva
 
 - Organizující role zakládá DRAFT; `organizerId` se bere z ověřeného účtu.
-- Koncept čte vlastník a admin. U interního konceptu lze přiřadit skupinu. Zveřejněnou skupinovou akci člen najde v seznamu a kalendáři, pokud je ve skupině. [Pravidla viditelnosti](DOMAIN.md#role-a-vlastnictví)
+- Koncept čte vlastník a admin. Skupinu lze přiřadit k internímu konceptu i zveřejněné akci. Při změně zveřejněné akce musí do nové skupiny patřit všichni současní účastníci včetně čekajících. Zveřejněnou skupinovou akci člen najde v seznamu a kalendáři, pokud je ve skupině. [Pravidla viditelnosti](DOMAIN.md#role-a-vlastnictví)
 - Zápis vyžaduje aktuální organizující roli a vlastnictví nebo admina.
 - Vlastník nebo admin může v detailu upravit název, popis a náhled i po rezervaci. Čas a místo se mění přes řízený přesun rezervace.
 - Publikace vyžaduje právě jednu aktivní rezervaci ve stavu CONFIRMED a aktuální
