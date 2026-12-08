@@ -12,6 +12,7 @@ import { verifyCatalogSearch } from './catalog-search-integration.mjs';
 import { verifyAvailability } from './availability-integration.mjs';
 import { verifyAiPoc } from './ai-poc-integration.mjs';
 import { verifyAiHttp } from './ai-http-integration.mjs';
+import { verifyAiActions } from './ai-actions-integration.mjs';
 import { verifyCatalog } from './catalog-integration.mjs';
 import { verifySchedules } from './schedule-integration.mjs';
 import { createSyncSource, verifySyncRuns } from './sync-runs-integration.mjs';
@@ -45,6 +46,7 @@ const env = {
   DATABASE_URL: testUrl,
   // The base API tests missing configuration; the controlled AI child supplies its own fake key.
   GOOGLE_GENERATIVE_AI_API_KEY: '',
+  AI_DRAFT_PROPOSALS_ENABLED: 'true',
   JWT_SECRET: 'integration-only-secret',
   JWT_EXPIRES_IN: '1h',
   STAG_BASE_URL: syncSource.url,
@@ -161,6 +163,7 @@ async function verifyExistingIntegration(shared) {
   await verifyCatalogSearch({ prisma, request, token, shared });
   await verifyReservations({ prisma, request, shared, requireApi });
   await verifyRegistrations({ prisma, request, shared });
+  await verifyAiActions({ root, base, prisma, request, shared });
   await verifyDemo({
     prisma,
     request,
@@ -605,7 +608,7 @@ async function verifyExistingIntegration(shared) {
   });
   await mcp.connect(transport);
   const tools = await mcp.listTools();
-  assert.equal(tools.tools.length, 6);
+  assert.equal(tools.tools.length, 10);
   const buildings = await mcp.callTool({ name: 'list_buildings', arguments: {} });
   assert(!buildings.isError);
   const schedule = await mcp.callTool({
@@ -629,7 +632,7 @@ async function verifyExistingIntegration(shared) {
   await verifyAiPoc({ root, base, token, prisma, request });
   await verifyAiHttp({ root, base, token, prisma, request, env, shared, requireApi });
   console.log(
-    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 6 MCP tools.`,
+    `Integrace OK: dvojí seed (${first[2]} výskytů), skutečné API, oprávnění, ${shared.ApiContracts.length} OpenAPI kontraktů, DB souběh a 10 MCP tools.`,
   );
 }
 

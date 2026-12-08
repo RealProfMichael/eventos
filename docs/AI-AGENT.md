@@ -1,10 +1,15 @@
 # Backend AI asistenta — WP-A-11 a WP-A-13
 
 Backend přijímá přihlášený `POST /api/ai/chat` a posílá události SSE podle
-`AiStreamEventSchema`. Je čtecí: hledá místnosti, ověřuje konflikty a vysvětluje
-data. Endpointy potvrzení změn nadále patří A-21 a vracejí 501. Chatovací panel
+`AiStreamEventSchema`. Hledá místnosti, ověřuje konflikty a vysvětluje
+data. Přijatý základ #112 obsahuje potvrzované koncepty a plánované rezervace
+při `AI_DRAFT_PROPOSALS_ENABLED=true`. Chatovací panel
 ve webu patří A-12 a je propojený v navazující implementaci [webového chatu](AI-CHAT.md);
-backend lze také použít přes příkaz níže.
+backend lze také použít přes příkaz níže. [A-20](AI-ACTIONS.md) přidává
+ukládání návrhů přes REST/MCP do stejného `AiDraftActions` jako chat. Confirm/cancel
+používají společný tok vlastníka, expirace, role a atomického AI zápisu.
+Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od typů,
+které lze zatím pouze uložit a jejichž confirm vrací 409 bez doménového zápisu.
 
 ## Jak tok funguje
 
@@ -123,8 +128,11 @@ nástroje získávají data výhradně přes HTTP MCP a REST. Neplatný či dvoj
 vede k požadavku na upřesnění, ne k automatickému posunu.
 
 MCP nabízí šest čtecích nástrojů převzatých z PoC: katalog, detail, obsazenost,
-dostupnost a konflikty. Backend doplňuje výše uvedený lokální časový nástroj.
-Seznam je explicitní. Zápisové a potvrzovací nástroje nejsou agentovi dostupné.
+dostupnost a konflikty. Vedle nich registruje čtyři [návrhové nástroje A-20](AI-ACTIONS.md).
+Backend je filtruje a doplňuje lokální časový nástroj a plánovací nástroje z #112.
+Při zapnutých návrzích chat umí `propose_event_draft` a `propose_reservation`;
+potvrzovací nástroj modelu dostupný není. Čtyři nové MCP návrhové nástroje
+zůstávají pro REST/externí MCP klienty, bez druhého agentového zápisového toku.
 Zachovává se LIVE/FIXTURE a neověřené pokrytí. Samotný katalog neprokazuje volno.
 
 Zdroj rozvrhu smí odpověď uvést jen z explicitního `coverage.source` konkrétního

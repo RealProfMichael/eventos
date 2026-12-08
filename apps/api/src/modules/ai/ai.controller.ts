@@ -2,7 +2,12 @@ import { Body, Controller, Param, Post, Req, Res, HttpCode, UnauthorizedExceptio
 import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ZodValidationPipe } from '../../common/zod';
-import { AiChatRequestSchema, type AiChatRequest } from '@eventos/shared';
+import {
+  AiChatRequestSchema,
+  CreateAiActionSchema,
+  type AiChatRequest,
+  type CreateAiAction,
+} from '@eventos/shared';
 import { CurrentUser, type AuthUser } from '../../common/auth/decorators';
 import { AiService } from './ai.service';
 import { createAiStreamWriter, aiErrorMessage } from './ai-stream';
@@ -55,6 +60,14 @@ export class AiController {
       response.removeListener('close', cancel);
       response.end();
     }
+  }
+
+  @Post('actions')
+  propose(
+    @Body(new ZodValidationPipe(CreateAiActionSchema)) body: CreateAiAction,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.drafts.proposeOperation(user, body);
   }
 
   @Post('actions/:id/confirm')

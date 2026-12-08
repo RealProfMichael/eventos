@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AiActionSchema, formatPrague, type AiAction } from '@eventos/shared';
+import { AiActionSchema, AiConfirmableOperationSchema, formatPrague, type AiAction } from '@eventos/shared';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -26,8 +26,10 @@ export function DraftProposalCard({ proposal }: { proposal: AiAction }) {
     },
   });
   const action = update.data ?? proposal;
-  const operation = action.operation;
-  if (operation.kind !== 'CREATE_EVENT' && operation.kind !== 'PLAN_RESERVATION') return null;
+  const parsedOperation = AiConfirmableOperationSchema.safeParse(action.operation);
+  if (!parsedOperation.success)
+    return <p role="status">Tento typ návrhu zatím nelze potvrdit. Žádná změna nebyla provedena.</p>;
+  const operation = parsedOperation.data;
   const booking = operation.kind === 'PLAN_RESERVATION' ? operation : null;
   const result = resultSchema.safeParse(action.result);
   return (

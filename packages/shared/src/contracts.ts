@@ -68,6 +68,7 @@ import {
 } from './schemas/stag';
 import {
   AiActionSchema,
+  CreateAiActionSchema,
   AiChatRequestSchema,
   AiStreamEventSchema,
   NotifyAttendeesSchema,
@@ -351,6 +352,7 @@ export const ApiContracts: readonly Contract[] = [
     streaming: true,
     status: 200,
   },
+  { method: 'post', path: '/ai/actions', request: CreateAiActionSchema, response: AiActionSchema },
   { method: 'post', path: '/ai/actions/{id}/confirm', response: AiActionSchema, status: 200 },
   { method: 'post', path: '/ai/actions/{id}/cancel', response: AiActionSchema, status: 200 },
   {

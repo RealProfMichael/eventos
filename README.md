@@ -6,6 +6,13 @@ Organizátor může vyhledat prostor, založit akci s rezervací, zveřejnit ji 
 
 [Webový asistent](docs/AI-CHAT.md) čte dostupnost a připravuje podporované operace. Změnu provede až po výslovném potvrzení uživatelem a nové kontrole API. [Živý import STAG](docs/STAG-SYNC-RUNS.md) eviduje zdroj, čerstvost a pokrytí rozvrhu po místnostech. Automatickou synchronizaci lze zapnout konfigurací.
 
+[AI návrhy A-20](docs/AI-ACTIONS.md) navazují na společný tok PR #112:
+`POST /api/ai/actions` a čtyři MCP nástroje ukládají návrhy s vlastníkem a platností
+10 minut. Při `AI_DRAFT_PROPOSALS_ENABLED=true` lze v EventOS potvrdit CREATE_EVENT
+a plánovanou rezervaci PLAN_RESERVATION z chatu. Samotné CREATE_RESERVATION,
+CANCEL_RESERVATION a REGISTER_FOR_EVENT jsou zatím pouze návrhy; confirm je odmítne
+bez doménového zápisu. Vytvoření návrhu samo nic neprovede.
+
 [Manažerské shrnutí a kalkulace](docs/01-business/02-final-offer.md) · [Scénář prezentace](docs/presentation/README.md) · [Případy užití a obrazovky](docs/02-use-cases/README.md)
 
 ## Začni tady

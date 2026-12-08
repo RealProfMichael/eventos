@@ -874,11 +874,11 @@ Uživatelé a role, stav/ruční spuštění STAG sync, blokace místností.
 
 ## WP-A-20
 
-**MCP návrhy základních zápisových akcí** · ai · M · planned
+**MCP návrhy základních zápisových akcí** · ai · M · review
 
 Fáze 2, uzávěrka 2026-11-04.
 
-create_event, create_reservation, cancel_reservation, register_for_event vracejí persistovaný návrh AiAction, nic samovolně nemění. Doplnit POST /ai/actions pro návrhy a shared kontrakt v koordinovaném PR. Platnost 10 minut, vlastník a validované AiOperationSchema. Čtecí tools zůstávají bez potvrzení.
+POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z #112, stejný přepínač AI návrhů, vlastníka, expiraci a resolver. Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od pouze návrhových CREATE_RESERVATION/CANCEL_RESERVATION/REGISTER_FOR_EVENT, jejichž confirm vrací 409 bez doménového zápisu. Vytvoření návrhu nic neprovede. Regrese ověřuje chatový koncept i rezervaci a REST koncept s auditem AI; viz docs/AI-ACTIONS.md. PR #113 navazuje na master po #112/#127 a čeká na nové review/CI; koordinace A-10 / #33 zůstává.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 

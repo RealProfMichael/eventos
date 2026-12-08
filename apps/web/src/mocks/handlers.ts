@@ -3,6 +3,7 @@ import { authHandlers } from './auth';
 import { availabilityHandlers } from './availability';
 import { stagHandlers } from './stag';
 import { aiHandlers } from './ai';
+import { aiActionHandlers } from './ai-actions';
 import { catalogHandlers } from './catalog';
 import { eventHandlers } from './events';
 import { reservationHandlers } from './reservations';
@@ -17,6 +18,7 @@ export const handlers = [
   ...catalogHandlers,
   ...availabilityHandlers,
   ...stagHandlers,
+  ...aiActionHandlers,
   ...aiHandlers,
   ...eventHandlers,
   ...reservationHandlers,

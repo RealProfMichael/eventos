@@ -40,7 +40,11 @@ budovami; nesimuluje rozhodování modelu a nikdy nepřechází na skutečnou AI
 - Chyby 401 navazují na odhlášení aplikace, 404 nabízí srozumitelný pokyn začít
   nový rozhovor; 429/503 a přerušený stream jsou přiznané chyby. Přenos ani
   zastavené generování se automaticky neopakují.
-- Karta podporovaného návrhu ukáže připravenou změnu, například koncept akce nebo rezervaci. Před potvrzením se nic nezapíše. U potvrzení API znovu ověří práva, platnost a konflikty. Uživatel může návrh zrušit.
+- Přijatý základ #112 obsahuje kartu Potvrdit/Zrušit pro CREATE_EVENT
+  a PLAN_RESERVATION při zapnuté funkci AI návrhů. [REST/MCP přírůstek A-20](AI-ACTIONS.md)
+  používá stejný resolver a shared seznam potvrditelných operací. Tři další
+  typy lze zatím jen uložit; karta u nich vysvětlí nedostupné potvrzení bez tlačítka.
+  Samotný návrh nic neprovede, zápis vznikne až po úspěšném potvrzení serverem.
 
 ## Složení implementace
 

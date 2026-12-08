@@ -389,4 +389,6 @@ model AiAction {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
 }

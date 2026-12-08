@@ -9,6 +9,7 @@ import { ReservationsModule } from '../reservations/reservations.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { EventsModule } from '../events/events.module';
 import { AiDraftActions } from './ai-draft-actions';
+import { AiActionStore } from './ai-action-store';
 
 @Module({
   imports: [EventsModule, CatalogModule, AvailabilityModule, ReservationsModule],
@@ -18,6 +19,7 @@ import { AiDraftActions } from './ai-draft-actions';
     AiPlanningTools,
     AiConversations,
     AiDraftActions,
+    AiActionStore,
     { provide: AI_RUNTIME, useFactory: createAiRuntime },
   ],
 })

@@ -2,14 +2,17 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { Prisma, type AiAction as ActionRow } from '@prisma/client';
 import {
   AiActionSchema,
-  AiOperationSchema,
+  AiConfirmableOperationSchema,
+  CreateAiActionSchema,
+  type CreateAiAction,
   type AiOperation,
   type AiReservationTarget,
   type CreateEvent,
   type RoomSelection,
 } from '@eventos/shared';
 import type { AuthUser } from '../../common/auth/decorators';
-import { canOrganize } from '../../common/auth/policies';
+import { canManageEvent, canOrganize, canReadEvent } from '../../common/auth/policies';
+import { ZodValidationPipe } from '../../common/zod';
 import { campusBuildingScope } from '../../common/campus-scope';
 import { isRoomAvailableInCatalog, requiresRoomApproval } from '../catalog/room-policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -18,6 +21,7 @@ import { EventsService } from '../events/events.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { reservationWriteError } from '../reservations/reservation-errors';
+import { AiActionStore } from './ai-action-store';
 
 function dto(row: ActionRow) {
   return AiActionSchema.parse({ ...row, expiresAt: row.expiresAt.toISOString() });
@@ -30,6 +34,7 @@ export class AiDraftActions {
     private readonly events: EventsService,
     private readonly reservations: ReservationsService,
     private readonly availability: AvailabilityService,
+    private readonly store: AiActionStore,
   ) {}
 
   get enabled() {
@@ -38,6 +43,38 @@ export class AiDraftActions {
 
   propose(user: AuthUser, input: CreateEvent) {
     return this.save(user, { kind: 'CREATE_EVENT', input: { ...input, registrationOpen: false } });
+  }
+
+  /** REST/MCP and chat share persistence, feature gating, ownership and the same resolver. */
+  async proposeOperation(user: AuthUser, input: CreateAiAction) {
+    if (!this.enabled) throw new ForbiddenException('Návrh není povolen.');
+    const { operation } = new ZodValidationPipe(CreateAiActionSchema).transform(input);
+    if (operation.kind !== 'REGISTER_FOR_EVENT' && !canOrganize(user))
+      throw new ForbiddenException('Na tuto akci nemáte oprávnění.');
+    if (operation.kind === 'CREATE_EVENT') return this.propose(user, operation.input);
+    if (operation.kind === 'CREATE_RESERVATION') {
+      const event = await this.prisma.event.findUnique({ where: { id: operation.input.eventId } });
+      if (!event || !canManageEvent(user, event.organizerId)) throw new NotFoundException('Akce nenalezena.');
+      if (
+        !(await this.prisma.room.findUnique({ where: { id: operation.input.roomId }, select: { id: true } }))
+      )
+        throw new NotFoundException('Místnost nenalezena.');
+    } else if (operation.kind === 'CANCEL_RESERVATION') {
+      const reservation = await this.prisma.reservation.findUnique({
+        where: { id: operation.reservationId },
+        include: { event: { select: { organizerId: true } } },
+      });
+      if (!reservation || !canManageEvent(user, reservation.event.organizerId))
+        throw new NotFoundException('Rezervace nenalezena.');
+    } else {
+      const event = await this.prisma.event.findUnique({
+        where: { id: operation.eventId },
+        include: { registrations: { where: { userId: user.id }, select: { id: true } } },
+      });
+      if (!event || !canReadEvent(user, event, event.registrations.length > 0))
+        throw new NotFoundException('Akce nenalezena.');
+    }
+    return this.save(user, operation);
   }
 
   async proposeReservation(
@@ -101,12 +138,9 @@ export class AiDraftActions {
   }
 
   private async save(user: AuthUser, operation: AiOperation) {
-    if (!this.enabled || !canOrganize(user)) throw new ForbiddenException('Návrh není povolen.');
-    return dto(
-      await this.prisma.aiAction.create({
-        data: { userId: user.id, operation, expiresAt: new Date(Date.now() + 10 * 60_000) },
-      }),
-    );
+    if (!this.enabled || (operation.kind !== 'REGISTER_FOR_EVENT' && !canOrganize(user)))
+      throw new ForbiddenException('Návrh není povolen.');
+    return dto(await this.store.create(user.id, operation));
   }
 
   async statusFor(id: string, user: AuthUser) {
@@ -138,9 +172,9 @@ export class AiDraftActions {
           ),
         };
       }
-      const operation = AiOperationSchema.parse(row.operation);
-      if (operation.kind !== 'CREATE_EVENT' && operation.kind !== 'PLAN_RESERVATION')
-        throw new ConflictException('Tento typ návrhu není dostupný.');
+      const parsed = AiConfirmableOperationSchema.safeParse(row.operation);
+      if (!parsed.success) throw new ConflictException('Tento typ návrhu není dostupný.');
+      const operation = parsed.data;
       if (operation.kind === 'PLAN_RESERVATION') {
         await lockResources(tx, [
           `room:${operation.slot.roomId}`,

@@ -22,17 +22,34 @@ export const AiReservationProposalSchema = z.object({
   eventLabel: z.string(),
 });
 export type AiReservationProposal = z.infer<typeof AiReservationProposalSchema>;
-export const AiOperationSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }),
+const createEventOperation = z.object({ kind: z.literal('CREATE_EVENT'), input: CreateEventSchema }).strict();
+/** These operations have a transactional executor in AiDraftActions (requires the feature flag). */
+export const AiConfirmableOperationSchema = z.discriminatedUnion('kind', [
+  createEventOperation,
   AiReservationProposalSchema,
-  z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }),
+]);
+export type AiConfirmableOperation = z.infer<typeof AiConfirmableOperationSchema>;
+/** Persistable intent only. Confirm must reject these without any domain write. */
+export const AiProposalOnlyOperationSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('CREATE_RESERVATION'), input: CreateReservationSchema }).strict(),
+  z.object({ kind: z.literal('CANCEL_RESERVATION'), reservationId: z.string().min(1) }).strict(),
+  z.object({ kind: z.literal('REGISTER_FOR_EVENT'), eventId: z.string().min(1) }).strict(),
+]);
+/** Public REST/MCP proposals cannot forge PLAN_RESERVATION with unverified labels/availability. */
+export const AiProposalOperationSchema = z.discriminatedUnion('kind', [
+  createEventOperation,
+  ...AiProposalOnlyOperationSchema.options,
+]);
+export const CreateAiActionSchema = z.object({ operation: AiProposalOperationSchema }).strict();
+export type CreateAiAction = z.infer<typeof CreateAiActionSchema>;
+export const AiOperationSchema = z.discriminatedUnion('kind', [
+  ...AiConfirmableOperationSchema.options,
+  ...AiProposalOnlyOperationSchema.options,
   z.object({
     kind: z.literal('CHANGE_RESERVATION'),
     reservationId: z.string().min(1),
     input: ChangeReservationSchema,
   }),
-  z.object({ kind: z.literal('CANCEL_RESERVATION'), reservationId: z.string().min(1) }),
-  z.object({ kind: z.literal('REGISTER_FOR_EVENT'), eventId: z.string().min(1) }),
   z.object({ kind: z.literal('NOTIFY_ATTENDEES'), input: NotifyAttendeesSchema }),
 ]);
 export type AiOperation = z.infer<typeof AiOperationSchema>;
