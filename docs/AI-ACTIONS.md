@@ -45,6 +45,17 @@ REST/MCP návrhy používají stejný `AiDraftActions` jako chat z PR #112.
 Přepínač `AI_DRAFT_PROPOSALS_ENABLED=true` je společný pro vytvoření i vyřízení.
 Při vypnutí je nový návrh odmítnut 403 a confirm/cancel 404.
 
+REST, MCP i chat sdílejí limit 30 uložených návrhů na uživatele za posledních
+60 sekund. Další návrh vrátí HTTP 429; zrušení ani potvrzení limit neobnoví.
+Kontrola a uložení jsou pod databázovým zámkem uživatele, takže limit platí
+i pro souběžné požadavky a více API instancí. Používá se čas databáze.
+
+Při startu API a každou minutu běží úklid nejvýše 500 starých návrhů.
+Odstraní jen PROPOSED/CANCELLED/EXPIRED/FAILED bez výsledku, jejichž expirace
+je starší než 24 hodin. Zámky jsou společné s potvrzovacím resolverem;
+EXECUTED, návrhy s výsledkem a audit se nemažou. Při větší frontě pokračuje
+další dávka v následující minutě. Migrace přidává pouze indexy pro limit a úklid.
+
 Shared `AiConfirmableOperationSchema` výslovně povoluje potvrzení CREATE_EVENT
 a PLAN_RESERVATION. První vytvoří DRAFT se zavřeným přihlašováním; druhý
 je ověřený plán z chatových nástrojů a může vytvořit koncept i rezervaci.
@@ -88,8 +99,8 @@ zrušit či expirovat návrh. Potvrzení konceptu v offline fixture vrací výsl
 
 Stačí plný backend podle [README](../README.md); tento endpoint nepotřebuje
 klíč modelu. Zapni `AI_DRAFT_PROPOSALS_ENABLED=true`. Přírůstek používá existující
-model `AiAction`, bez vlastní nové migrace. Základ #112 má své migrace,
-proto po aktualizaci větve použij `pnpm db:deploy`. MCP spusť
+model `AiAction`; nová migrace přidává dva indexy pro limit a úklid.
+Po aktualizaci větve použij `pnpm db:deploy`. MCP spusť
 po buildu přes `pnpm mcp:http` nebo `pnpm mcp:stdio` s vlastním uživatelským
 tokenem podle [návodu MCP](03-architecture/mcp.md).
 
@@ -106,6 +117,11 @@ potvrzení chatového konceptu a PLAN_RESERVATION včetně rezervace a auditu.
 Základní runner dále
 kontroluje OpenAPI, stdio MCP a stávající čtecí AI cesty.
 Nejde o živé ověření modelu; žádný LLM ani jeho kvóta nejsou potřeba.
+
+`scripts/ai-action-storage-integration.mjs` běžnými REST/MCP požadavky ověřuje
+HTTP 429, souběh na posledním místě, společný limit obou transportů, neúčinnost
+obcházení přes zrušení a obnovu kapacity po časovém okně. Skutečný periodický
+worker odstraní staré neprovedené návrhy a zachová provedenou akci i její audit.
 
 A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
 PR #113 navazuje přímo na master po přijetí #112 a konzultačních oprav #127.

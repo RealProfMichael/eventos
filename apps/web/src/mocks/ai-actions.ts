@@ -11,7 +11,7 @@ import { unauthorized } from './auth';
 import { mockEvents, type StoredEvent } from './event-data';
 
 /** Local fixture state only. Creating a proposal never changes mockEvents or reservations. */
-export const mockAiActions = new Map<string, { userId: string; action: AiAction }>();
+export const mockAiActions = new Map<string, { userId: string; action: AiAction; createdAt: number }>();
 const error = (status: number, message: string) =>
   HttpResponse.json({ statusCode: status, message }, { status });
 const canManage = (user: User, event: StoredEvent) => user.role === 'ADMIN' || user.id === event.organizerId;
@@ -74,13 +74,26 @@ export const aiActionHandlers = [
       const event = mockEvents.find((row) => row.id === operation.eventId);
       if (!event || !canRead(user, event)) return error(404, 'Akce nenalezena.');
     }
+    const now = Date.now();
+    for (const [id, record] of mockAiActions)
+      if (
+        ['PROPOSED', 'CANCELLED', 'EXPIRED', 'FAILED'].includes(record.action.status) &&
+        record.action.result == null &&
+        Date.parse(record.action.expiresAt) < now - 24 * 60 * 60_000
+      )
+        mockAiActions.delete(id);
+    if (
+      [...mockAiActions.values()].filter((row) => row.userId === user.id && row.createdAt >= now - 60_000)
+        .length >= 30
+    )
+      return error(429, 'Limit 30 AI návrhů za minutu je vyčerpán. Zkuste to později.');
     const action = AiActionSchema.parse({
       id: crypto.randomUUID(),
       status: 'PROPOSED',
       operation,
-      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      expiresAt: new Date(now + 600_000).toISOString(),
     });
-    mockAiActions.set(action.id, { userId: user.id, action });
+    mockAiActions.set(action.id, { userId: user.id, action, createdAt: now });
     return HttpResponse.json(action, { status: 201 });
   }),
 ];

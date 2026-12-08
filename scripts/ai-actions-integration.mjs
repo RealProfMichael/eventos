@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyAiActionStorage } from './ai-action-storage-integration.mjs';
 
 /** Real REST + MCP HTTP + PostgreSQL; no provider/key needed and no business writes are expected. */
 export async function verifyAiActions({ root, base, prisma, request, shared }) {
@@ -50,6 +51,7 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
       ['manager', 'SPACE_MANAGER'],
       ['member', 'MEMBER'],
       ['admin', 'ADMIN'],
+      ['limited', 'MEMBER'],
     ]) {
       const user = await prisma.user.create({
         data: {
@@ -295,6 +297,15 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
     assert.equal(audit.length, 1);
     assert.equal(audit[0].actorType, 'AI');
     assert.equal(audit[0].actorId, actors.owner.id);
+    await verifyAiActionStorage({
+      prisma,
+      request,
+      shared,
+      actor: actors.limited,
+      client: await connect(actors.limited),
+      eventId: publicEvent.id,
+      executed,
+    });
     console.log(
       'AI proposals OK: shared resolver/AI audit, REST concept confirmation/replay, unsupported types without writes, owner/role isolation and four MCP tools.',
     );

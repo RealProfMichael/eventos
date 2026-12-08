@@ -6,6 +6,7 @@ import type { EventsService } from '../events/events.service';
 import type { ReservationsService } from '../reservations/reservations.service';
 import type { AvailabilityService } from '../availability/availability.service';
 import { AiDraftActions } from './ai-draft-actions';
+import type { AiActionStore } from './ai-action-store';
 
 afterEach(() => vi.unstubAllEnvs());
 it('uses the same disabled feature gate for REST proposals, chat proposals and resolution', async () => {
@@ -17,6 +18,7 @@ it('uses the same disabled feature gate for REST proposals, chat proposals and r
     {} as EventsService,
     {} as ReservationsService,
     {} as AvailabilityService,
+    { create } as unknown as AiActionStore,
   );
   const user: AuthUser = { id: 'owner', email: 'owner@eventos.local', name: 'Owner', role: 'ORGANIZER' };
   const input = {
