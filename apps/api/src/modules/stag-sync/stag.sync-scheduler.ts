@@ -14,7 +14,7 @@ export function syncScheduleConfig(config: { get<T>(key: string): T | undefined 
   new CronTime(expression, 'Europe/Prague');
   const buildings = config.get<string>('STAG_SYNC_BUILDINGS');
   if (!buildings) throw new Error('Zapnutý cron vyžaduje STAG_SYNC_BUILDINGS.');
-  const roomCodes = config.get<string>('STAG_SYNC_ROOM_CODES');
+  const roomCodes = config.get<string>('STAG_SYNC_ROOM_CODES')?.trim();
   const days = z.coerce
     .number()
     .int()
@@ -26,7 +26,7 @@ export function syncScheduleConfig(config: { get<T>(key: string): T | undefined 
     expression,
     days,
     buildingCodes: buildings.split(','),
-    roomCodes: roomCodes?.split(','),
+    roomCodes: roomCodes ? roomCodes.split(',').map((code) => code.trim()) : undefined,
   };
 }
 
