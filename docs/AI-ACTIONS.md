@@ -154,8 +154,3 @@ návrh nesmí vytvořit rezervaci. Doménové podmínky se nepředstírají mock
 HTTP 429, souběh na posledním místě, společný limit obou transportů, neúčinnost
 obcházení přes zrušení a obnovu kapacity po časovém okně. Skutečný periodický
 worker odstraní staré neprovedené návrhy a zachová provedenou akci i její audit.
-
-A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
-PR #113 navazuje přímo na master po přijetí #112 a konzultačních oprav #127.
-PR #117 doplňuje potvrzení CREATE_RESERVATION nad tímto návrhem.
-Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.

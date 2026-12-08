@@ -80,6 +80,7 @@ export const StagScheduleSchema = z.object({
         referencedIdno: id,
         druhAkce: z.enum(['R', 'J', 'Z', 'G', 'B', 'K']),
         nazev: z.string(),
+        // STAG also places free text here. Committed schedule fixtures use synthetic codes.
         predmet: text,
         katedra: text,
         typAkce: text,

@@ -1,5 +1,5 @@
 import { czechValidation } from '@eventos/shared';
-import { BadRequestException, NotImplementedException, PipeTransform } from '@nestjs/common';
+import { BadRequestException, PipeTransform } from '@nestjs/common';
 import type { ZodTypeAny, z } from 'zod';
 
 /**
@@ -20,11 +20,4 @@ export class ZodValidationPipe<T extends ZodTypeAny> implements PipeTransform<un
     }
     return result.data;
   }
-}
-
-/** Placeholder pro endpointy, které ještě čekají na implementaci daného pracovního balíčku. */
-export function notImplemented(workPackage: string): never {
-  throw new NotImplementedException(
-    `Zatím neimplementováno – viz pracovní balíček ${workPackage} v docs/ROADMAP.md`,
-  );
 }

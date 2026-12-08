@@ -38,6 +38,6 @@ EventOS ukládá rezervaci do vlastní databáze. Pro pilot by univerzita musela
 
 [Vrstvy a diagramy](../03-architecture/README.md) · [Datový model](../04-data-model/README.md) · [Infrastruktura a ověření](../05-infrastructure/README.md)
 
-## Podklady ze 4. listopadu 2026
+## Prezentace projektu
 
-[Business v3](eventos-business-sales-v3.pptx) · [Kratší verze v2](eventos-business-sales-v2.pptx) · [Týmový podklad](EventOS-prezentace-4-11-2026.pptx) · [Stavová prezentace](eventos-business.pptx) · [Tehdejší připravenost](2026-11-04-readiness.md)
+[Business prezentace](eventos-business-sales-v3.pptx) zachycuje ukázku z listopadu 2026. Aktuální postup popisuje přejímací scénář na této stránce.

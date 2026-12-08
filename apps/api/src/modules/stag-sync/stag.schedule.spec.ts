@@ -11,7 +11,12 @@ const rows = readdirSync(directory).flatMap(
 );
 const from = new Date('2026-09-01T00:00:00Z');
 const to = new Date('2027-02-01T00:00:00Z');
-describe('STAG schedules against real source data', () => {
+describe('STAG schedules against sanitized source fixtures', () => {
+  it('uses only neutral subject codes in committed schedule fixtures', () => {
+    for (const row of rows) {
+      if (row.predmet != null) expect(row.predmet).toMatch(/^DEMO-\d{3}$/);
+    }
+  });
   it('materializes every source kind, including records without roakIdno', () => {
     const kinds = new Set<string>();
     for (const row of rows) {

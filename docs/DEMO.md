@@ -1,6 +1,6 @@
 # Demo a důkazy kvality (WP-Q-04)
 
-Tento balíček připravuje offline data a opakovatelný scénář. Fungují přihlášení, hledání, obsazenost a kontrola konfliktů přes skutečné API a UI. Přijaté jsou také API akcí (B-12), vytvoření a rušení rezervací (B-13), admin synchronizace STAG (I-04) a čtecí AI chat. Webový průvodce, přihlášky účastníků, hlášení výpadků, notifikace a potvrzené AI zápisy mají navazující balíčky. Níže rozlišujeme dostupné funkce a scénáře pro další vývoj. HTTP 501 ani frontendový mock neprezentujte jako úspěšný zápis.
+Tento návod používá skutečný web, API a databázi nad reprodukovatelnými daty FIXTURE. Připravený scénář ověřuje dostupnost a konflikty. Postup od vytvoření akce po schválení, přihlášení a přesun popisuje [přejímací průchod](presentation/README.md).
 
 ## Příprava bez STAG a LLM
 

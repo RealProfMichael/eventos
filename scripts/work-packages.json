@@ -30,11 +30,11 @@
       "size": "S",
       "title": "Zpřístupnit existující repo týmu a zavést PR workflow",
       "depends": [],
-      "desc": "Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.",
+      "desc": "Nastavit přístup týmu k repozitáři a ověřit postup se samostatnou větví, revizí kolegou a kontrolami CI.",
       "state": "planned",
       "paths": [".github/", "scripts/"],
       "acceptance": [
-        "Repo RealProfMichael/eventos a master již existují. Pozvat konkrétní GitHub účty pěti kolegů, ověřit přijetí pozvánek, přidělit patrony a vyzkoušet PR. Soukromé repo aktuálně nepodporuje vynucenou ochranu větve na dostupném tarifu: uplatnit ruční pravidlo jednoho review a zeleného CI. Projects je volitelný; Issues jsou dostačující. Žádné zakládání druhého repa ani změna na public.",
+        "Nastavit přístup týmu k repozitáři a ověřit postup se samostatnou větví, revizí kolegou a kontrolami CI.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
         "PR uvádí ověřený scénář včetně chyby/oprávnění; pnpm check prochází a příslušné integrační testy jsou zelené."
       ]

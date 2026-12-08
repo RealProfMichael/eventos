@@ -1,12 +1,12 @@
 # Tým a přebírání práce
 
-Tým má šest členů. GitHub správce repozitáře je `RealProfMichael`; ostatní účty a rozdělení patronů se doplní po jejich potvrzení. Pozvání do soukromého repa musí každý přijmout před klonováním. Aktuální přístupy ověří vedoucí v nastavení GitHubu.
+Tým vyvíjí EventOS po pracovních balíčcích. Převzaté úkoly a jejich průběh jsou dohledatelné v GitHub Issues.
 
 Patron poskytuje konzultaci a review. Balíček si může vzít kdokoli, každý úkol má jednoho řešitele v Issue. Doporučené rozdělení zodpovědnosti:
 
 | Oblast                   | Co patron hlídá                            | Začátek paralelní práce       |
 | ------------------------ | ------------------------------------------ | ----------------------------- |
-| Koordinace a dokumentace | milníky, UC, výjimka pro šest, konzultace  | D-01/D-03 + organizace Issues |
+| Koordinace a dokumentace | milníky, případy užití a konzultace        | D-01/D-03 + organizace Issues |
 | Data a STAG              | korektní zdroj, pokrytí a výskyty          | I-01 až I-03                  |
 | Plánování a rezervace    | kapacita, konflikty a transakce            | B-10/B-11/B-12                |
 | Frontend a UX            | společné komponenty a úplné ruční scénáře  | FE-01 + FE-10 proti mocku     |
@@ -15,4 +15,4 @@ Patron poskytuje konzultaci a review. Balíček si může vzít kdokoli, každý
 
 První PR každého člena přidá [profil](team/PROFILE-TEMPLATE.md) jako samostatný soubor. Díky tomu šest lidí neupravuje stejnou tabulku. Po domluvě doplní vedoucí skutečné reviewery do CODEOWNERS. Do té doby neberte automatické přiřazení vedoucího jako schválení PR; autor stále potřebuje review kolegy.
 
-Krátká týmová kontrola dvakrát týdně: co je propojené, co blokuje jiný balíček, jaký scénář bude příště funkční. Žádný paralelní seznam úkolů mimo GitHub Issues.
+Při týmové kontrole se ověřují navazující balíčky a konkrétní scénáře. Stav práce se aktualizuje v GitHub Issues.

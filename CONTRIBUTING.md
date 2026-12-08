@@ -1,6 +1,6 @@
 # Jak spolupracujeme
 
-Každý z šesti členů si může vzít libovolný balíček. Patron oblasti pomáhá s návrhem a review, nemusí sám implementovat celý frontend nebo backend. Společný cíl je malý, průběžně funkční systém.
+Příspěvky organizujeme po pracovních balíčcích. Patron oblasti pomáhá s návrhem a review. Jeden balíček může vyžadovat změny v několika částech aplikace.
 
 ## Jeden postup pro každý úkol
 
@@ -11,7 +11,7 @@ Každý z šesti členů si může vzít libovolný balíček. Patron oblasti po
 5. Pošli malé PR do `master`: co funguje, jak ověřit, známá omezení, `Closes #číslo` až při dokončení celého balíčku. Na mezikrok použij `Refs #číslo`.
 6. Kolega zkontroluje PR a zelené CI. Autor zapracuje připomínky; vedoucí/pověřený člen provede squash merge. Samotný autor si vlastní PR neschvaluje. Po merge smaž pracovní větev.
 
-Při prvním PR přidej vlastní soubor `docs/team/<github-login>.md` podle [šablony](docs/team/PROFILE-TEMPLATE.md). Identitu a patrony doplníme podle skutečných členů, nevymýšlíme účty.
+Při prvním PR přidej vlastní soubor `docs/team/<github-login>.md` podle [šablony](docs/team/PROFILE-TEMPLATE.md). Do týmového profilu uváděj pouze informace určené ke sdílení.
 
 Praktický postup kontroly, checklist a zápis nálezů jsou v [návodu pro code review](docs/CODE-REVIEW.md).
 
@@ -35,4 +35,4 @@ Práce se stejným `reservations.service.ts` se rozdělí na helpery (`reservati
 
 Repo i výchozí větev už existují: `RealProfMichael/eventos`, `master`. Issues mají stabilní prefix `WP-…`. Jediný zdroj zadání je `scripts/work-packages.json`; po úpravě spusť `pnpm plan:generate`. `pnpm plan:check` hlídá cykly, termíny, odkazy a známá TODO. `pnpm issues:dry-run -- --sync` ukáže změny; `pnpm issues:sync` aktualizuje automatickou část Issues a zachová ručně přidané poznámky i řešitele.
 
-Projects board je volitelný pohled, nikoli další zdroj zadání. Používej Issue assignee a PR odkazy. Na současném tarifu soukromého repa je kontrola merge ruční: pravidla výše jsou týmová dohoda. Změna tarifu nebo viditelnosti není podmínkou rozběhnutí týmu.
+Za zdroj přiřazení a průběhu práce slouží GitHub Issues a navázané PR. Před sloučením zkontroluj schválení kolegou a úspěšné CI.

@@ -1,6 +1,6 @@
 # Živé rozvrhy STAG (WP-I-03)
 
-**I-03 / [#77](https://github.com/RealProfMichael/eventos/pull/77) je od 3. 11. 2026 přijatý v masteru, stejně jako závislosti [#75](https://github.com/RealProfMichael/eventos/pull/75) a [#76](https://github.com/RealProfMichael/eventos/pull/76).** Automatické spouštění a evidence běhů jsou navazující I-04 / #78 a mají vlastní review. Lokální ukázka používá konkrétní ověřenou revizi a samostatnou DB.
+Tento návod popisuje samostatný import rozvrhu jedné místnosti. Ruční běhy z aplikace a automatický plánovač popisuje [synchronizace STAG](STAG-SYNC-RUNS.md).
 
 Říjnové intervaly níže jsou historické příklady včetně změny času. Pro tvrzení o současné dostupnosti je nutný čerstvý import požadovaného období; starší úspěšná ukázka je nedokládá.
 
