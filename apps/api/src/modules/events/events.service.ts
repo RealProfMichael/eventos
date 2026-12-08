@@ -125,7 +125,12 @@ export class EventsService {
   }
 
   /** Reservations overlapping [from, to) of events the user may read; same visibility and `mine` rules as list(). */
-  async calendar(query: CalendarQuery, user: AuthUser, forAssistant = false): Promise<CalendarItem[]> {
+  async calendar(
+    query: CalendarQuery,
+    user: AuthUser,
+    forAssistant = false,
+    audienceGroupId?: string,
+  ): Promise<CalendarItem[]> {
     const campus = forAssistant ? campusBuildingScope() : undefined;
     const rows = await this.prisma.reservation.findMany({
       where: {
@@ -148,9 +153,11 @@ export class EventsService {
           AND: [
             eventVisibilityWhere(user),
             query.mine ? { organizerId: user.id } : {},
-            forAssistant && !query.mine
-              ? { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'COMPLETED'] } }
-              : {},
+            audienceGroupId
+              ? { audienceGroupId, status: { in: ['PUBLISHED', 'COMPLETED'] } }
+              : forAssistant && !query.mine
+                ? { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'COMPLETED'] } }
+                : {},
           ],
         },
       },
@@ -165,13 +172,14 @@ export class EventsService {
       id: r.id,
       eventId: r.eventId,
       title:
-        forAssistant && (r.event.visibility !== 'PUBLIC' || r.event.status === 'DRAFT')
+        forAssistant && !audienceGroupId && (r.event.visibility !== 'PUBLIC' || r.event.status === 'DRAFT')
           ? 'Vlastní neveřejná akce'
           : r.event.title,
       roomCode: r.room.code,
       startsAt: r.startsAt.toISOString(),
       endsAt: r.endsAt.toISOString(),
       status: r.status,
+      eventStatus: r.event.status,
     }));
   }
 
@@ -305,19 +313,30 @@ export class EventsService {
         this.assertRegistrationLimit(event, expected, limit);
         await this.assertRoomsFit(tx, event, user, expected, limit);
       }
-      const data: Prisma.EventUpdateInput = {};
+      const data: Prisma.EventUncheckedUpdateInput = {};
       if (input.title !== undefined && input.title !== event.title) data.title = input.title;
       if (input.description !== undefined && input.description !== event.description)
         data.description = input.description;
       const visibility = input.visibility ?? event.visibility;
       const group = input.audienceGroupId === undefined ? event.audienceGroupId : input.audienceGroupId;
       if (visibility !== event.visibility || (group ?? null) !== (event.audienceGroupId ?? null)) {
-        if (event.status !== 'DRAFT' && (group || event.audienceGroupId))
-          throw new ConflictException('Skupinovou viditelnost lze změnit pouze u konceptu akce.');
         await this.assertAudience(tx, user, visibility, group);
+        if (event.status === 'PUBLISHED' && group && group !== event.audienceGroupId) {
+          const participants = event.registrations
+            .filter(({ status }) => status !== 'CANCELLED')
+            .map(({ userId }) => userId);
+          const members = await tx.eventGroupMember.count({
+            where: { groupId: group, userId: { in: participants } },
+          });
+          if (members !== participants.length) {
+            throw new ConflictException(
+              'Někteří přihlášení nebo čekající účastníci nejsou členy vybrané skupiny.',
+            );
+          }
+        }
         if (visibility !== event.visibility) data.visibility = visibility;
-        if ((group ?? null) !== (event.audienceGroupId ?? null))
-          data.audienceGroup = group ? { connect: { id: group } } : { disconnect: true };
+        // Update the two columns in one statement to satisfy the database audience constraint.
+        if ((group ?? null) !== event.audienceGroupId) data.audienceGroupId = group ?? null;
       }
       if (input.expectedAttendees !== undefined && input.expectedAttendees !== event.expectedAttendees) {
         data.expectedAttendees = input.expectedAttendees;
@@ -330,17 +349,20 @@ export class EventsService {
       }
       if (Object.keys(data).length === 0) return { event: toEventDto(event), messages: [] };
       const saved = await tx.event.update({ where: { id: event.id }, data, include: eventPresentation });
-      const before = toEventDto(event);
       const after = toEventDto(saved);
+      const changes = fieldChanges(
+        { ...toEventDto(event), audienceGroupId: event.audienceGroupId },
+        { ...after, audienceGroupId: saved.audienceGroupId },
+      );
       await this.audit.record(tx, user, {
         entityType: 'Event',
         entityId: event.id,
         action: 'updated',
-        changes: jsonChanges(fieldChanges(before, after)),
+        changes: jsonChanges(changes),
       });
       return {
         event: after,
-        messages: [this.eventMessage(user, DomainEvents.EventUpdated, event.id, fieldChanges(before, after))],
+        messages: [this.eventMessage(user, DomainEvents.EventUpdated, event.id, changes)],
       };
     });
   }

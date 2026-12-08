@@ -42,7 +42,7 @@ export function AdminUserRoles({ account }: { account: string }) {
       </div>
       {open && (
         <>
-          <NewAccount account={account} />
+          <NewAccount account={account} groups={groups.data ?? []} />
           <AdminEventGroups account={account} groups={groups.data ?? []} />
           {groups.isError && (
             <p role="alert" className="text-sm text-rose-800">
@@ -198,12 +198,17 @@ function RoleRow({ user, account, groups }: { user: AdminUser; account: string; 
   );
 }
 
-function NewAccount({ account }: { account: string }) {
+function NewAccount({ account, groups }: { account: string; groups: EventGroup[] }) {
   const client = useQueryClient();
   const [error, setError] = useState('');
   const create = useMutation({
     mutationFn: usersApi.create,
-    onSuccess: () => client.invalidateQueries({ queryKey: ['admin-users', account] }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-users', account] }),
+        client.invalidateQueries({ queryKey: ['audit'] }),
+      ]);
+    },
   });
   return (
     <details className="mt-4 rounded-lg border border-slate-200 p-3">
@@ -216,6 +221,7 @@ function NewAccount({ account }: { account: string }) {
           event.preventDefault();
           const form = event.currentTarget;
           const fields = new FormData(form);
+          if (!fields.get('groupId')) fields.delete('groupId');
           const parsed = AdminCreateUserSchema.safeParse(Object.fromEntries(fields));
           setError('');
           create.reset();
@@ -245,6 +251,17 @@ function NewAccount({ account }: { account: string }) {
             {Roles.map((role) => (
               <option key={role} value={role}>
                 {RoleLabels[role]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Skupina nového účtu
+          <select name="groupId" className="block h-10 w-full rounded-lg border border-slate-300 px-2">
+            <option value="">Bez skupiny</option>
+            {groups.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
           </select>

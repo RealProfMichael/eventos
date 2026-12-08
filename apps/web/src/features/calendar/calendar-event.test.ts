@@ -20,6 +20,14 @@ describe('toEvent', () => {
     expect(event.backgroundColor).toBe('#4f46e5');
   });
 
+  it('distinguishes confirmed reservations and published events by name and colour', () => {
+    const draft = toEvent({ ...base, eventStatus: 'DRAFT' });
+    const published = toEvent({ ...base, eventStatus: 'PUBLISHED' });
+    expect(draft.title).toBe('Rezervace: Přednáška · J2');
+    expect(published.title).toBe('Akce: Přednáška · J2');
+    expect(published.backgroundColor).not.toBe(draft.backgroundColor);
+  });
+
   it('marks a pending reservation by colour', () => {
     expect(toEvent({ ...base, status: 'PENDING' }).backgroundColor).toBe('#fef3c7');
   });

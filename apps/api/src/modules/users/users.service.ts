@@ -94,6 +94,55 @@ export class UsersService {
     }
   }
 
+  async renameEventGroup(id: string, input: CreateEventGroup, actor: AuthUser) {
+    try {
+      return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        await this.assertAdmin(tx, actor);
+        const before = await tx.eventGroup.findUnique({ where: { id } });
+        if (!before) throw new NotFoundException('Skupina nenalezena.');
+        if (before.name === input.name) return before;
+        const group = await tx.eventGroup.update({ where: { id }, data: input });
+        await this.audit.record(tx, actor, {
+          entityType: 'EventGroup',
+          entityId: id,
+          action: 'event_group_renamed',
+          changes: { name: { before: before.name, after: group.name } },
+        });
+        return group;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Skupina s tímto názvem už existuje.');
+      throw error;
+    }
+  }
+
+  async removeEventGroup(id: string, actor: AuthUser) {
+    try {
+      return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
+        await this.assertAdmin(tx, actor);
+        // The foreign key prevents deletion while any event still references this audience.
+        const group = await tx.eventGroup.delete({ where: { id } });
+        await this.audit.record(tx, actor, {
+          entityType: 'EventGroup',
+          entityId: id,
+          action: 'event_group_deleted',
+          changes: { name: { before: group.name } },
+        });
+        return { removed: true as const };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2003')
+          throw new ConflictException(
+            'Skupinu používá některá akce nebo její historie. Skupinu můžete přejmenovat.',
+          );
+        if (error.code === 'P2025') throw new NotFoundException('Skupina nenalezena.');
+      }
+      throw error;
+    }
+  }
+
   updateEventGroupMembership(id: string, { groupId, member }: UpdateEventGroupMembership, actor: AuthUser) {
     return withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
       await this.assertAdmin(tx, actor);
@@ -118,22 +167,29 @@ export class UsersService {
   }
 
   async create(input: AdminCreateUser, actor: AuthUser): Promise<AdminUser> {
-    const { password, ...inputFields } = input;
+    const { password, groupId, ...inputFields } = input;
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     try {
       return await withResourceLocks(this.prisma, ['admin:roles'], async (tx) => {
         await this.assertAdmin(tx, actor);
+        const group = groupId ? await tx.eventGroup.findUnique({ where: { id: groupId } }) : null;
+        if (groupId && !group) throw new NotFoundException('Skupina nenalezena.');
         const user = await tx.user.create({
-          data: { ...inputFields, email: input.email.toLowerCase(), passwordHash },
+          data: {
+            ...inputFields,
+            email: input.email.toLowerCase(),
+            passwordHash,
+            ...(group ? { eventGroups: { create: { groupId: group.id } } } : {}),
+          },
           select: userSelect,
         });
         await this.audit.record(tx, actor, {
           entityType: 'User',
           entityId: user.id,
           action: 'account_created',
-          changes: { role: { after: user.role } },
+          changes: { role: { after: user.role }, ...(group ? { group: { after: group.name } } : {}) },
         });
-        return toAdminUser(user);
+        return { ...toAdminUser(user), ...(group ? { groupIds: [group.id] } : {}) };
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')

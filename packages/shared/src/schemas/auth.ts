@@ -85,7 +85,10 @@ export const AdminUserSearchSchema = PaginationQuerySchema.extend({
 });
 export const AdminUserSearchResultSchema = paginated(AdminUserSchema);
 export type AdminUserSearch = z.infer<typeof AdminUserSearchSchema>;
-export const AdminCreateUserSchema = RegisterRequestSchema.extend({ role: z.enum(Roles) });
+export const AdminCreateUserSchema = RegisterRequestSchema.extend({
+  role: z.enum(Roles),
+  groupId: z.string().min(1).optional(),
+});
 export const AdminUpdateUserStatusSchema = z.object({ active: z.boolean() });
 export const AdminUpdateUserEmailSchema = z.object({
   email: z

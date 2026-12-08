@@ -82,12 +82,24 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
       scheduleCoveredTo: times('00:00', '23:59').endsAt,
     },
   });
+  const groupName = `Testovací fakulta ${randomUUID()}`;
+  const organizer = await prisma.user.findUniqueOrThrow({ where: { email: 'organizator@eventos.local' } });
+  const group = await prisma.eventGroup.create({
+    data: { name: groupName, members: { create: { userId: organizer.id } } },
+  });
   for (const [title, visibility, start, end] of [
     ['Workshop v kalendáři', 'PUBLIC', '14:00', '15:00'],
     ['PRIVATE_MODEL_INTERNAL_TITLE', 'INTERNAL', '16:00', '17:00'],
   ]) {
     const event = await prisma.event.create({
-      data: { title, visibility, status: 'PUBLISHED', organizerId: blockOwner.id, expectedAttendees: 20 },
+      data: {
+        title,
+        visibility,
+        status: 'PUBLISHED',
+        organizerId: blockOwner.id,
+        expectedAttendees: 20,
+        ...(visibility === 'INTERNAL' ? { audienceGroupId: group.id } : {}),
+      },
     });
     drafts.push(event.id);
     await prisma.reservation.create({
@@ -168,6 +180,12 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
           );
           send([{ text: 'Workshop nalezen v kalendáři EventOS.' }], 'STOP');
         }
+      } else if (message.includes('SKUPINOVY_KALENDAR_TEST')) {
+        if (!reply) call('list_group_calendar', { fromDate: bookingDate, groupName });
+        else {
+          assert.deepEqual(reply.response.result, { status: 'DISPLAYED_IN_EVENTOS' });
+          send([{ text: 'Výsledek zobrazen.' }], 'STOP');
+        }
       } else if (message.includes('rozvrh TEST')) {
         if (!reply) call('inspect_room', { room: 'T30', date: bookingDate, from: '09:00' });
         else if (reply.response.result.error) {
@@ -198,6 +216,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
             useRecommendedSlot: true,
             title: 'Pracovní seminář AI',
             expectedAttendees: 24,
+            groupName,
           });
         else {
           assert.deepEqual(reply.response.result, { status: 'PROPOSED', requiresHumanConfirmation: true });
@@ -220,7 +239,11 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
         send([{ text: 'Obsazenost ověřena.' }], 'STOP');
       } else if (message.includes('NAVRH')) {
         if (!reply)
-          call('propose_event_draft', { title: 'Ověření konceptu asistenta', expectedAttendees: 12 });
+          call('propose_event_draft', {
+            title: 'Ověření konceptu asistenta',
+            expectedAttendees: 12,
+            ...(message.includes('skupina') ? { groupName: groupName.toLowerCase() } : {}),
+          });
         else send([{ text: 'Koncept čeká na potvrzení v kartě.' }], 'STOP');
       } else if (message.includes('ZAPIS')) call('create_event', {});
       else if (message.includes('LIMIT')) call('list_buildings', {});
@@ -419,6 +442,20 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     assert(!(await collect({ message: 'po přerušení budovy' })).some((event) => event.type === 'error'));
     const calendar = await collect({ message: 'A jaké akce tenhle týden vidím v kalendář TEST?' });
     assert(calendar.some((event) => event.type === 'tool' && event.name === 'list_event_calendar'));
+    const groupCalendar = await collect({ message: 'SKUPINOVY_KALENDAR_TEST' });
+    assert(
+      groupCalendar.some(
+        (event) => event.type === 'text' && event.delta.includes('PRIVATE_MODEL_INTERNAL_TITLE'),
+      ),
+    );
+    const groupFollowup = await collect({
+      message: 'další budovy',
+      conversationId: groupCalendar.at(-1).conversationId,
+    });
+    assert(groupFollowup.every((event) => event.type !== 'error'));
+    const outsider = await collect({ message: 'SKUPINOVY_KALENDAR_TEST' }, member.data.accessToken);
+    assert(!JSON.stringify(outsider).includes('PRIVATE_MODEL_INTERNAL_TITLE'));
+    assert(outsider.some((event) => event.type === 'text' && event.delta.includes('není dostupná')));
     const ambiguous = await collect({ message: 'DST' });
     assert(!ambiguous.some((event) => event.type === 'error'));
     assert(ambiguous.some((event) => event.type === 'text' && event.delta.includes('jednoznačný')));
@@ -461,7 +498,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     let draftConversation;
     const propose = async () => {
       const events = await collect({
-        message: 'NAVRH konceptu pro 12 lidí',
+        message: 'NAVRH konceptu pro 12 lidí, skupina',
         conversationId: draftConversation,
       });
       assert(!events.some((event) => event.type === 'error'));
@@ -489,6 +526,8 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
     assert.equal(event.status, 'DRAFT');
     assert.equal(event.registrationOpen, false);
+    assert.equal(event.visibility, 'INTERNAL');
+    assert.equal(event.audienceGroupId, group.id);
     assert.equal(await prisma.event.count(), before[0] + 1);
     const logs = await prisma.auditLog.findMany({ where: { entityId: event.id } });
     assert.deepEqual(
@@ -544,6 +583,9 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     drafts.push(bookingResult.eventId);
     createdReservations.push(bookingResult.reservationId);
     assert.equal(bookingResult.reservationStatus, 'CONFIRMED');
+    const bookedEvent = await prisma.event.findUniqueOrThrow({ where: { id: bookingResult.eventId } });
+    assert.equal(bookedEvent.visibility, 'INTERNAL');
+    assert.equal(bookedEvent.audienceGroupId, group.id);
     assert.equal(await prisma.reservation.count(), before[1] + 1);
     const bookingAudit = await prisma.auditLog.findFirst({
       where: { entityId: bookingResult.reservationId },
@@ -574,6 +616,7 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     await prisma.notificationMessage.deleteMany({ where: { link: draftLinks } });
     await prisma.event.deleteMany({ where: { id: { in: drafts } } });
     await prisma.aiAction.deleteMany({ where: { id: { in: proposals } } });
+    await prisma.eventGroup.delete({ where: { id: group.id } });
     await prisma.room.deleteMany({ where: { buildingId: building.id } });
     await prisma.building.delete({ where: { id: building.id } });
     await prisma.room.deleteMany({ where: { buildingId: bookingBuilding.id } });

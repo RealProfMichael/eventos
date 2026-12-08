@@ -15,6 +15,7 @@ import { http, HttpResponse } from 'msw';
 import { mockPasswords, unauthorized } from './auth';
 import { expireMockSessions, mockEventGroups, mockUser, users } from './data';
 import { recordMockAudit } from './audit-data';
+import { mockEvents } from './event-data';
 
 function authorize(request: Request) {
   const user = mockUser(request);
@@ -44,6 +45,37 @@ export const userHandlers = [
     const group = EventGroupSchema.parse({ ...parsed.data, id: crypto.randomUUID() });
     mockEventGroups.push(group);
     return HttpResponse.json(group, { status: 201 });
+  }),
+  http.patch('*/api/event-groups/:id', async ({ params, request }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const input = CreateEventGroupSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) return message(400, 'Neplatný název.');
+    const group = mockEventGroups.find(({ id }) => id === params.id);
+    if (!group) return message(404, 'Skupina nenalezena.');
+    const { name } = input.data;
+    if (
+      mockEventGroups.some(
+        (other) => other.id !== group.id && other.name.toLowerCase() === name.toLowerCase(),
+      )
+    )
+      return message(409, 'Skupina s tímto názvem už existuje.');
+    group.name = name;
+    return HttpResponse.json(group);
+  }),
+  http.delete('*/api/event-groups/:id', ({ params, request }) => {
+    const denied = authorize(request);
+    if (denied) return denied;
+    const index = mockEventGroups.findIndex(({ id }) => id === params.id);
+    if (index < 0) return message(404, 'Skupina nenalezena.');
+    if (mockEvents.some(({ audienceGroupId }) => audienceGroupId === params.id))
+      return message(409, 'Skupinu používá některá akce nebo její historie. Skupinu můžete přejmenovat.');
+    mockEventGroups.splice(index, 1);
+    for (const user of users) {
+      if (user.groupIds?.includes(String(params.id)))
+        user.groupIds = user.groupIds.filter((id) => id !== params.id);
+    }
+    return HttpResponse.json({ removed: true });
   }),
   http.patch('*/api/users/:id/groups', async ({ params, request }) => {
     const denied = authorize(request);
@@ -97,8 +129,17 @@ export const userHandlers = [
     if (!body.success) return message(400, 'Neplatný vstup.');
     const email = body.data.email.toLowerCase();
     if (users.some((user) => user.email === email)) return message(409, 'Účet s tímto e-mailem už existuje.');
-    const { name, role, password } = body.data;
-    const user = { id: 'admin-created-' + users.length, email, name, role, disabledAt: null };
+    const { name, role, password, groupId } = body.data;
+    if (groupId && !mockEventGroups.some(({ id }) => id === groupId))
+      return message(404, 'Skupina nenalezena.');
+    const user = {
+      id: 'admin-created-' + users.length,
+      email,
+      name,
+      role,
+      disabledAt: null,
+      ...(groupId ? { groupIds: [groupId] } : {}),
+    };
     users.push(user);
     mockPasswords.set(email, password);
     return HttpResponse.json(user, { status: 201 });

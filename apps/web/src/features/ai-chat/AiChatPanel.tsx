@@ -9,10 +9,10 @@ import { DraftProposalCard } from './DraftProposalCard';
 /** Keyed by the authenticated owner: switching accounts cannot retain another user's transcript. */
 export function AiChatPanel({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
-  return user ? <ChatSession key={user.id} onClose={onClose} /> : null;
+  return user ? <ChatSession key={user.id} account={user.id} onClose={onClose} /> : null;
 }
 
-function ChatSession({ onClose }: { onClose: () => void }) {
+function ChatSession({ onClose, account }: { onClose: () => void; account: string }) {
   const chat = useAiChat();
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -114,7 +114,9 @@ function ChatSession({ onClose }: { onClose: () => void }) {
             {message.tools.map((tool, i) => (
               <ChatToolResultView key={`${tool.name}/${i}`} tool={tool} />
             ))}
-            {message.action && <DraftProposalCard key={message.action.id} proposal={message.action} />}
+            {message.action && (
+              <DraftProposalCard key={message.action.id} proposal={message.action} account={account} />
+            )}
             {message.error && (
               <p role="alert" className="break-words text-red-700">
                 {message.error}

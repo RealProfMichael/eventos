@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EventDetailSchema, RoomSchema, formatPrague, type EventDetail } from '@eventos/shared';
 import { Link, useParams } from 'react-router';
@@ -17,6 +18,7 @@ export function EventDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [confirmCancelId, setConfirmCancelId] = useState<string>();
   const detailKey = ['events', 'detail', user?.id, user?.role, id] as const;
   const detail = useQuery({
     queryKey: detailKey,
@@ -32,18 +34,26 @@ export function EventDetailPage() {
   });
   const event = detail.data;
   const manage = useMutation({
-    mutationFn: (action: 'publish' | 'open' | 'close') => {
+    mutationFn: (action: 'publish' | 'open' | 'close' | 'cancel') => {
       const path = `/events/${encodeURIComponent(id!)}`;
-      return action === 'publish'
-        ? api.post(`${path}/publish`)
-        : api.patch(path, { registrationOpen: action === 'open' });
+      if (action === 'publish' || action === 'cancel') return api.post(`${path}/${action}`);
+      return api.patch(path, { registrationOpen: action === 'open' });
     },
-    onSuccess: () =>
-      Promise.all(
-        [['events'], ['dashboard'], ['calendar']].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
+    onSuccess: async () => {
+      await Promise.all(
+        [
+          'events',
+          'dashboard',
+          'calendar',
+          'audit',
+          'notifications',
+          'reservations',
+          'availability',
+          'occupancy',
+        ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+      );
+      setConfirmCancelId(undefined);
+    },
   });
   const canManage =
     user?.role === 'ADMIN' ||
@@ -108,6 +118,44 @@ export function EventDetailPage() {
                     {event.registrationOpen ? 'Uzavřít přihlašování' : 'Otevřít přihlašování'}
                   </Button>
                 )}
+                {['DRAFT', 'PUBLISHED'].includes(event.status) &&
+                  (confirmCancelId === event.id ? (
+                    <div className="space-y-2 rounded-lg border border-rose-200 p-3">
+                      <p className="text-sm">
+                        Zrušit akci „{event.title}“? Aktivní rezervace a přihlášky se zruší.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="destructive"
+                          disabled={manage.isPending}
+                          onClick={() => manage.mutate('cancel')}
+                        >
+                          Potvrdit zrušení akce
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={manage.isPending}
+                          onClick={() => {
+                            manage.reset();
+                            setConfirmCancelId(undefined);
+                          }}
+                        >
+                          Zpět
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={manage.isPending}
+                      onClick={() => {
+                        manage.reset();
+                        setConfirmCancelId(event.id);
+                      }}
+                    >
+                      Zrušit akci
+                    </Button>
+                  ))}
                 {manage.isError && <p role="alert">{manage.error.message}</p>}
               </div>
             )}
@@ -122,9 +170,9 @@ export function EventDetailPage() {
                   key={`${event.id}:${user.id}:${user.role}`}
                   event={event}
                   canEdit={canManage && (event.status === 'DRAFT' || event.status === 'PUBLISHED')}
-                  onSaved={({ title, description }) => {
+                  onSaved={({ title, description, visibility, audienceGroupId }) => {
                     queryClient.setQueryData<EventDetail>(detailKey, (current) =>
-                      current ? { ...current, title, description } : current,
+                      current ? { ...current, title, description, visibility, audienceGroupId } : current,
                     );
                     for (const key of ['events', 'calendar', 'dashboard', 'audit', 'notifications']) {
                       void queryClient.invalidateQueries({ queryKey: [key] });
