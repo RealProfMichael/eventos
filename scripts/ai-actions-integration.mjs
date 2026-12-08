@@ -29,7 +29,11 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
       }),
       prisma.auditLog.count(),
     ]);
-  const validate = async (dto, actor, before) => {
+  const readDatabaseTime = async () => {
+    const [{ now }] = await prisma.$queryRaw`SELECT clock_timestamp() AS now`;
+    return now.getTime();
+  };
+  const validate = async (dto, actor, { before, after }) => {
     const action = shared.AiActionSchema.parse(dto);
     assert.equal(action.status, 'PROPOSED');
     assert.equal(action.result, null);
@@ -40,8 +44,16 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
     assert.equal(row.status, 'PROPOSED');
     assert.equal(row.result, null);
     assert.equal(row.expiresAt.toISOString(), action.expiresAt);
-    assert(row.expiresAt.getTime() >= before + 600_000);
-    assert(row.expiresAt.getTime() <= Date.now() + 600_000);
+    const expiresAt = row.expiresAt.getTime();
+    const ttl = 10 * 60_000;
+    assert(
+      expiresAt >= before + ttl,
+      'Proposal expires less than ten minutes after the pre-request DB time.',
+    );
+    assert(
+      expiresAt <= after + ttl,
+      'Proposal expires more than ten minutes after the post-request DB time.',
+    );
     return action;
   };
   try {
@@ -122,10 +134,11 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
       401,
     );
     for (const operation of operations) {
-      const before = Date.now();
+      const before = await readDatabaseTime();
       const response = await post(operation);
+      const after = await readDatabaseTime();
       assert.equal(response.status, 201, JSON.stringify(response.data));
-      await validate(response.data, actors.owner, before);
+      await validate(response.data, actors.owner, { before, after });
     }
     // Unknown top-level fields cannot override identity, expiry, status or execution result.
     for (const extra of [
@@ -165,14 +178,16 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
       404,
     );
     assert.equal(await prisma.aiAction.count(), count, 'Rejected proposals must not be persisted.');
-    const beforeMember = Date.now();
+    const beforeMember = await readDatabaseTime();
     const member = await post(operations[3], actors.member);
+    const afterMember = await readDatabaseTime();
     assert.equal(member.status, 201);
-    await validate(member.data, actors.member, beforeMember);
-    const beforeAdmin = Date.now();
+    await validate(member.data, actors.member, { before: beforeMember, after: afterMember });
+    const beforeAdmin = await readDatabaseTime();
     const admin = await post(operations[2], actors.admin);
+    const afterAdmin = await readDatabaseTime();
     assert.equal(admin.status, 201);
-    await validate(admin.data, actors.admin, beforeAdmin);
+    await validate(admin.data, actors.admin, { before: beforeAdmin, after: afterAdmin });
     // Current role is read by the guard even when the previously issued JWT still exists.
     await prisma.user.update({ where: { id: actors.owner.id }, data: { role: 'MEMBER' } });
     assert.equal((await post(operations[0])).status, 403);
@@ -211,21 +226,26 @@ export async function verifyAiActions({ root, base, prisma, request, shared }) {
       ['register_for_event', { eventId: publicEvent.id }],
     ]) {
       assert.equal(listed.find((tool) => tool.name === name).annotations.readOnlyHint, false);
-      const before = Date.now();
+      const before = await readDatabaseTime();
       const result = await ownerClient.callTool({ name, arguments: args });
+      const after = await readDatabaseTime();
       assert(!result.isError, name);
-      await validate(JSON.parse(result.content[0].text), actors.owner, before);
+      await validate(JSON.parse(result.content[0].text), actors.owner, { before, after });
     }
-    const beforeRace = Date.now();
+    const beforeRace = await readDatabaseTime();
     const race = await Promise.all(
       [ownerClient, otherClient].map((client) =>
         client.callTool({ name: 'create_event', arguments: operations[0].input }),
       ),
     );
+    const afterRace = await readDatabaseTime();
     const raceActions = await Promise.all(
       race.map((result, index) => {
         assert(!result.isError);
-        return validate(JSON.parse(result.content[0].text), index ? actors.other : actors.owner, beforeRace);
+        return validate(JSON.parse(result.content[0].text), index ? actors.other : actors.owner, {
+          before: beforeRace,
+          after: afterRace,
+        });
       }),
     );
     assert.notEqual(raceActions[0].id, raceActions[1].id);
