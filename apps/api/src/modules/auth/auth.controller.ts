@@ -25,6 +25,18 @@ export class AuthController {
   ) {}
 
   @Public()
+  @Get('bootstrap-status')
+  bootstrapStatus() {
+    return this.auth.bootstrapStatus();
+  }
+
+  @Public()
+  @Post('bootstrap-admin')
+  bootstrapAdmin(@Body(new ZodValidationPipe(RegisterRequestSchema)) body: RegisterRequest) {
+    return this.auth.bootstrapAdmin(body);
+  }
+
+  @Public()
   @Post('login')
   login(@Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest) {
     return this.auth.login(body);

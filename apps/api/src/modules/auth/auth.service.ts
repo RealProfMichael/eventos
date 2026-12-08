@@ -14,6 +14,43 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
+  async bootstrapStatus() {
+    const admin = await this.prisma.user.findFirst({
+      where: { role: 'ADMIN', disabledAt: null, removedAt: null },
+      select: { id: true },
+    });
+    return { required: !admin };
+  }
+
+  async bootstrapAdmin(input: RegisterRequest): Promise<LoginResponse> {
+    const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+    try {
+      const user = await this.prisma.$transaction(async (tx) => {
+        // Serialize concurrent first-run requests so only one can claim the initial admin.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(812742343)`;
+        const existingAdmin = await tx.user.findFirst({
+          where: { role: 'ADMIN', disabledAt: null, removedAt: null },
+          select: { id: true },
+        });
+        if (existingAdmin) throw new ConflictException('První správce už byl vytvořen.');
+        return tx.user.create({
+          data: {
+            email: input.email.toLowerCase(),
+            name: input.name,
+            passwordHash,
+            role: 'ADMIN',
+          },
+        });
+      });
+      return { accessToken: await this.sign(user), user: this.toDto(user) };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Účet s tímto e-mailem už existuje');
+      }
+      throw error;
+    }
+  }
+
   async login({ email, password }: LoginRequest): Promise<LoginResponse> {
     const domain = process.env.LOCAL_LOGIN_DOMAIN;
     const address = !email.includes('@') && domain ? `${email}@${domain}` : email;

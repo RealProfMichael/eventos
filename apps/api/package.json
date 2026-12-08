@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "EventOS backend – NestJS modulární monolit",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",

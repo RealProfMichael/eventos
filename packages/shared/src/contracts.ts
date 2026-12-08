@@ -3,6 +3,7 @@ import { EventQuerySchema, ReservationQuerySchema, RoomBlockSchema } from './sch
 import { ApiErrorSchema, paginated } from './schemas/common';
 import {
   ChangePasswordSchema,
+  AdminBootstrapStatusSchema,
   AdminUserSchema,
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
@@ -104,6 +105,18 @@ interface Contract {
 }
 /** Stable REST contracts for frontend, API, mocks, MCP and Swagger. Paths omit /api. */
 export const ApiContracts: readonly Contract[] = [
+  {
+    method: 'get',
+    path: '/auth/bootstrap-status',
+    response: AdminBootstrapStatusSchema,
+  },
+  {
+    method: 'post',
+    path: '/auth/bootstrap-admin',
+    request: RegisterRequestSchema,
+    response: LoginResponseSchema,
+    status: 201,
+  },
   { method: 'post', path: '/auth/login', request: LoginRequestSchema, response: LoginResponseSchema },
   {
     method: 'post',

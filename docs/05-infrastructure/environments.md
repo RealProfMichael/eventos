@@ -2,14 +2,14 @@
 
 ## 1. Přehled prostředí
 
-| Prostředí           | Spuštění                                                                           | Co běží                                                          | Data                                    |
-| ------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
-| **Mock**            | `pnpm setup:mock`, `pnpm dev`                                                      | jen web proti MSW mockům (`apps/web/src/mocks`), port 5173       | menší katalog v mocku, bez DB           |
-| **Plný lokální**    | `pnpm setup:full`, `pnpm db:up`, `pnpm db:deploy`, `pnpm db:seed`, `pnpm dev:full` | web (5173), API (3000), PostgreSQL, Mailpit, Adminer             | seed z `fixtures/stag` + demo uživatelé |
-| **MCP lokálně**     | `pnpm build`, `pnpm mcp:stdio` / `pnpm mcp:inspect`                                | stdio MCP server proti běžícímu API                              | z API                                   |
-| **Integrační test** | `pnpm test:integration` s `TEST_DATABASE_URL`                                      | oddělená DB `*_test`, API na volném portu                        | migrace + dvojí seed, uklízí po sobě    |
-| **CI**              | GitHub Actions (`ci.yml`)                                                          | `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 service | DB `eventos_test`, bez externích služeb |
-| **Produkce**        | **návrh**, viz [deployment.md](deployment.md)                                      | API, web, MCP, DB, SMTP, HTTPS                                   | skutečná data, zálohy                   |
+| Prostředí           | Spuštění                                                                                     | Co běží                                                          | Data                                    |
+| ------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------- |
+| **Mock**            | `pnpm setup:mock`, `pnpm dev`                                                                | jen web proti MSW mockům (`apps/web/src/mocks`), port 5173       | menší katalog v mocku, bez DB           |
+| **Plný lokální**    | `pnpm setup:full`, `pnpm db:up`, `pnpm db:deploy`, volitelně `pnpm db:seed`, `pnpm dev:full` | web (5173), API (3000), PostgreSQL, Mailpit, Adminer             | demo seed je výslovný krok              |
+| **MCP lokálně**     | `pnpm build`, `pnpm mcp:stdio` / `pnpm mcp:inspect`                                          | stdio MCP server proti běžícímu API                              | z API                                   |
+| **Integrační test** | `pnpm test:integration` s `TEST_DATABASE_URL`                                                | oddělená DB `*_test`, API na volném portu                        | migrace + dvojí seed, uklízí po sobě    |
+| **CI**              | GitHub Actions (`ci.yml`)                                                                    | `pnpm check` a `pnpm test:integration` nad PostgreSQL 17 service | DB `eventos_test`, bez externích služeb |
+| **Produkce**        | **návrh**, viz [deployment.md](deployment.md)                                                | API, web, MCP, DB, SMTP, HTTPS                                   | skutečná data, zálohy                   |
 
 Společné požadavky: **Node.js 24** (`.node-version`, v `package.json` `engines` `>=24 <25`; `scripts/preflight.mjs` povolí jen hlavní verzi 24), **pnpm 10.34.6** (`packageManager`), Docker pro DB.
 

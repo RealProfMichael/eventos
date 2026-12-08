@@ -4,20 +4,20 @@ Dokument odděluje, **co je v podkladech doloženo**, od toho, co je **doporuče
 
 ## 1. Co je zabezpečeno dnes
 
-| Oblast             | Stav                                                                                            | Zdroj                      |
-| ------------------ | ----------------------------------------------------------------------------------------------- | -------------------------- |
-| Přihlášení         | JWT s podpisem `JWT_SECRET` a platností `JWT_EXPIRES_IN`; všechny obrazovky vyžadují přihlášení | `.env.example`, DOMAIN     |
-| Hesla              | ukládá se `passwordHash`; seed vytváří hash přes bcrypt (cena 10)                               | schéma, `seed.ts`          |
-| Role               | čte se z databáze při **každém** požadavku; změna role platí okamžitě i pro starý token         | DOMAIN, integrační test    |
-| Autorizace         | vynucuje service vrstva, identita organizátora z ověřeného uživatele, ne z těla požadavku       | DOMAIN                     |
-| CORS               | povolen jediný origin `WEB_ORIGIN` (výchozí `http://localhost:5173`), `credentials: true`       | `main.ts`                  |
-| Chyby              | jednotný formát přes globální `HttpErrorFilter`                                                 | `main.ts`                  |
-| Lokální služby     | PostgreSQL, Mailpit i Adminer jsou dostupné jen z `127.0.0.1`                                   | `docker-compose.yml`       |
-| Tajné hodnoty      | `.env` a `.env.local` jsou v `.gitignore`; `.env.example` bez tajných hodnot                    | `.gitignore`               |
-| AI klíč            | pouze v backend `.env`, nikdy v prohlížeči ani u MCP klienta                                    | A-01, `.env.example`       |
-| Ukončení procesu   | zapnuté shutdown hooky (`enableShutdownHooks`)                                                  | `main.ts`                  |
-| Testovací databáze | integrační test odmítne databázi, jejíž název nekončí `_test`                                   | `test-api-integration.mjs` |
-| CI                 | používá jen efemérní testovací DB s pevnými údaji; žádná tajemství                              | `ci.yml`                   |
+| Oblast             | Stav                                                                                                                              | Zdroj                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Přihlášení         | JWT s podpisem `JWT_SECRET` a platností `JWT_EXPIRES_IN`; production odmítá prázdné, vývojové nebo kratší než 32bajtové tajemství | `main.ts`, Docker entrypoint           |
+| Hesla              | ukládá se `passwordHash`; seed vytváří hash přes bcrypt (cena 10)                                                                 | schéma, `seed.ts`                      |
+| Role               | čte se z databáze při **každém** požadavku; změna role platí okamžitě i pro starý token                                           | DOMAIN, integrační test                |
+| Autorizace         | vynucuje service vrstva, identita organizátora z ověřeného uživatele, ne z těla požadavku                                         | DOMAIN                                 |
+| CORS               | povolen jediný origin `WEB_ORIGIN` (výchozí `http://localhost:5173`), `credentials: true`                                         | `main.ts`                              |
+| Chyby              | jednotný formát přes globální `HttpErrorFilter`                                                                                   | `main.ts`                              |
+| Lokální služby     | PostgreSQL, Mailpit i Adminer jsou dostupné jen z `127.0.0.1`; full API důvěřuje proxy jen z pevné interní adresy webu            | `docker-compose.yml`, `main.ts`, Nginx |
+| Tajné hodnoty      | `.env` a `.env.local` jsou v `.gitignore`; `.env.example` bez tajných hodnot                                                      | `.gitignore`                           |
+| AI klíč            | pouze v backend `.env`, nikdy v prohlížeči ani u MCP klienta                                                                      | A-01, `.env.example`                   |
+| Ukončení procesu   | zapnuté shutdown hooky (`enableShutdownHooks`)                                                                                    | `main.ts`                              |
+| Testovací databáze | integrační test odmítne databázi, jejíž název nekončí `_test`                                                                     | `test-api-integration.mjs`             |
+| CI                 | používá jen efemérní testovací DB s pevnými údaji; žádná tajemství                                                                | `ci.yml`                               |
 
 Oprávnění ověřuje integrační test: zákazy podle role, okamžitá změna oprávnění po změně role v DB a závod dvou rezervací.
 
@@ -39,7 +39,6 @@ Z `main.ts` a dostupných podkladů **nelze potvrdit** následující opatření
 - bezpečnostní HTTP hlavičky (např. `helmet`),
 - omezení počtu požadavků a pokusů o přihlášení,
 - limit velikosti těla požadavku,
-- odmítnutí startu aplikace s výchozím `JWT_SECRET` mimo vývoj,
 - zda je Swagger (`/api/docs`) v produkci chráněný nebo vypnutý (v `main.ts` je zapnutý vždy a bez omezení),
 - logování bez hesel a tokenů.
 

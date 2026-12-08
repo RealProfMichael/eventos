@@ -8,23 +8,52 @@ Compose nabízí vývojový profil `dev` a profil celého stacku `full`. Produk�
 
 ## Celý stack v kontejnerech
 
-V kořeni projektu vytvoř `.env` a nastav alespoň silný `JWT_SECRET`. Pak spusť:
+Před prvním spuštěním vytvoř v kořeni repozitáře soubor `.env` a jednou do něj ulož náhodný `JWT_SECRET` o délce alespoň 32 znaků. Ve WSL/Bash můžeš hodnotu vygenerovat a zapsat takto:
 
-```sh
+```bash
+printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+```
+
+Soubor `.env` je lokální konfigurace a nesmí se commitovat. Pokud už obsahuje další nastavení, přidej do něj řádek `JWT_SECRET=...` ručně; nevytvářej druhý řádek se stejným klíčem. Tajemství zůstává stejné i po restartu kontejnerů, takže existující relace zůstávají platné. API odmítne chybějící, krátké i známé vývojové tajemství.
+
+Pak celý stack spusť jedním příkazem:
+
+```bash
 docker compose --profile full up --build -d
 ```
 
-Compose spustí PostgreSQL, Mailpit, API, web a MCP HTTP server. API před startem aplikuje verzované migrace přes `prisma migrate deploy`; healthcheck čeká na dostupnou databázi. Seed se automaticky nespouští. Demo data lze vložit jen po vlastním zvážení příkazem `pnpm db:seed` proti databázi.
+Compose spustí PostgreSQL, Mailpit, API, web a MCP HTTP server. API ověří tajemství před migracemi a následně aplikuje verzované migrace přes `prisma migrate deploy`; healthcheck čeká na dostupnou databázi. Seed se automaticky nespouští. Při otevření webu nad databází bez aktivního admina se zobrazí jednorázový formulář pro vytvoření prvního správce s vlastními údaji; potom se formulář vypne. Demo data lze vložit zvlášť a pouze po vlastním zvážení.
 
-| Služba     | Adresa na hostiteli         | Poznámka                                                      |
-| ---------- | --------------------------- | ------------------------------------------------------------- |
-| Web        | <http://localhost:8080>     | Nginx obsluhuje SPA a předává `/api` do API                   |
-| API        | <http://localhost:3000/api> | Swagger: `/api/docs`; health: `/api/health`                   |
-| MCP        | <http://localhost:3001/mcp> | Streamable HTTP; každý požadavek vyžaduje platný Bearer token |
-| PostgreSQL | `localhost:5432`            | Vývojové přihlašovací údaje lze přepsat přes `.env`           |
-| Mailpit    | <http://localhost:8025>     | SMTP na portu 1025; e-maily se neposílají ven                 |
+| Služba     | Adresa na hostiteli         | Poznámka                                                                         |
+| ---------- | --------------------------- | -------------------------------------------------------------------------------- |
+| Web        | <http://localhost:8080>     | Nginx obsluhuje SPA a předává `/api` do API                                      |
+| API        | <http://localhost:3000/api> | Swagger: `/api/docs`; health: `/api/health`                                      |
+| MCP        | <http://localhost:3001/mcp> | Streamable HTTP; každý požadavek vyžaduje platný Bearer token                    |
+| PostgreSQL | `localhost:5432`            | Lokální účet lze změnit přes `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` |
+| Mailpit    | <http://localhost:8025>     | SMTP na portu 1025; e-maily se neposílají ven                                    |
 
 Hostitelské porty aplikací jsou také omezeny na localhost. Web používá relativní `/api`, proto mu při běžném Compose provozu není třeba nastavovat veřejnou URL API. MCP se uvnitř sítě připojuje na `http://api:3000/api` a binduje `0.0.0.0`, aby ho ostatní kontejnery dosáhly. `EVENTOS_TOKEN` ani demo přihlašovací údaje se HTTP režimem MCP nepoužívají.
+
+### První administrátor a volitelný demo seed
+
+Po čistém startu otevři <http://localhost:8080>. Pokud databáze ještě nemá aktivního správce, přihlašovací stránka nabídne vytvoření prvního admina. Zadané jméno, e-mail a heslo se použijí jen pro tento účet; vytvoření je atomické, takže souběžný požadavek dalšího prvního správce odmítne. Bootstrap endpoint je určen pro tuto lokální instanci, kterou Compose váže pouze na localhost. Před veřejným nasazením vytvoř admin účet bezpečnou privátní cestou.
+
+Demo účty s veřejně známým heslem `eventos123` se do full stacku nepřidávají automaticky. Pokud je chceš jen pro místní ukázku, nastav v PowerShellu hostitelské `DATABASE_URL` odpovídající přihlašovacím údajům a názvu DB z `.env` a spusť z repozitáře:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://eventos:eventos@localhost:5432/eventos?schema=public'
+corepack pnpm --filter @eventos/api db:seed
+```
+
+Uprav URL podle svých hodnot; zvláštní znaky v uživateli nebo hesle musí být v URL percent-encoded. Seed vytváří známé demo účty a používej ho jen v jednorázové místní testovací databázi.
+
+### Databázové přihlašovací údaje a svazek
+
+`POSTGRES_USER`, `POSTGRES_PASSWORD` a `POSTGRES_DB` se použijí zároveň pro inicializaci vestavěného Postgresu i pro výchozí `DATABASE_URL` API. `DATABASE_URL` můžeš nastavit přímo, pokud API připojuješ k externí DB; ta musí být dostupná z API kontejneru. URL-enkóduj rezervované znaky v přihlašovacích údajích.
+
+Image PostgreSQL použije `POSTGRES_*` jen při inicializaci **prázdného** datového adresáře. Změna `.env` při existujícím `pgdata` účet, heslo ani databázi uvnitř automaticky nezmění. Použij původní přihlašovací údaje, nebo naplánuj samostatnou změnu databáze se zálohou a ověřenou obnovou. `docker compose down -v` nemaž jako způsob změny hesla: odstranil by data.
+
+Full stack používá Docker síť s pevnou adresou webové proxy `172.31.240.4`; API důvěřuje `X-Forwarded-For` pouze z této adresy. Pokud výchozí podsíť `172.31.240.0/24` koliduje s tvou sítí, nastav v `.env` `DOCKER_NETWORK_BASE` na volný tříčlenný IPv4 prefix (například `172.29.245`); `TRUST_PROXY` se automaticky nastaví na `<prefix>.4`. Nepřepisuj `TRUST_PROXY` na širší rozsah. Nginx přepisuje příchozí `X-Forwarded-For` hodnotou skutečné klientské adresy; přímé spojení na API hlavičce nedůvěřuje.
 
 Pro zastavení bez smazání dat použij `docker compose --profile full down`. `docker compose down -v` maže databázový svazek. Při prvním nasazení nebo změně schématu před migrací nejdřív zazálohuj databázi. Pro skutečné produkční nasazení vždy nastav vlastní `JWT_SECRET`, databázové přihlašovací údaje, CORS origin, SMTP a další tajemství; lokální Compose výchozí hodnoty nejsou určeny pro veřejný provoz.
 
