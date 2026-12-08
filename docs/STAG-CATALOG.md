@@ -42,6 +42,8 @@ Import nemaže rezervace, akce, přihlášky, lokální blokace, rozvrhové polo
 
 Výsledek `rooms/activeRooms/inactiveRooms` se vztahuje k načteným místnostem. `missingRooms` je počet starších záznamů STAG chybějících v daném snapshotu, nikoli počet právě smazaných řádků. `ambiguousRooms` zahrnuje i související aliasy mimo vybrané budovy. Opakování zachová ID a počty entit.
 
+Správce systému může v **Administraci → Správa místností** vyřadit místnost z nabídky nebo nastavit vlastní schvalovací pravidlo. `Room.archivedAt` a `Room.approvalOverride` jsou místní nastavení a import je zachová. Vyřazení respektují web, API i asistent. Rozvrh a historie zůstávají na přímém odkazu. Ukončení vyřazení obnoví nabídku pouze tehdy, pokud je místnost zároveň aktivní podle katalogu.
+
 ## Ověření
 
 `pnpm check` ověřuje také konzervativní politiku a platnost přes pražskou půlnoc. `pnpm test:integration` navíc používá lokální HTTP server a skutečnou PostgreSQL databázi: opakovaný import, veřejný katalog přes API, odmítnutí anonymního přístupu, neověřenou dostupnost, lokální data, aliasy včetně zmizelého kódu s rezervací, starší snapshot, souběh a rollback po vynucené chybě uprostřed zápisu. Testy nepotřebují veřejný STAG a své dočasné objekty uklidí.

@@ -7,20 +7,30 @@ import {
   RoleLabels,
   Roles,
   type AdminUser,
+  type EventGroup,
   type Role,
 } from '@eventos/shared';
 import { Button } from '@/components/ui/button';
 import { Card, Input } from '@/components/ui/primitives';
 import { usersApi } from '@/lib/users';
 import { useAuth } from '@/lib/auth';
+import { AdminEventGroups, EventGroupMembership } from './AdminEventGroups';
 
 export function AdminUserRoles({ account }: { account: string }) {
   const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState({ q: '', page: 1 });
   const users = useQuery({
-    queryKey: ['admin-users', account],
-    queryFn: usersApi.list,
+    queryKey: ['admin-users', account, query],
+    queryFn: () => usersApi.search(query),
     enabled: open,
     retry: false,
+  });
+  const result = users.data;
+  const groups = useQuery({
+    queryKey: ['event-groups', account],
+    queryFn: usersApi.eventGroups,
+    enabled: open,
   });
   return (
     <Card>
@@ -33,6 +43,33 @@ export function AdminUserRoles({ account }: { account: string }) {
       {open && (
         <>
           <NewAccount account={account} />
+          <AdminEventGroups account={account} groups={groups.data ?? []} />
+          {groups.isError && (
+            <p role="alert" className="text-sm text-rose-800">
+              Seznam skupin se nepodařilo načíst.
+            </p>
+          )}
+          <form
+            className="mt-4 flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery({ q: input.trim(), page: 1 });
+            }}
+          >
+            <label className="min-w-52 flex-1 text-sm font-medium">
+              Najít účet podle jména nebo e-mailu
+              <Input
+                type="search"
+                autoComplete="off"
+                maxLength={120}
+                value={input}
+                onChange={(event) => setInput(event.currentTarget.value)}
+              />
+            </label>
+            <Button type="submit" variant="outline">
+              Vyhledat
+            </Button>
+          </form>
           {users.isPending && (
             <p role="status" className="mt-3 text-sm">
               Načítám uživatele…
@@ -48,18 +85,48 @@ export function AdminUserRoles({ account }: { account: string }) {
               </Button>
             </div>
           )}
-          <ul className="mt-3 divide-y divide-slate-200">
-            {users.data?.map((user) => (
-              <RoleRow key={user.id} user={user} account={account} />
-            ))}
-          </ul>
+          {result && (
+            <>
+              <p role="status" className="mt-3 text-sm text-slate-600">
+                {result.total ? `Nalezené účty: ${result.total}` : 'Žádný odpovídající účet.'}
+              </p>
+              <ul className="divide-y divide-slate-200">
+                {result.items.map((user) => (
+                  <RoleRow key={user.id} user={user} account={account} groups={groups.data ?? []} />
+                ))}
+              </ul>
+              {result.total > result.pageSize && (
+                <nav aria-label="Stránky uživatelů" className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={result.page <= 1}
+                    onClick={() => setQuery({ ...query, page: result.page - 1 })}
+                  >
+                    Předchozí
+                  </Button>
+                  <span className="text-sm">
+                    Strana {result.page} z {Math.ceil(result.total / result.pageSize)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={result.page * result.pageSize >= result.total}
+                    onClick={() => setQuery({ ...query, page: result.page + 1 })}
+                  >
+                    Další
+                  </Button>
+                </nav>
+              )}
+            </>
+          )}
         </>
       )}
     </Card>
   );
 }
 
-function RoleRow({ user, account }: { user: AdminUser; account: string }) {
+function RoleRow({ user, account, groups }: { user: AdminUser; account: string; groups: EventGroup[] }) {
   const client = useQueryClient();
   const [selection, setSelection] = useState<Role>();
   const save = useMutation({
@@ -78,6 +145,7 @@ function RoleRow({ user, account }: { user: AdminUser; account: string }) {
         <p className="break-words font-medium">{user.name}</p>
         <p className="break-all text-sm text-slate-600">{user.email}</p>
         {user.disabledAt && <p className="text-sm text-rose-800">Zneplatněný účet</p>}
+        <EventGroupMembership user={user} groups={groups} account={account} />
       </div>
       {user.id === account ? (
         <p className="text-sm">{RoleLabels[user.role]} · Váš účet</p>
@@ -221,11 +289,7 @@ function AccountActions({ user, account }: { user: AdminUser; account: string })
         return;
       }
       setConfirm(false);
-      if (input === 'remove') {
-        client.setQueryData<AdminUser[]>(['admin-users', account], (users) =>
-          users?.filter((item) => item.id !== user.id),
-        );
-      } else {
+      if (input !== 'remove') {
         setSuccess(input === 'restore' ? 'Přístup byl obnoven.' : 'Změna byla uložena.');
       }
       await Promise.all(

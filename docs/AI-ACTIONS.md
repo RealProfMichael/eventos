@@ -108,5 +108,6 @@ kontroluje OpenAPI, stdio MCP a stávající čtecí AI cesty.
 Nejde o živé ověření modelu; žádný LLM ani jeho kvóta nejsou potřeba.
 
 A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
-PR #113 je nyní závislé na integrační větvi #112; po jejím přijetí se přesměruje
-na master. Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.
+PR #113 navazuje přímo na master po přijetí #112 a konzultačních oprav #127.
+PR #117 doplňuje potvrzení CREATE_RESERVATION nad tímto návrhem.
+Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.

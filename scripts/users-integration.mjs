@@ -23,10 +23,12 @@ export async function verifyUsers({ prisma, request, shared }) {
   const patch = (id, body, token = adminToken) => request(`/users/${id}`, { method: 'PATCH', token, body });
   try {
     assert.equal((await request('/users')).status, 401);
+    assert.equal((await request('/users/search')).status, 401);
     assert.equal((await patch(target.id, { role: 'ADMIN' }, '')).status, 401);
     for (const email of ['student', 'organizator', 'spravce']) {
       const token = await login(`${email}@eventos.local`);
       assert.equal((await request('/users', { token })).status, 403);
+      assert.equal((await request('/users/search', { token })).status, 403);
       assert.equal((await patch(target.id, { role: 'ADMIN' }, token)).status, 403);
     }
     const list = await request('/users', { token: adminToken });
@@ -36,6 +38,26 @@ export async function verifyUsers({ prisma, request, shared }) {
       assert.deepEqual(Object.keys(user).sort(), ['disabledAt', 'email', 'id', 'name', 'role']);
     });
     assert(list.data.some((user) => user.id === target.id));
+    const searchUsers = async (query) => {
+      const response = await request(`/users/search?${new URLSearchParams(query)}`, { token: adminToken });
+      assert.equal(response.status, 200);
+      return shared.AdminUserSearchResultSchema.parse(response.data);
+    };
+    const byName = await searchUsers({ q: ' ROLE TEST ', pageSize: 1 });
+    assert.equal(byName.items[0].id, target.id);
+    const byEmail = await searchUsers({ q: target.email.toUpperCase() });
+    assert.deepEqual(
+      byEmail.items.map(({ id }) => id),
+      [target.id],
+    );
+    const firstPage = await searchUsers({ page: 1, pageSize: 2 });
+    const secondPage = await searchUsers({ page: 2, pageSize: 2 });
+    assert.equal(firstPage.total, list.data.length);
+    assert.deepEqual(
+      [...firstPage.items, ...secondPage.items].map(({ id }) => id),
+      list.data.slice(0, 4).map(({ id }) => id),
+    );
+    assert.equal((await request('/users/search?pageSize=101', { token: adminToken })).status, 400);
     for (const body of [{}, { role: 'INVALID' }, { role: null }, { role: 1 }]) {
       assert.equal((await patch(target.id, body)).status, 400);
     }

@@ -1,6 +1,6 @@
 # Webový chat — WP-A-12 / #35
 
-Po přihlášení otevři tlačítko **AI asistent** vpravo dole. Napiš například
+Po přihlášení otevři tlačítko **AI asistent** v horní liště. Napiš například
 „Jaké máme budovy?“ a odešli Enterem nebo tlačítkem Odeslat. Shift+Enter vloží
 nový řádek. Odpověď přichází postupně; dokončené nástroje mají rozbalitelné
 výsledky. Karty místností odkazují do existujícího detailu.
@@ -40,7 +40,7 @@ budovami; nesimuluje rozhodování modelu a nikdy nepřechází na skutečnou AI
 - Chyby 401 navazují na odhlášení aplikace, 404 nabízí srozumitelný pokyn začít
   nový rozhovor; 429/503 a přerušený stream jsou přiznané chyby. Přenos ani
   zastavené generování se automaticky neopakují.
-- Integrační základ #112 přidává kartu Potvrdit/Zrušit pro CREATE_EVENT
+- Přijatý základ #112 obsahuje kartu Potvrdit/Zrušit pro CREATE_EVENT
   a PLAN_RESERVATION při zapnuté funkci AI návrhů. [REST/MCP přírůstek A-20](AI-ACTIONS.md)
   používá stejný resolver a shared seznam potvrditelných operací. Tři další
   typy lze zatím jen uložit; karta u nich vysvětlí nedostupné potvrzení bez tlačítka.
@@ -90,7 +90,9 @@ správnosti všech dalších odpovědí. DOM a transportní testy živý klíč 
 
 ![Mobilní panel s upřesněním data](screenshots/ai-chat-mobile.png)
 
-## Aktualizace a prohlížečová přejímka 3. 11. 2026
+## Historický záznam prohlížečové přejímky 3. 11. 2026
+
+Tato část zachycuje tehdejší čtecí verzi chatu. Současné ovládání je uvedené výše.
 
 Panel je aktualizovaný podle přijatého backendu #85 v masteru `3260850`,
 který obsahuje i přijatý PoC #79. PR #86 nyní cílí přímo na master.

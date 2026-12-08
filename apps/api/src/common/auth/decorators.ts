@@ -7,6 +7,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: Role;
+  groupIds?: string[];
 }
 
 export const IS_PUBLIC_KEY = 'isPublic';

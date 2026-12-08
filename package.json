@@ -30,7 +30,9 @@
     "ai:poc": "pnpm --filter @eventos/mcp ai:poc",
     "ai:chat": "node --env-file-if-exists=apps/api/.env scripts/ai-chat.mjs",
     "test:integration": "pnpm --filter @eventos/api test:integration",
+    "test:integration:q02": "pnpm --filter @eventos/api test:integration --q02-http",
     "test:integration:reservation-flow": "pnpm --filter @eventos/api test:integration -- --reservation-event-flow",
+    "test:e2e": "pnpm --filter @eventos/api test:integration --browser-smoke",
     "stag:probe": "pnpm --filter @eventos/api stag:probe",
     "stag:catalog": "pnpm --filter @eventos/api stag:catalog",
     "stag:schedule": "pnpm --filter @eventos/api stag:schedule",
@@ -42,6 +44,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@playwright/test": "^1.64.1",
     "eslint": "^9.20.0",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-react-hooks": "^5.1.0",

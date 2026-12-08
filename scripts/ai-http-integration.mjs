@@ -569,7 +569,9 @@ export async function verifyAiHttp({ root, base, token, prisma, request, env, sh
     fixture.closeAllConnections();
     await Promise.all([new Promise((done) => mcp.close(done)), new Promise((done) => fixture.close(done))]);
     await prisma.auditLog.deleteMany({ where: { entityId: { in: [...drafts, ...createdReservations] } } });
-    await prisma.notification.deleteMany({ where: { link: { in: drafts.map((id) => '/events/' + id) } } });
+    const draftLinks = { in: drafts.map((id) => '/events/' + id) };
+    await prisma.notification.deleteMany({ where: { message: { link: draftLinks } } });
+    await prisma.notificationMessage.deleteMany({ where: { link: draftLinks } });
     await prisma.event.deleteMany({ where: { id: { in: drafts } } });
     await prisma.aiAction.deleteMany({ where: { id: { in: proposals } } });
     await prisma.room.deleteMany({ where: { buildingId: building.id } });

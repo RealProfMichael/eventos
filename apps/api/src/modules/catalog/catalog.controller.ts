@@ -1,14 +1,44 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { OccupancyQuerySchema, RoomQuerySchema, type OccupancyQuery, type RoomQuery } from '@eventos/shared';
+import {
+  AdminRoomQuerySchema,
+  AdminRoomUpdateSchema,
+  OccupancyQuerySchema,
+  RoomQuerySchema,
+  type AdminRoomQuery,
+  type AdminRoomUpdate,
+  type OccupancyQuery,
+  type RoomQuery,
+} from '@eventos/shared';
+import { CurrentUser, Roles, type AuthUser } from '../../common/auth/decorators';
 import { ZodValidationPipe } from '../../common/zod';
 import { CatalogService } from './catalog.service';
+import { AdminRoomsService } from './admin-rooms.service';
 
 @ApiTags('catalog')
 @ApiBearerAuth()
 @Controller()
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly adminRooms: AdminRoomsService,
+  ) {}
+
+  @Get('admin/rooms')
+  @Roles('ADMIN')
+  listAdminRooms(@Query(new ZodValidationPipe(AdminRoomQuerySchema)) query: AdminRoomQuery) {
+    return this.adminRooms.list(query);
+  }
+
+  @Patch('admin/rooms/:id')
+  @Roles('ADMIN')
+  updateAdminRoom(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(AdminRoomUpdateSchema)) body: AdminRoomUpdate,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.adminRooms.update(id, body, actor);
+  }
 
   @Get('buildings')
   listBuildings() {

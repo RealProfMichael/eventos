@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { NotificationMessage, Prisma } from '@prisma/client';
 import { changedRoomIds, formatPrague, summarizeChanges, type DomainEvent } from '@eventos/shared';
 
 /** Called and awaited BEFORE source commit. No SMTP or EventEmitter in this transaction. */
@@ -27,6 +27,7 @@ async function persistForEvent(tx: Prisma.TransactionClient, message: DomainEven
       id: true,
       title: true,
       organizerId: true,
+      audienceGroupId: true,
       registrations: { select: { id: true, userId: true, status: true } },
     },
   });
@@ -94,15 +95,49 @@ async function persistForEvent(tx: Prisma.TransactionClient, message: DomainEven
       ? [`Termín: ${formatPrague(payload.startsAt)} – ${formatPrague(payload.endsAt)}`]
       : []),
   ].join('\n');
-  await tx.notification.createMany({
-    data: [...users].map((userId) => ({
-      userId,
-      dedupeKey: 'eventId' in payload ? message.id : `${message.id}:event:${event.id}`,
+  const key = 'eventId' in payload ? message.id : `${message.id}:event:${event.id}`;
+  await persistNotificationRecipients(
+    tx,
+    key,
+    {
       type: message.name,
       title,
       body,
       link: `/events/${event.id}`,
-    })),
+    },
+    await groupNotificationRecipients(tx, event.audienceGroupId, [...users], event.organizerId),
+  );
+}
+
+export async function groupNotificationRecipients(
+  tx: Prisma.TransactionClient,
+  groupId: string | null,
+  recipients: string[],
+  organizerId?: string,
+) {
+  if (!groupId || !recipients.length) return recipients;
+  const members = await tx.eventGroupMember.findMany({
+    where: { groupId, userId: { in: recipients } },
+    select: { userId: true },
+  });
+  const allowed = new Set(members.map(({ userId }) => userId));
+  return recipients.filter((id) => id === organizerId || allowed.has(id));
+}
+
+export async function persistNotificationRecipients(
+  tx: Prisma.TransactionClient,
+  dedupeKey: string,
+  content: Omit<NotificationMessage, 'id'>,
+  recipients: readonly string[],
+) {
+  if (!recipients.length) return;
+  const messageId = `source:${dedupeKey}`;
+  await tx.notificationMessage.createMany({
+    data: [{ id: messageId, ...content }],
+    skipDuplicates: true,
+  });
+  await tx.notification.createMany({
+    data: recipients.map((userId) => ({ userId, dedupeKey, messageId })),
     skipDuplicates: true,
   });
 }

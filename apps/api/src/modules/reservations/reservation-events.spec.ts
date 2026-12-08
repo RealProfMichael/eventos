@@ -29,6 +29,7 @@ function fixture(failAudit = false) {
     event: { organizerId: actor.id, status: 'DRAFT' },
   };
   const tx = {
+    notificationMessage: { createMany: vi.fn() },
     notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $queryRaw: vi.fn().mockResolvedValue([]),
     event: {

@@ -6,11 +6,11 @@ Tato pravidla jsou společná pro backend, ruční UI, mocky a AI. Popisují cí
 
 Všechny obrazovky prototypu vyžadují přihlášení. MEMBER čte katalog a zveřejněné akce, spravuje svoje přihlášky a notifikace. ORGANIZER navíc vytváří a mění svoje akce. SPACE_MANAGER může organizovat své akce a schvalovat nebo blokovat prostory; nesmí proto automaticky měnit cizí obsah akcí. ADMIN spravuje uživatele, synchronizaci a všechny entity.
 
-`PUBLIC` v prototypu znamená akci dostupnou všem přihlášeným členům. `INTERNAL` je přístupná organizátorovi, správci/adminovi a existujícím účastníkům; zveřejnění INTERNAL ji nezařadí do obecného seznamu. Anonymní veřejný portál je volitelné rozšíření. DRAFT čte vlastník a admin, správce vidí jen údaje potřebné pro rozhodnutí o rezervaci. Seznam účastníků a detailní audit čte vlastník/admin; uživatel vidí vlastní přihlášku.
+`PUBLIC` je dostupná všem přihlášeným členům. `INTERNAL` bez skupiny čtou vlastník, správce, admin a dosavadní účastníci. Zveřejněná `INTERNAL` se skupinou je dostupná v seznamu a kalendáři členům této skupiny. Vlastník a admin si zachovají přístup. Skupinu lze přiřadit nebo změnit u konceptu. DRAFT čte vlastník a admin, správce vidí v samostatné frontě údaje potřebné pro rozhodnutí o rezervaci. Seznam účastníků čte vlastník/admin. Uživatel může vidět audit vlastní přihlášky.
 
-Role se načítá z databáze při každém API požadavku. UI pouze pomáhá navigovat; autorizaci nelze nahradit skrytým tlačítkem. Identita organizátora/žadatele se bere z ověřeného uživatele, nikoli z těla požadavku. Vlastnictví musí ověřovat service. Změna role nebo odhlášení nesmí zachovat data předchozího uživatele v cache.
+Role a členství ve skupinách se načítají z databáze při každém API požadavku. Identita organizátora a žadatele vychází z přihlášeného uživatele. API kontroluje vlastnictví vedle role. Při změně role nebo odhlášení se nesmějí zachovat data předchozího uživatele v cache.
 
-Zrušenou akci dále vidí vlastník/admin a její dosavadní účastníci, aby mohli přečíst výsledek a upozornění.
+Zrušenou akci dále vidí vlastník, admin a dosavadní účastníci. U skupinové akce účastník stále potřebuje členství. Po odebrání členství zůstává dříve uložená historie a účet může existující přihlášku odvolat.
 
 ## Čas, rozvrhy a volno
 
@@ -30,7 +30,9 @@ Orchestrace I-04 eviduje dlouhý běh odděleně od těchto atomických importů
 
 Akce vzniká jako DRAFT. V základním scénáři má nejvýše jednu aktivní rezervaci; zrušené/zamítnuté záznamy tvoří historii. Vícedenní nebo víceprostorové akce nejsou první implementace. Publikace vyžaduje jednu CONFIRMED rezervaci, aktivní místnost, ověřený rozvrh a bezkonfliktní interval. PUBLISHED může být dokončena po skončení nebo zrušena; CANCELLED/COMPLETED jsou konečné a needitují se jako budoucí akce.
 
-PENDING i CONFIRMED blokují místnost. `requiresApproval=true` vede na PENDING, ostatní bezkonfliktní žádosti na CONFIRMED. Správce při schválení znovu kontroluje rozvrh a konflikty. Zamítnutí či zrušení uvolní prostor. PENDING neexpiruje automaticky; správce musí žádost rozhodnout, organizátor ji může stáhnout. Automatické expirační pravidlo by vyžadovalo samostatný návrh.
+PENDING i CONFIRMED blokují místnost. V rozvrhu se zobrazují odlišně a cizí rezervace má obecný titulek. `requiresApproval=true` vede na PENDING, ostatní bezkonfliktní žádosti na CONFIRMED. Admin může nastavit pravidlo místnosti nebo použít výchozí. Správce při schválení znovu kontroluje rozvrh a konflikty. Žadatel ani pořadatel nesmí schválit vlastní žádost. Zamítnutí či zrušení uvolní prostor. PENDING musí správce rozhodnout nebo organizátor stáhnout.
+
+Administrátor může místnost vyřadit z nabídky po vyřešení jejích budoucích aktivních rezervací. Přímý odkaz na místnost, rozvrh a historie zůstávají dostupné podle stávajících oprávnění. Stav vyřazení a ruční pravidlo schvalování jsou oddělené od údajů STAG a další import je zachová.
 
 Zrušení samotné rezervace zavře přihlašování, ale nezruší akci ani její účastníky.
 Opakované zrušení stejné rezervace je beze změn a dalšího auditu. Vytvoření náhradní
@@ -42,11 +44,11 @@ Změna času nebo místnosti provede všechny kontroly znovu, ale ignoruje vlast
 
 ## Přihlášky, výpadky a historie
 
-Přihlásit se lze jen na budoucí PUBLISHED akci s otevřeným přihlašováním, potvrzenou rezervací a oprávněním ji vidět. Jedinečnost je `(eventId,userId)`. Plná kapacita vede na WAITLISTED. Uvolněné místo obsadí první čekající podle času vytvoření a ID; znovupřihlášení zrušeného záznamu nastaví nový čas vstupu do fronty. Souběžné přihlášky zamykají stejnou akci.
+Přihlásit se lze jen na budoucí PUBLISHED akci s otevřeným přihlašováním, potvrzenou rezervací a oprávněním ji vidět. Jedinečnost je `(eventId,userId)`. Plná kapacita vede na WAITLISTED. Uvolněné místo obsadí první oprávněný čekající podle času vytvoření a ID. Znovupřihlášení zrušeného záznamu nastaví nový čas vstupu do fronty. Souběžné přihlášky zamykají stejnou akci.
 
 Blokace místnosti je skutečný provozní výpadek a smí překrýt již existující rezervaci. Zasažené rezervace zůstávají dohledatelné, přihlašování zasažených akcí se zavře a organizátor dostane upozornění s možností hledat alternativy. UI odvodí upozornění „Vyžaduje změnu“ z konfliktu, nevymýšlí další stav rezervace. Odstranění blokace samo akci ani registrace neotevře; organizátor musí ověřit a obnovit stav.
 
-Audit vzniká ve stejné transakci jako změna a obsahuje původní/nové hodnoty a aktéra USER/AI/SYSTEM. Po commitu se odešle typovaná doménová událost pro notifikace. SMTP selhání nesmí vrátit databázovou změnu zpět; uložená notifikace se zachová pro opakování. Paměťový event bus sám nezaručuje doručení po pádu procesu; B-23 musí vyřešit perzistenci doručení/retry před označením za hotové.
+Audit a notifikace vznikají ve stejné transakci jako změna. Audit obsahuje původní a nové hodnoty a aktéra USER/AI/SYSTEM. Po potvrzení transakce typovaná událost probudí e-mailový proces. Stav odesílání a další pokus jsou uložené v databázi, takže chyba SMTP ani restart aplikace neztratí frontu. [Notifikace](NOTIFICATIONS.md)
 
 ## AI potvrzení
 

@@ -15,7 +15,7 @@ flowchart LR
   R --> N[Notifikace / Mailpit]
 ```
 
-Čtecí backendový agent nyní používá vlastní HTTP MCP a posílá SSE události; stav, konfigurace a omezení jsou v [návodu AI agenta](AI-AGENT.md). [Webový chat](AI-CHAT.md) tento kontrakt průběžně čte a zobrazuje validované výsledky nástrojů. Potvrzované zápisy zůstávají dalším balíčkům. MCP má šest čtecích nástrojů včetně dostupnosti a konfliktů; obsazenost vrací coverage. Další nástroje mají samostatné soubory a balíčky, nikoli jeden společný velký soubor.
+Webový chat čte průběžné SSE události a zobrazuje validované výsledky nástrojů. Backendový agent používá vlastní HTTP MCP pro katalog, rozvrh, dostupnost a konflikty. Jeho návrhy zápisu potvrzuje uživatel přes EventOS. [Ovládání webového chatu](AI-CHAT.md)
 
 Čtecí stdio nyní zahrnuje také `search_rooms`, `find_available_rooms` a `check_conflicts`. [A-01 PoC](AI-POC.md) propojuje v terminálu vyměnitelný LLM adapter s těmito nástroji; výpis budov i hledání dostupnosti byly 21. 10. 2026 živě ověřeny vlastním klíčem. Tarif a projektové kvóty ještě musí potvrdit vlastník. Jde o samostatný experiment; nemění cílovou HTTP architekturu. Při původním návrhu čekal #70 na opravu, ale od 22. 10. je přijatý a aktualizovaný PoC tento základ obsahuje. Rozhodnutí a hranice popisuje [ADR-008](adr/008-llm-read-poc.md). ADR-002 až ADR-007 jsou již přijaté v dokumentaci z #81; původní #74 byl nahrazen.
 
@@ -31,4 +31,4 @@ HTTP klient se připojuje po `pnpm build` a `pnpm mcp:http`. Server poslouchá n
 
 Streamable HTTP transport je připravený pro A-11. Každý uživatel má samostatného klienta a Bearer token; žádná fallback demo identita. Požadavky A/B zůstávají oddělené i při souběhu. API ověřuje současnou roli z DB.
 
-A-20 vrací persistované návrhy základních zápisů. A-21 přidá potvrzení se současnou kontrolou práv a konfliktů; A-23 doplní přesuny, historii a notifikace. Backend confirm volá stejné business služby s důvěryhodným ActorContext, žádný zvýšený servisní účet. Opakované potvrzení je idempotentní. [Pravidla AI](DOMAIN.md#ai-potvrzení) jsou závazná i pro externího klienta.
+Webový asistent ukládá návrhy podporovaných zápisů. Potvrzení znovu kontroluje roli, vlastníka, platnost návrhu i aktuální konflikty. Backend volá stejné služby pod identitou přihlášeného uživatele a eviduje výsledek v auditu. Opakované potvrzení neprovede změnu podruhé. [Pravidla AI](DOMAIN.md#ai-potvrzení)

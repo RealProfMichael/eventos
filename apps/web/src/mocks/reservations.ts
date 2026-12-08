@@ -128,6 +128,8 @@ const decisionHandlers = (['approve', 'reject'] as const).map((action) =>
     if (['CANCELLED', 'COMPLETED'].includes(event.status)) return error(409, 'Ukončenou akci nelze měnit.');
     if (row.status !== 'PENDING') return error(409, 'Rozhodnout lze pouze čekající rezervaci.');
     if (action === 'approve') {
+      if (row.requestedById === user.id || event.organizerId === user.id)
+        return error(403, 'Vlastní žádost musí schválit jiný správce.');
       if (Date.parse(row.startsAt) <= Date.now()) return error(409, 'Schválit lze pouze budoucí rezervaci.');
       const registered = event.registrations.filter(
         (item) => item.userId !== event.organizerId && ['REGISTERED', 'ATTENDED'].includes(item.status),
@@ -303,6 +305,7 @@ export const reservationHandlers = [
           .map((row) => ({
             ...row,
             requiredCapacity: Math.max(event.expectedAttendees, event.capacityLimit ?? 0),
+            canApprove: row.requestedById !== user.id && event.organizerId !== user.id,
           })),
       )
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));

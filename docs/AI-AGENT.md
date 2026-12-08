@@ -2,7 +2,7 @@
 
 Backend přijímá přihlášený `POST /api/ai/chat` a posílá události SSE podle
 `AiStreamEventSchema`. Hledá místnosti, ověřuje konflikty a vysvětluje
-data. Integrační základ #112 doplňuje potvrzované koncepty a plánované rezervace
+data. Přijatý základ #112 obsahuje potvrzované koncepty a plánované rezervace
 při `AI_DRAFT_PROPOSALS_ENABLED=true`. Chatovací panel
 ve webu patří A-12 a je propojený v navazující implementaci [webového chatu](AI-CHAT.md);
 backend lze také použít přes příkaz níže. [A-20](AI-ACTIONS.md) přidává

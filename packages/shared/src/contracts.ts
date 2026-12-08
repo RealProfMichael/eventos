@@ -4,6 +4,11 @@ import { ApiErrorSchema, paginated } from './schemas/common';
 import {
   ChangePasswordSchema,
   AdminUserSchema,
+  AdminUserSearchSchema,
+  AdminUserSearchResultSchema,
+  CreateEventGroupSchema,
+  EventGroupSchema,
+  UpdateEventGroupMembershipSchema,
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
   AdminUpdateUserStatusSchema,
@@ -20,6 +25,10 @@ import {
   BuildingSchema,
   RoomSchema,
   RoomQuerySchema,
+  AdminRoomSchema,
+  AdminRoomQuerySchema,
+  AdminRoomListSchema,
+  AdminRoomUpdateSchema,
   OccupancyQuerySchema,
   OccupancyResponseSchema,
 } from './schemas/catalog';
@@ -137,6 +146,8 @@ export const ApiContracts: readonly Contract[] = [
   { method: 'get', path: '/buildings', response: z.array(BuildingSchema) },
   { method: 'get', path: '/rooms', query: RoomQuerySchema, response: z.array(RoomSchema) },
   { method: 'get', path: '/rooms/{id}', response: RoomSchema },
+  { method: 'get', path: '/admin/rooms', query: AdminRoomQuerySchema, response: AdminRoomListSchema },
+  { method: 'patch', path: '/admin/rooms/{id}', request: AdminRoomUpdateSchema, response: AdminRoomSchema },
   {
     method: 'get',
     path: '/rooms/{id}/occupancy',
@@ -272,6 +283,20 @@ export const ApiContracts: readonly Contract[] = [
     response: NotificationsReadAllResponseSchema,
   },
   { method: 'get', path: '/users', response: z.array(AdminUserSchema), status: 200 },
+  {
+    method: 'get',
+    path: '/users/search',
+    query: AdminUserSearchSchema,
+    response: AdminUserSearchResultSchema,
+  },
+  { method: 'get', path: '/event-groups', response: z.array(EventGroupSchema) },
+  { method: 'post', path: '/event-groups', request: CreateEventGroupSchema, response: EventGroupSchema },
+  {
+    method: 'patch',
+    path: '/users/{id}/groups',
+    request: UpdateEventGroupMembershipSchema,
+    response: AdminUserSchema,
+  },
   { method: 'post', path: '/users', request: AdminCreateUserSchema, response: AdminUserSchema },
   {
     method: 'patch',

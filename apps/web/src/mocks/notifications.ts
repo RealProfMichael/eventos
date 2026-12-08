@@ -1,7 +1,7 @@
 import { NotificationSchema, NotifyAttendeesSchema } from '@eventos/shared';
 import { http, HttpResponse } from 'msw';
 import { unauthorized } from './auth';
-import { mockUser } from './data';
+import { mockUser, users } from './data';
 import { mockEvents } from './event-data';
 import { mockNotificationRequests, mockNotifications, saveMockNotifications } from './notification-data';
 
@@ -55,6 +55,11 @@ export const notificationHandlers = [
         : error(409, 'Idempotency-Key již patří jiné zprávě');
     const recipients = event.registrations
       .filter((r) => r.userId !== event.organizerId && r.status !== 'CANCELLED')
+      .filter(
+        (r) =>
+          !event.audienceGroupId ||
+          users.find(({ id }) => id === r.userId)?.groupIds?.includes(event.audienceGroupId),
+      )
       .map((r) => r.userId);
     saveMockNotifications(
       recipients,

@@ -1,18 +1,18 @@
 # Zálohy a obnova
 
-> **Stav: návrh.** V repozitáři žádné zálohování není. Dokument navrhuje strategii a postup ověření. Příkazy níže nebyly při psaní dokumentace spuštěny; autor PR je před slučováním vyzkouší na lokální databázi.
+> Automatické zálohy jsou součást návrhu nasazení. Ruční cyklus `pg_dump -Fc` a `pg_restore` byl ověřen v odděleném PostgreSQL 17 proti nové prázdné databázi. Po obnově souhlasily počty záznamů sdílených zpráv a doručení a zůstalo vylučovací omezení rezervací.
 
 ## 1. Co zálohovat
 
-| Data                                                                                 | Zálohovat?        | Poznámka                                                     |
-| ------------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------ |
-| Uživatelé, akce, rezervace, přihlášky, blokace                                       | **ano, nezbytné** | nelze je znovu získat odjinud                                |
-| Historie změn (`AuditLog`), notifikace, AI návrhy                                    | **ano**           | audit je doklad o změnách                                    |
-| Katalog a rozvrhy ze STAG (`Building`, `Room`, `ScheduleSlot`, `ScheduleOccurrence`) | součástí dumpu    | **obnovitelné synchronizací**, ale ne okamžitě (viz sekce 4) |
-| `SyncRun` (diagnostika)                                                              | součástí dumpu    | nízká důležitost                                             |
-| Zdrojové kódy, migrace, `fixtures/stag`                                              | v gitu            | zálohou je repozitář                                         |
-| Tajné hodnoty (`.env`)                                                               | **ne do gitu**    | uchovávat ve správci tajemství                               |
-| Mailpit                                                                              | ne                | zprávy jsou jen vývojové a nejsou trvalé                     |
+| Data                                                                                 | Zálohovat?        | Poznámka                                                                            |
+| ------------------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------- |
+| Uživatelé, skupiny, akce, rezervace, přihlášky, blokace                              | **ano, nezbytné** | jde o vlastní data EventOS                                                          |
+| Historie změn (`AuditLog`), notifikace, AI návrhy                                    | **ano**           | audit je doklad o změnách                                                           |
+| Katalog a rozvrhy ze STAG (`Building`, `Room`, `ScheduleSlot`, `ScheduleOccurrence`) | součástí dumpu    | import obnoví zdrojová data. Lokální vyřazení a pravidla místností vyžadují zálohu. |
+| `SyncRun` (diagnostika)                                                              | součástí dumpu    | nízká důležitost                                                                    |
+| Zdrojové kódy, migrace, `fixtures/stag`                                              | v gitu            | zálohou je repozitář                                                                |
+| Tajné hodnoty (`.env`)                                                               | **ne do gitu**    | uchovávat ve správci tajemství                                                      |
+| Mailpit                                                                              | ne                | zprávy jsou jen vývojové a nejsou trvalé                                            |
 
 **Lokální vývojová databáze se nezálohuje.** Demo data se obnoví příkazy `pnpm db:deploy` a `pnpm db:seed`. Zálohy mají smysl až pro databázi se skutečnými daty.
 

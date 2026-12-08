@@ -53,7 +53,9 @@ function matchEvent(event: StoredEvent, where: Record<string, unknown> | undefin
       const filter = value as { some?: { userId: string } };
       return event.registrations.some((registration) => registration.userId === filter.some?.userId);
     }
-    if (['organizerId', 'status', 'visibility', 'title', 'description', 'id'].includes(key)) {
+    if (
+      ['organizerId', 'status', 'visibility', 'audienceGroupId', 'title', 'description', 'id'].includes(key)
+    ) {
       return matchValue(event[key as keyof StoredEvent], value);
     }
     throw new Error(`Neznámý filtr akce: ${key}`);
@@ -172,6 +174,7 @@ function memory() {
         return { count };
       },
     },
+    notificationMessage: { createMany: vi.fn() },
     notification: {
       createMany: async () => ({ count: 0 }),
       count: async ({ where }: { where: { userId: string; readAt: null } }) =>
@@ -245,6 +248,7 @@ function seed(
     description: input.description ?? null,
     status: input.status ?? 'DRAFT',
     visibility: input.visibility ?? 'PUBLIC',
+    audienceGroupId: input.audienceGroupId ?? null,
     expectedAttendees: input.expectedAttendees ?? 10,
     capacityLimit: input.capacityLimit ?? null,
     registrationOpen: input.registrationOpen ?? false,
@@ -288,6 +292,7 @@ describe('event visibility', () => {
         { status: { in: ['PUBLISHED', 'COMPLETED'] }, visibility: 'PUBLIC' },
         {
           status: { in: ['PUBLISHED', 'COMPLETED', 'CANCELLED'] },
+          audienceGroupId: null,
           registrations: { some: { userId: member.id } },
         },
       ],
@@ -295,6 +300,7 @@ describe('event visibility', () => {
     expect(eventVisibilityWhere(manager).OR).toContainEqual({
       status: { in: ['PUBLISHED', 'COMPLETED'] },
       visibility: 'INTERNAL',
+      audienceGroupId: null,
     });
     expect(eventVisibilityWhere(admin)).toEqual({});
   });

@@ -1,9 +1,13 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   AdminCreateUserSchema,
   AdminResetPasswordSchema,
   AdminUpdateUserStatusSchema,
   AdminUpdateUserEmailSchema,
+  AdminUserSearchSchema,
+  UpdateEventGroupMembershipSchema,
+  type UpdateEventGroupMembership,
+  type AdminUserSearch,
   type AdminUpdateUserEmail,
   UpdateUserRoleSchema,
   type AdminCreateUser,
@@ -26,6 +30,20 @@ export class UsersController {
   @Get()
   list() {
     return this.users.list();
+  }
+
+  @Get('search')
+  search(@Query(new ZodValidationPipe(AdminUserSearchSchema)) query: AdminUserSearch) {
+    return this.users.search(query);
+  }
+
+  @Patch(':id/groups')
+  updateGroup(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(UpdateEventGroupMembershipSchema)) body: UpdateEventGroupMembership,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.users.updateEventGroupMembership(id, body, actor);
   }
 
   @Post()
