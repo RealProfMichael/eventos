@@ -1,0 +1,22 @@
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  # Nad aplikační hranicí souboru 1 MiB, aby obálka multipart požadavku nepadla na výchozí 1m.
+  # Velikost samotného souboru dál kontroluje API.
+  client_max_body_size 2m;
+
+  location /api/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_read_timeout 120s;
+  }
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}

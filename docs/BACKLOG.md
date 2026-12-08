@@ -1018,13 +1018,13 @@ Sjednocení vzhledu, mobilní zobrazení, klávesnice, čeština všude.
 
 ## WP-O-01
 
-**Produkční Docker build a spuštění jedním příkazem** · ops · M · planned
+**Produkční Docker build a spuštění jedním příkazem** · ops · M · review
 
 Fáze 4, uzávěrka 2026-12-09.
 
-Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).
+Dockerfile má cíle api, web a mcp. Compose profil full je spustí jedním příkazem pnpm stack:up, API při startu aplikuje migrace a zdraví čte z těla /api/health. Volitelný postup pro Render nebo Railway je v docs/05-infrastructure/deployment.md; účet u poskytovatele se nezakládá. Čeká na review.
 
-**Rozsah:** `.github/`, `scripts/`.
+**Rozsah:** `Dockerfile`, `docker-compose.yml`, `docs/05-infrastructure`.
 
 **Dokončit po:** bez závislostí.
 

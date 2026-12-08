@@ -980,9 +980,9 @@
       "size": "M",
       "title": "Produkční Docker build a spuštění jedním příkazem",
       "depends": [],
-      "desc": "Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).",
-      "state": "planned",
-      "paths": [".github/", "scripts/"],
+      "desc": "Dockerfile má cíle api, web a mcp. Compose profil full je spustí jedním příkazem pnpm stack:up, API při startu aplikuje migrace a zdraví čte z těla /api/health. Volitelný postup pro Render nebo Railway je v docs/05-infrastructure/deployment.md; účet u poskytovatele se nezakládá. Čeká na review.",
+      "state": "review",
+      "paths": ["Dockerfile", "docker-compose.yml", "docs/05-infrastructure"],
       "acceptance": [
         "Dockerfile pro api/web/mcp, compose profil `full`, volitelně nasazení (Render/Railway).",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

@@ -95,12 +95,12 @@ Výpadek místnosti -> alternativy -> přesun -> upozornění a audit; úplná r
 
 Finální odevzdání: alespoň pět vizuálních UC, reprodukovatelné spuštění, kompletní dokumentace a nacvičené demo pro business zadavatele.
 
-| Balíček                         | Oblast | Výsledek                                          | Dokončit po |
-| ------------------------------- | ------ | ------------------------------------------------- | ----------- |
-| [WP-FE-30](BACKLOG.md#wp-fe-30) | fe     | UI polish, responzivita, přístupnost              | —           |
-| [WP-O-01](BACKLOG.md#wp-o-01)   | ops    | Produkční Docker build a spuštění jedním příkazem | —           |
-| [WP-D-07](BACKLOG.md#wp-d-07)   | doc    | Prezentace pro business zadavatele + nácvik dema  | —           |
-| [WP-D-08](BACKLOG.md#wp-d-08)   | doc    | README, uživatelská příručka, finální dokumentace | —           |
+| Balíček                         | Oblast | Výsledek                                                  | Dokončit po |
+| ------------------------------- | ------ | --------------------------------------------------------- | ----------- |
+| [WP-FE-30](BACKLOG.md#wp-fe-30) | fe     | UI polish, responzivita, přístupnost                      | —           |
+| [WP-O-01](BACKLOG.md#wp-o-01)   | ops    | Review: Produkční Docker build a spuštění jedním příkazem | —           |
+| [WP-D-07](BACKLOG.md#wp-d-07)   | doc    | Prezentace pro business zadavatele + nácvik dema          | —           |
+| [WP-D-08](BACKLOG.md#wp-d-08)   | doc    | README, uživatelská příručka, finální dokumentace         | —           |
 
 ## Přebírání práce
 
