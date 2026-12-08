@@ -838,7 +838,7 @@
       "size": "M",
       "title": "MCP návrhy základních zápisových akcí",
       "depends": ["B-13", "B-14", "A-10"],
-      "desc": "POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z #112, stejný přepínač AI návrhů, vlastníka, expiraci a resolver. Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od pouze návrhových CREATE_RESERVATION/CANCEL_RESERVATION/REGISTER_FOR_EVENT, jejichž confirm vrací 409 bez doménového zápisu. Vytvoření návrhu nic neprovede. Regrese ověřuje chatový koncept i rezervaci a REST koncept s auditem AI; viz docs/AI-ACTIONS.md. PR #113 závisí na #112 a čeká na nové review/CI; koordinace A-10 / #33 zůstává.",
+      "desc": "POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z #112, stejný přepínač AI návrhů, vlastníka, expiraci a resolver. Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od pouze návrhových CREATE_RESERVATION/CANCEL_RESERVATION/REGISTER_FOR_EVENT, jejichž confirm vrací 409 bez doménového zápisu. Vytvoření návrhu nic neprovede. Regrese ověřuje chatový koncept i rezervaci a REST koncept s auditem AI; viz docs/AI-ACTIONS.md. PR #113 navazuje na master po #112/#127 a čeká na nové review/CI; koordinace A-10 / #33 zůstává.",
       "state": "review",
       "paths": ["apps/mcp/src/", "apps/api/src/modules/ai/"],
       "acceptance": [
@@ -910,7 +910,7 @@
       "depends": ["B-13", "B-14"],
       "desc": "Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.",
       "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "paths": ["scripts/test-api-integration.mjs", "tests/integration/"],
       "acceptance": [
         "Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",
@@ -926,7 +926,7 @@
       "depends": ["FE-11"],
       "desc": "Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.",
       "state": "planned",
-      "paths": ["scripts/test-api-integration.mjs", "tests/"],
+      "paths": ["scripts/test-api-integration.mjs", "playwright.config.mjs", "tests/e2e/"],
       "acceptance": [
         "Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.",
         "Změněný kontrakt má předem sjednaný tvar; mock i klient odpovídají skutečnému API.",

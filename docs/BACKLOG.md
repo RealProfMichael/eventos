@@ -878,7 +878,7 @@ Uživatelé a role, stav/ruční spuštění STAG sync, blokace místností.
 
 Fáze 2, uzávěrka 2026-11-04.
 
-POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z #112, stejný přepínač AI návrhů, vlastníka, expiraci a resolver. Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od pouze návrhových CREATE_RESERVATION/CANCEL_RESERVATION/REGISTER_FOR_EVENT, jejichž confirm vrací 409 bez doménového zápisu. Vytvoření návrhu nic neprovede. Regrese ověřuje chatový koncept i rezervaci a REST koncept s auditem AI; viz docs/AI-ACTIONS.md. PR #113 závisí na #112 a čeká na nové review/CI; koordinace A-10 / #33 zůstává.
+POST /ai/actions a čtyři MCP návrhy navazují na společný AiDraftActions z #112, stejný přepínač AI návrhů, vlastníka, expiraci a resolver. Shared kontrakt rozlišuje potvrditelné CREATE_EVENT/PLAN_RESERVATION od pouze návrhových CREATE_RESERVATION/CANCEL_RESERVATION/REGISTER_FOR_EVENT, jejichž confirm vrací 409 bez doménového zápisu. Vytvoření návrhu nic neprovede. Regrese ověřuje chatový koncept i rezervaci a REST koncept s auditem AI; viz docs/AI-ACTIONS.md. PR #113 navazuje na master po #112/#127 a čeká na nové review/CI; koordinace A-10 / #33 zůstává.
 
 **Rozsah:** `apps/mcp/src/`, `apps/api/src/modules/ai/`.
 
@@ -952,7 +952,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 Rozšířit existující izolované integrační ověření migrací, seed idempotence, auth/RBAC, obsazenosti a DB constraintů o nové rezervace a přihlášky. Dvě současné rezervace a dvě poslední přihlášky; cizí DRAFT a historie nesmějí uniknout.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `scripts/test-api-integration.mjs`, `tests/integration/`.
 
 **Dokončit po:** [WP-B-13](BACKLOG.md#wp-b-13), [WP-B-14](BACKLOG.md#wp-b-14).
 
@@ -970,7 +970,7 @@ Fáze 2, uzávěrka 2026-11-04.
 
 Průběžný Playwright smoke ručního scénáře proti běžícímu API, žádná závislost na placeném LLM v CI. Login, vyhledání, vytvoření, přihláška; po B-20 přidat schvalování, po A-21 potvrzení návrhu s kontrolovaným providerem.
 
-**Rozsah:** `scripts/test-api-integration.mjs`, `tests/`.
+**Rozsah:** `scripts/test-api-integration.mjs`, `playwright.config.mjs`, `tests/e2e/`.
 
 **Dokončit po:** [WP-FE-11](BACKLOG.md#wp-fe-11).
 

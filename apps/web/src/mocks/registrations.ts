@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { RegistrationSchema, type Registration, type User } from '@eventos/shared';
 import { unauthorized } from './auth';
-import { mockUser } from './data';
+import { mockUser, users } from './data';
 import { mockEvents, type StoredEvent } from './event-data';
 import { mockRegistrationNotification } from './notification-data';
 import { recordMockAudit } from './audit-data';
@@ -25,6 +25,11 @@ function futureReservation(event: StoredEvent) {
 function promote(event: StoredEvent, actor: User) {
   for (const row of event.registrations
     .filter((row) => row.userId !== event.organizerId && row.status === 'WAITLISTED')
+    .filter(
+      (row) =>
+        !event.audienceGroupId ||
+        users.find(({ id }) => id === row.userId)?.groupIds?.includes(event.audienceGroupId),
+    )
     .sort(order)
     .slice(0, Math.max(0, capacity(event) - occupied(event)))) {
     const before = { ...row };
@@ -36,6 +41,11 @@ function promote(event: StoredEvent, actor: User) {
 function readable(event: StoredEvent, user: NonNullable<ReturnType<typeof mockUser>>) {
   const participant = event.registrations.some((row) => row.userId === user.id);
   if (user.role === 'ADMIN' || event.organizerId === user.id) return true;
+  if (event.audienceGroupId)
+    return (
+      !!user.groupIds?.includes(event.audienceGroupId) &&
+      (['PUBLISHED', 'COMPLETED'].includes(event.status) || (event.status === 'CANCELLED' && participant))
+    );
   if (event.status === 'CANCELLED') return participant;
   return (
     ['PUBLISHED', 'COMPLETED'].includes(event.status) &&
@@ -97,8 +107,9 @@ export const registrationHandlers = [
     const user = mockUser(request);
     if (!user) return unauthorized();
     const event = mockEvents.find((row) => row.id === params.eventId);
-    if (!event || !readable(event, user)) return missing();
+    if (!event) return missing();
     const current = event.registrations.find((row) => row.userId === user.id);
+    if (!readable(event, user) && !(event.audienceGroupId && current)) return missing();
     if (!current) return error(404, 'Přihláška nenalezena.');
     if (current.status === 'CANCELLED') return HttpResponse.json(RegistrationSchema.parse(current));
     if (event.status !== 'PUBLISHED') return error(409, 'Přihlášky lze měnit jen u publikované akce.');

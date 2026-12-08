@@ -2,9 +2,9 @@
 
 Univerzitní systém pro plánování a operativní správu akcí. Z dat UHK STAG zjistí obsazenost místností; vlastní akce, rezervace a přihlášky uchovává odděleně. Ruční ovládání a AI přes naše MCP používají stejné služby a oprávnění.
 
-**Toto je funkční vývojový základ, nikoli dokončený informační systém.** Fungují přihlášení, katalog, detail s týdenním rozvrhem, hledání místností a kontrola konfliktů přes skutečné API. Přijatý základ zahrnuje také API akcí (B-12), [živý katalog STAG](docs/STAG-CATALOG.md), [import rozvrhů přes CLI](docs/STAG-SCHEDULE.md), [admin synchronizaci a evidenci běhů](docs/STAG-SYNC-RUNS.md) z #78, migrace, fixture import a sdílené kontrakty. Automatické stahování zůstává vypnuté.
+Organizátor může vyhledat prostor, založit akci s rezervací, zveřejnit ji a přesunout při výpadku. Člen vidí dostupné akce v kalendáři, přihlásí se nebo vstoupí na čekací listinu a dostává oznámení o změnách. Správce rozhoduje žádosti. Administrátor spravuje účty, skupiny, místnosti a synchronizaci STAG.
 
-Přijaté [AI PoC](docs/AI-POC.md), [backend asistenta](docs/AI-AGENT.md) a [webový chat](docs/AI-CHAT.md) z #79/#85/#86 poskytují čtecí AI cestu přes vlastní MCP a stejná REST pravidla. Tarif a kvóty musí ještě potvrdit vlastník.
+[Webový asistent](docs/AI-CHAT.md) čte dostupnost a připravuje podporované operace. Změnu provede až po výslovném potvrzení uživatelem a nové kontrole API. [Živý import STAG](docs/STAG-SYNC-RUNS.md) eviduje zdroj, čerstvost a pokrytí rozvrhu po místnostech. Automatickou synchronizaci lze zapnout konfigurací.
 
 [AI návrhy A-20](docs/AI-ACTIONS.md) navazují na společný tok PR #112:
 `POST /api/ai/actions` a čtyři MCP nástroje ukládají návrhy s vlastníkem a platností
@@ -14,18 +14,9 @@ CREATE_RESERVATION z REST/MCP se stejnou rezervační službou a auditem AI.
 CANCEL_RESERVATION a REGISTER_FOR_EVENT jsou zatím pouze návrhy; confirm je odmítne
 bez doménového zápisu. Vytvoření návrhu samo nic neprovede.
 
-Přijaté [rezervace B-13](docs/RESERVATIONS.md) z #94 umožňují skutečný zápis a rušení nad API akcí. Průvodce FE-11 zůstává samostatný přírůstek.
-
-Tato větev FE-13 / #96 přidává [seznam a detail akcí a čtení vlastní účasti](docs/FE-13.md) nad skutečným API. Přihlašování a odhlašování čeká na B-14.
-
-[Import rozvrhů I-03](docs/STAG-SCHEDULE.md) z #77 je přijatý; LIVE dostupnost platí jen pro úspěšně importované období. Samotný výběr termínu nic nevytváří ani nerezervuje. Přihlášky, potvrzené AI zápisy a další obrazovky mají vlastní části [plánu](docs/ROADMAP.md). Neimplementované endpointy vracejí `501` s číslem balíčku.
+[Manažerské shrnutí a kalkulace](docs/01-business/02-final-offer.md) · [Scénář prezentace](docs/presentation/README.md) · [Případy užití a obrazovky](docs/02-use-cases/README.md)
 
 ## Začni tady
-
-Backend rezervací má připravené vytvoření, seznam a zrušení pro existující akce,
-včetně oprávnění, konfliktů, auditu a souběhu. [Rozsah a návaznost B-13](docs/RESERVATIONS.md)
-navazují na přijaté vytvoření akce v B-12 a oddělují backend od dosud
-nedokončeného webového průvodce. Výběr termínu v nynějším UI sám rezervaci nevytváří.
 
 1. Rozběhni mock režim níže. Nevyžaduje Docker, databázi, STAG ani AI klíč.
 2. Přečti [pravidla spolupráce](CONTRIBUTING.md) a [pravidla systému](docs/DOMAIN.md).
@@ -88,7 +79,7 @@ pnpm build
 pnpm mcp:stdio
 ```
 
-Stdio je protokol pro MCP klienta, nikoli chat v terminálu. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. HTTP režim pro externího klienta je `pnpm mcp:http`: endpoint `http://127.0.0.1:3001/mcp` a hlavička `Authorization: Bearer <token>`. Demo účet se v HTTP režimu nepoužije. Agent má vlastní balíček A-11. Viz [architektura a MCP](docs/ARCHITECTURE.md).
+Stdio používá externí MCP klient. Nástroje pro katalog lze zkoušet přes `pnpm mcp:inspect`. Příkaz `pnpm mcp:http` spouští endpoint `http://127.0.0.1:3001/mcp` pro HTTP klienta s hlavičkou `Authorization: Bearer <token>`. Běžný uživatel používá chat ve webové aplikaci. [Architektura a MCP](docs/ARCHITECTURE.md)
 
 Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad MCP stdio. Vyžaduje vlastní klíč v backend `.env`, běžící API a explicitní token. [Návod k bezplatnému tarifu, spuštění a omezením](docs/AI-POC.md) odlišuje řízené testy od konkrétního živého ověření. HTTP transport z #70 k této ukázce nepotřebuješ.
 
@@ -98,7 +89,7 @@ Samostatný příkaz `pnpm ai:poc 'dotaz'` umí místní read-only smyčku nad M
 pnpm check
 ```
 
-Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a build všech čtyř balíčků. CI navíc testuje migrace, dvojí seed, skutečné API, oprávnění a souběh rezervací proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
+Kontrola ověřuje plán a odkazy, lint, formátování, typy, unit/kontrakt testy a sestavení. CI navíc spouští `pnpm test:e2e` s migracemi, dvojím seedem, HTTP, MCP a Chromium proti PostgreSQL 17. Lokální [integrační ověření](docs/05-infrastructure/README.md#integrační-testy) používá výhradně `TEST_DATABASE_URL` s názvem databáze končícím `_test`.
 
 ## Mapa repozitáře
 

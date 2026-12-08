@@ -74,7 +74,14 @@ export async function verifyAiReservationActions({ prisma, request, shared, acto
         orderBy: { id: 'asc' },
       }),
       prisma.auditLog.count(),
-      prisma.notification.findMany({ where: { link: `/events/${f.event.id}` }, orderBy: { id: 'asc' } }),
+      prisma.notification.findMany({
+        where: { message: { link: `/events/${f.event.id}` } },
+        orderBy: { id: 'asc' },
+      }),
+      prisma.notificationMessage.findMany({
+        where: { link: `/events/${f.event.id}` },
+        orderBy: { id: 'asc' },
+      }),
     ]);
   const rejected = async (f, action, status, actor = actors.owner) => {
     const before = await snapshot(f, action);

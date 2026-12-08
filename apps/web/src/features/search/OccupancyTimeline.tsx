@@ -1,6 +1,18 @@
 import { formatPrague, type OccupancyItem } from '@eventos/shared';
-const kindLabel = { SCHEDULE: 'Výuka a rozvrh STAG', RESERVATION: 'Rezervace', BLOCK: 'Blokace' };
-const colors = { SCHEDULE: 'bg-indigo-500', RESERVATION: 'bg-amber-500', BLOCK: 'bg-rose-500' };
+const kindLabel = {
+  SCHEDULE: 'Výuka a rozvrh STAG',
+  RESERVATION: 'Rezervace',
+  PENDING: 'Čeká na schválení',
+  BLOCK: 'Blokace',
+};
+const colors = {
+  SCHEDULE: 'bg-indigo-500',
+  RESERVATION: 'bg-brand-500',
+  PENDING: 'bg-amber-500',
+  BLOCK: 'bg-rose-500',
+};
+const displayKind = (item: OccupancyItem) =>
+  item.kind === 'RESERVATION' && item.reservationStatus === 'PENDING' ? 'PENDING' : item.kind;
 const clock = (value: string | Date) => formatPrague(value, { hour: '2-digit', minute: '2-digit' });
 
 /** A compact picture supplements the accessible text intervals; it never implies verified coverage. */
@@ -21,8 +33,8 @@ export function OccupancyTimeline({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
-        {(['SCHEDULE', 'RESERVATION', 'BLOCK'] as const)
-          .filter((kind) => items.some((item) => item.kind === kind))
+        {(['SCHEDULE', 'RESERVATION', 'PENDING', 'BLOCK'] as const)
+          .filter((kind) => items.some((item) => displayKind(item) === kind))
           .map((kind) => (
             <span key={kind} className="inline-flex items-center gap-1.5">
               <i aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${colors[kind]}`} /> {kindLabel[kind]}
@@ -43,7 +55,7 @@ export function OccupancyTimeline({
           return right > left ? (
             <span
               key={`${item.kind}-${item.refId}`}
-              className={`absolute top-0 h-full ${colors[item.kind]}`}
+              className={`absolute top-0 h-full ${colors[displayKind(item)]}`}
               style={{
                 left: `${(100 * (left - start)) / length}%`,
                 width: `${(100 * (right - left)) / length}%`,
@@ -69,7 +81,7 @@ export function OccupancyTimeline({
                 {clock(item.startsAt)}–{clock(item.endsAt)}
               </span>
               <span className="break-words">{item.title}</span>
-              <span className="text-xs text-slate-500">{kindLabel[item.kind]}</span>
+              <span className="text-xs text-slate-500">{kindLabel[displayKind(item)]}</span>
             </li>
           ))}
         </ul>

@@ -6,7 +6,7 @@ import {
   type AiAction,
   type User,
 } from '@eventos/shared';
-import { mockUser, rooms } from './data';
+import { mockEventGroups, mockUser, rooms, users } from './data';
 import { unauthorized } from './auth';
 import { mockEvents, type StoredEvent } from './event-data';
 
@@ -18,6 +18,12 @@ const canManage = (user: User, event: StoredEvent) => user.role === 'ADMIN' || u
 function canRead(user: User, event: StoredEvent) {
   if (canManage(user, event)) return true;
   const participant = event.registrations.some((row) => row.userId === user.id);
+  if (event.audienceGroupId)
+    return (
+      mockEventGroups.some((group) => group.id === event.audienceGroupId) &&
+      !!users.find((member) => member.id === user.id)?.groupIds?.includes(event.audienceGroupId) &&
+      (['PUBLISHED', 'COMPLETED'].includes(event.status) || (event.status === 'CANCELLED' && participant))
+    );
   if (event.status === 'CANCELLED') return participant;
   return (
     ['PUBLISHED', 'COMPLETED'].includes(event.status) &&

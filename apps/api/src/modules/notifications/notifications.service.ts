@@ -6,17 +6,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { NotificationSchema, NotifyAttendeesSchema, type Notification } from '@eventos/shared';
-import { randomUUID } from 'node:crypto';
-import type { Notification as NotificationRow } from '@prisma/client';
+import { createHash, randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../../common/auth/decorators';
 import { canManageEvent, canOrganize } from '../../common/auth/policies';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { withResourceLocks } from '../../common/prisma/resource-locks';
 import { ZodValidationPipe } from '../../common/zod';
+import { groupNotificationRecipients, persistNotificationRecipients } from './notification-writer';
+
+type NotificationRow = Prisma.NotificationGetPayload<{ include: { message: true } }>;
 
 export const notificationDto = (row: NotificationRow): Notification =>
   NotificationSchema.parse({
     ...row,
+    type: row.message.type,
+    title: row.message.title,
+    body: row.message.body,
+    link: row.message.link,
     readAt: row.readAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   });
@@ -29,6 +36,7 @@ export class NotificationsService {
     return (
       await this.prisma.notification.findMany({
         where: { userId: actor.id },
+        include: { message: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       })
     ).map(notificationDto);
@@ -40,7 +48,10 @@ export class NotificationsService {
       where: { id, userId: actor.id, readAt: null },
       data: { readAt: new Date() },
     });
-    const row = await this.prisma.notification.findFirst({ where: { id, userId: actor.id } });
+    const row = await this.prisma.notification.findFirst({
+      where: { id, userId: actor.id },
+      include: { message: true },
+    });
     if (!row) throw new NotFoundException('Notifikace nenalezena');
     return notificationDto(row);
   }
@@ -57,6 +68,7 @@ export class NotificationsService {
     if (key !== undefined && !/^[\w.-]{1,128}$/.test(key))
       throw new BadRequestException('Neplatný Idempotency-Key');
     const sourceKey = `notify:${actor.id}:${eventId}:${key ?? randomUUID()}`;
+    const messageHash = createHash('sha256').update(message).digest('hex');
     return withResourceLocks(this.prisma, [`event:${eventId}`, `notification:${sourceKey}`], async (tx) => {
       const event = await tx.event.findUnique({
         where: { id: eventId },
@@ -65,26 +77,28 @@ export class NotificationsService {
       if (!event || !canManageEvent(actor, event.organizerId)) throw new NotFoundException('Akce nenalezena');
       const existing = await tx.notificationRequest.findUnique({ where: { sourceKey } });
       if (existing) {
-        if (existing.message !== message)
+        if (existing.messageHash !== messageHash)
           throw new ConflictException('Idempotency-Key již patří jiné zprávě');
         return { recipientCount: existing.recipientCount };
       }
-      const recipients = [...new Set(event.registrations.map((row) => row.userId))].filter(
-        (id) => id !== event.organizerId,
+      const recipients = await groupNotificationRecipients(
+        tx,
+        event.audienceGroupId,
+        [...new Set(event.registrations.map((row) => row.userId))].filter((id) => id !== event.organizerId),
       );
-      await tx.notification.createMany({
-        data: recipients.map((userId) => ({
-          userId,
-          dedupeKey: sourceKey,
+      await persistNotificationRecipients(
+        tx,
+        sourceKey,
+        {
           type: 'event.message',
           title: `Zpráva: ${event.title}`,
           body: message,
           link: `/events/${event.id}`,
-        })),
-        skipDuplicates: true,
-      });
+        },
+        recipients,
+      );
       await tx.notificationRequest.create({
-        data: { sourceKey, eventId, actorId: actor.id, message, recipientCount: recipients.length },
+        data: { sourceKey, eventId, actorId: actor.id, messageHash, recipientCount: recipients.length },
       });
       return { recipientCount: recipients.length };
     });

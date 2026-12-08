@@ -139,6 +139,7 @@ describe('reservation mock and shared availability', () => {
         endsAt: row.endsAt,
         status: 'PENDING',
         requiredCapacity: 10,
+        canApprove: true,
       });
       expect(JSON.stringify(entries)).not.toContain('private');
       const path = `/reservations/${row.id}/approve`;

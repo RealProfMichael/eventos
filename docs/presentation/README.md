@@ -1,33 +1,43 @@
-# Prezentace EventOS
+# Prezentace EventOS k odevzdání
 
-Pro hlavní přednes 4. 11. 2026 použijte [business verzi v3](eventos-business-sales-v3.pptx) s jedenácti slidy. [Kratší v2](eventos-business-sales-v2.pptx) má osm slidů; [původní business podklad](EventOS-prezentace-4-11-2026.pptx) má deset slidů. Všechny obsahují poznámky pro řečníka.
+## Úvod pro zadavatele
 
-[Starší stavová prezentace](eventos-business.pptx) slouží pro porovnání, nikoli jako aktuální seznam přijatých PR. Její řádky o čekajícím #94 zachycují stav před večerním přijetím #78 a #94 dne 3. 11. Stejně je potřeba číst historický [readiness podklad](2026-11-04-readiness.md). Aktuální souhrn je níže.
+„Když organizátor potřebuje přesunout univerzitní akci, řeší znovu dostupnost místnosti, rozvrh i to, komu dát vědět. EventOS použije rozvrh UHK, rezervace a blokace místností k nalezení ověřené alternativy. Přihlášení lidé zůstávají u stejné akce a dostanou informaci o změně.“
 
-## Alternativní business verze
+## Ukázka od místnosti k účastníkovi
 
-[EventOS — rozvinutá business verze](eventos-business-sales-v3.pptx) má jedenáct slidů. Zachovává celý obsah kolegova desetislidového vzoru — katalog, vyhledávání, interpretaci výsledků, AI, architekturu, technologie i další rozvoj — a rozvíjí jej do prodejnějšího příběhu: komu EventOS pomáhá, jaký problém řeší, jak se hledá vhodný prostor a co organizátor získá. Navíc přidává samostatný ruční scénář konfliktu rezervace a ověřené alternativy a přesouvá konkrétní přínosy před stručný výhled do další etapy. Vizuálně navazuje na vzor včetně grafiky, typografie, snímků rozhraní a poznámek pro přednes. Nezahlcuje hlavní příběh čísly PR ani interním stavem review; současné čtecí funkce odlišuje od budoucího plánování akcí a účastníků. Původní desetislidová verze i dosavadní v2 zůstávají vedle ní pro porovnání.
+| Krok                    | Co ukázat                                                                                                                            | Co říct                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| 1. Organizátor hledá    | V **Najít místnost** zadejte kapacitu, dobu a případně budovu. Ve výsledku ukažte zdroj a pokrytí rozvrhu.                           | „Systém předem spočítá ověřené možnosti a ukáže důvod, pokud termín nemůže nabídnout.“        |
+| 2. Organizátor vytváří  | Klikněte **Vybrat a pokračovat**, doplňte název a v souhrnu ukažte předvyplněný čas a prostor. Uložte akci s rezervací.              | „Požadavek se znovu ověří v okamžiku zápisu.“                                                 |
+| 3. Správce rozhoduje    | Pokud místnost vyžaduje schválení, ukažte stav v jejím rozvrhu a otevřete **Schvalování** účtem jiného správce. Schvalte žádost.     | „Čekající žádost už blokuje termín. Rozhodnutí je dohledatelné.“                              |
+| 4. Člen se přihlašuje   | Organizátor zveřejní akci. V samostatném profilu člena otevřete **Kalendář**, přejděte na detail akce a potvrďte účast.              | „Člen vidí pořadatele, termín a výsledek přihlášení na jednom místě.“                         |
+| 5. Organizátor přesouvá | V detailu akce otevřete úpravu rezervace. Vyberte jinou ověřenou možnost a uložte ji. Ukažte zachovanou účast a notifikaci člena.    | „Při změně místa zachováme stejnou akci i její přihlášky. Přidáme novou položku do historie.“ |
+| 6. AI jako druhá cesta  | V chatu zadejte obdobný požadavek s reálným termínem, délkou a kapacitou z nácviku. Ukažte výsledek nástroje a případný návrh změny. | „Asistent pracuje se stejnou dostupností a právy. Změnu provede až po výslovném potvrzení.“   |
 
-Ruční i AI výsledek je doložen nad izolovanými daty `FIXTURE`, nikoli nad aktuální dostupností UHK. Živý webový Gemini běh z 3. 11. odpovídal ručnímu REST API; podrobnosti jsou v [review důkazu k #86](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771). Jednorázové ověření nezaručuje další dostupnost modelu ani kvóty.
+[Případy užití a snímky obrazovek](../02-use-cases/README.md#obrazovky-funkčního-prototypu)
 
-Pro ruční ukázku použijte reprodukovatelný scénář v [DEMO](../DEMO.md): kolize rezervace J1 dne 18. 11. a ověřenou alternativu dne 19. 11. 2026. Pro AI ukázku použijte přihlášený webový chat; přesné živě ověřené vstupy a výsledky jsou v [důkazu k #86](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771). Ukázka AI je čtecí a může záviset na momentální dostupnosti poskytovatele.
+## Příprava a záložní cesta
 
-## Ruční demo
+1. Připravte oddělené prostředí se schválenou verzí aplikace a účty organizátora, správce a člena. Otevřete je v oddělených profilech prohlížeče, aby měly vlastní relace.
+2. Pro živou část spusťte administrátorskou synchronizaci pro vybrané budovy a období. V **Administraci** zkontrolujte výsledek běhu. Najděte budoucí termín, u kterého aplikace označí celý interval jako ověřený ze zdroje LIVE. Vyberte také místnost vyžadující schválení a ověřte si náhradní termín.
+3. Použijte vlastní ukázkovou akci a nové přihlášení člena. Pokud přesun vyžaduje nové schválení, ukažte zachovanou přihlášku a následné rozhodnutí správce.
+4. Asistenta předem vyzkoušejte přes web se stejným účtem. Při výpadku služby nebo vyčerpané kvótě dokončete scénář ručně.
+5. Při nedostupnosti STAG použijte označený scénář **FIXTURE** v J1. Konflikt 18. 11. a ověřená alternativa 19. 11. 2026 slouží pro čtení historického testovacího scénáře. Pro ukázku vytvoření použijte připravené budoucí ověřené období nebo doložte tok snímky a integračním výsledkem.
 
-Použijte oddělenou lokální databázi a postup z [DEMO](../DEMO.md). Ukažte katalog a detail J1, kontrolu obsazeného termínu 18. 11. 2026, 18:00–21:00 a hledání alternativy A dne 19. 11. 2026, 18:00–21:00 Europe/Prague pro 80 osob a 180 minut. Jde o skutečné API a UI nad `FIXTURE` snapshotem STAG z 6. 10. 2026, nikoli o důkaz současné dostupnosti UHK. Ruční UI zatím nedokončuje celý navazující tok akce, rezervace a přihlášky.
+EventOS ukládá rezervaci do vlastní databáze. Pro pilot by univerzita musela rozhodnout, jak tato rezervace naváže na její závazná pravidla. Výsledek importu STAG, zdroj dostupnosti a výsledek ověření zápisu proto ukažte odděleně.
 
-Negativní příklady: `CAPACITY` pro J3, `SCHEDULE` při výuce, `UNVERIFIED_SCHEDULE` bez ověřeného pokrytí, 401 bez tokenu, 403 bez potřebné role a 404 při pokusu člena ignorovat cizí rezervaci. HTTP 200 u kontroly znamená vyhodnocení; volnost vyjadřuje výsledek `ok`.
+[Synchronizace STAG](../STAG-SYNC-RUNS.md) · [Reprodukovatelný FIXTURE scénář](../DEMO.md) · [Manažerské shrnutí a kalkulace](../01-business/02-final-offer.md)
 
-## Čtecí AI demo
+## Technická obhajoba
 
-Webový AI chat #85/#86 je v masteru od 3. 11. Po přihlášení otevřete tlačítko **AI asistent** vpravo dole. Odpovědi přicházejí průběžně, nástroje ukazují ověřené výsledky a karty místností. Panel je čtecí: nepotvrzuje akce ani rezervace. Postup spuštění a chování mocku jsou v [dokumentaci chatu](../AI-CHAT.md).
+- **Dostupnost** vychází z pokrytí rozvrhu, rezervací a blokací. Při závodu chrání stejný interval databáze.
+- **Kapacita účasti** se rozhoduje pod zámkem akce. Když zbývá jedno místo a přihlásí se dva současně, druhý je čekající.
+- **Audit a notifikace** vznikají ve stejné transakci jako změna. U hromadné zprávy se společný obsah uloží jednou a každý příjemce má vlastní přečtení i stav e-mailu.
+- **Skupiny a provoz prostorů** spravuje admin. Oprávnění platí i při přímém volání API. Vyřazení místnosti uchová původní záznamy.
 
-Pro doložený scénář zadejte: „Najdi v budově J místnost pro 50 lidí dne 18. listopadu 2026 od 13:00 do 16:00 Europe/Prague, na celé tři hodiny. Uveď zdroj rozvrhu i počet neověřených místností.“ Dne 3. 11. prošel skutečný Gemini přes webový chat: 0 volných, 2 ověřené a 3 neověřené místnosti. Model se shodl s přihlášeným REST API a správně uvedl, že prázdný výsledek nástroje neobsahuje zdroj. Data byla `FIXTURE`; nejde o důkaz LIVE dostupnosti UHK. Tento scénář je oddělený od ruční alternativy A. Doložen je také dotaz pro 7. 11. 15:00–16:00: místnosti J3 (60 míst) a J1 (150 míst), obě volné v ověřeném pokrytí; další 3 zůstaly neověřené. Výsledky chatových nástrojů přesně odpovídaly ručnímu REST; odpovědi trvaly 38,6 s a 41,2 s. Podrobnosti jsou v [review komentáři k #86](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771).
+[Vrstvy a diagramy](../03-architecture/README.md) · [Datový model](../04-data-model/README.md) · [Infrastruktura a ověření](../05-infrastructure/README.md)
 
-Vedle řízené prohlížečové přejímky proběhlo 3. 11. také úspěšné živé ověření webového chatu se skutečným Gemini přes React/SSE → HTTP MCP → REST nad izolovanou PostgreSQL databází. Dva dotazy se shodly s ručním REST a správně rozlišily `FIXTURE`, ověřené a neověřené místnosti. Starší timeouty/HTTP 503 jsou historické neúspěšné pokusy, nikoli výsledek tohoto běhu ani chyba aplikace. Jednorázový test nezaručuje další dostupnost modelu ani kvóty; tarif musí potvrdit vlastník. Data zůstávají `FIXTURE`, nikoli aktuální dostupnost UHK. Potvrzený AI zápis ani přesun akce nepředvádějte jako hotovou funkci.
+## Podklady ze 4. listopadu 2026
 
-## Stav a důkazy
-
-Stav přijatý do masteru k večeru 3. 11. 2026: #77, #78, #79, #80, #85, #86, #94 a #98. #78 přidává admin synchronizaci, cron a evidenci běhů; automatika je výchozí vypnutá. #94 poskytuje skutečné API vytvoření a rušení rezervací nad API akcí. #79 je lokální Gemini CLI přes MCP stdio; #85/#86 přidávají autentizovaný backend a webový SSE panel. Obě AI cesty jsou pouze čtecí a A-10 zůstává částečné. FE-11 prošel dřívější lokální Chromium ukázkou, dosud ale nemá vlastní přijaté PR; #96 zůstává draftem čtecího mezikroku FE-13, nikoli celým B-14. B-14 a potvrzený AI zápis jsou nedokončené. Přijetí prezentace samo nedokládá nácvik ani celé dokončení D-07. Před prezentací ověřte aktuální master a CI. Číselná úspora času ani chybovosti zatím není změřená.
-
-Zdroje: [DEMO](../DEMO.md), [REQUIREMENTS](../REQUIREMENTS.md), [business popis](../01-business/README.md), [architektura MCP](../03-architecture/mcp.md), [důkaz živého běhu webového chatu – review #86 z 3. 11.](https://github.com/RealProfMichael/eventos/pull/86#issuecomment-6607724771).
+[Business v3](eventos-business-sales-v3.pptx) · [Kratší verze v2](eventos-business-sales-v2.pptx) · [Týmový podklad](EventOS-prezentace-4-11-2026.pptx) · [Stavová prezentace](eventos-business.pptx) · [Tehdejší připravenost](2026-11-04-readiness.md)

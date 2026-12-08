@@ -126,7 +126,11 @@ export function EventsPage() {
                     )}
                     <div className="mb-3 flex flex-wrap gap-2">
                       <Badge>{eventLabels[event.status]}</Badge>
-                      <Badge>{visibilityLabels[event.visibility]}</Badge>
+                      <Badge>
+                        {event.audienceGroupId
+                          ? 'Jen pro vybranou skupinu'
+                          : visibilityLabels[event.visibility]}
+                      </Badge>
                     </div>
                     <h2 className="break-words text-lg font-semibold">
                       <Link

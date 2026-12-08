@@ -5,6 +5,7 @@ import { handlers } from './handlers';
 import { mockAiActions } from './ai-actions';
 import { mockEvents } from './event-data';
 import { resetMockEvents } from './events';
+import { mockEventGroups, users } from './data';
 
 const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -60,5 +61,36 @@ describe('AI proposal fixture', () => {
     expect((await send(`/ai/actions/${proposal.id}/confirm`, {})).status).toBe(409);
     expect(mockAiActions.get(proposal.id)?.action.status).toBe('PROPOSED');
     expect(mockEvents).toEqual(before);
+  });
+  it('removes access to group proposals when membership is removed, even for an existing participant', async () => {
+    const member = users.find((user) => user.id === 'member')!;
+    const previousGroups = member.groupIds;
+    const group = { id: 'ai-proposal-group', name: 'AI proposal group' };
+    mockEventGroups.push(group);
+    try {
+      const eventResponse = await send('/events', operation.input);
+      expect(eventResponse.status).toBe(201);
+      const { id } = await eventResponse.json();
+      const event = mockEvents.find((row) => row.id === id)!;
+      event.status = 'PUBLISHED';
+      event.visibility = 'INTERNAL';
+      event.audienceGroupId = group.id;
+      event.registrations.push({
+        id: 'ai-proposal-registration',
+        eventId: id,
+        userId: member.id,
+        status: 'REGISTERED',
+        createdAt: new Date().toISOString(),
+      });
+      const request = { operation: { kind: 'REGISTER_FOR_EVENT', eventId: id } };
+      member.groupIds = [group.id];
+      expect((await send('/ai/actions', request, 'member')).status).toBe(201);
+      member.groupIds = [];
+      expect((await send('/ai/actions', request, 'member')).status).toBe(404);
+      expect((await send('/ai/actions', request, 'manager')).status).toBe(404);
+    } finally {
+      member.groupIds = previousGroups;
+      mockEventGroups.splice(mockEventGroups.indexOf(group), 1);
+    }
   });
 });

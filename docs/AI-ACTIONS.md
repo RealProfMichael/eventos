@@ -140,6 +140,6 @@ Vynucená chyba auditu ověřuje rollback návrhu i rezervace. Prošlý a zruše
 návrh nesmí vytvořit rezervaci. Doménové podmínky se nepředstírají mockem.
 
 A-20 zůstává k review a přijetí, včetně koordinace se zbývajícím A-10 / #33.
-PR #113 je nyní závislé na integrační větvi #112; po jejím přijetí se přesměruje
-na master. Mezikrok potvrzení CREATE_RESERVATION navazuje samostatnou větví
-na #113. Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.
+PR #113 navazuje přímo na master po přijetí #112 a konzultačních oprav #127.
+PR #117 doplňuje potvrzení CREATE_RESERVATION nad tímto návrhem.
+Zbývající vykonavatele A-21 a operativní změny A-23 tímto neuzavíráme.
